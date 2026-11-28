@@ -1,0 +1,6 @@
+# Runtime dependencies (Phase 0). ML/OCR/parsing libraries are added in Phase 1
+# alongside the code that uses them.
+fastapi==0.115.6
+uvicorn[standard]==0.32.1
+pydantic==2.10.3
+pydantic-settings==2.7.0

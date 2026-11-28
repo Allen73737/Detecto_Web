@@ -1,0 +1,44 @@
+# Dependencies
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Builds
+dist/
+build/
+*.tsbuildinfo
+coverage/
+.coverage
+htmlcov/
+
+# Tool caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.eslintcache
+.vite/
+
+# Secrets — only .env.example files are committed
+.env
+.env.*
+!.env.example
+
+# ML artifacts and datasets (regenerate via backend/ai-service/training)
+backend/ai-service/models/*
+!backend/ai-service/models/README.md
+backend/ai-service/data/*
+!backend/ai-service/data/README.md
+
+# Runtime uploads (must never be committed)
+uploads/
+tmp/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.log

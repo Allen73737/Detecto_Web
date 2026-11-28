@@ -1,0 +1,55 @@
+# Detecto local stack: docker compose up --build
+# Frontend http://localhost:5173 · Gateway http://localhost:4000 · AI service is internal-only.
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ['CMD', 'mongosh', '--quiet', '--eval', 'db.adminCommand("ping").ok']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  ai-service:
+    build: ./backend/ai-service
+    restart: unless-stopped
+    environment:
+      DETECTO_ENV: production
+      DETECTO_LOG_LEVEL: INFO
+    # No published port: only the gateway reaches it on the internal network.
+    expose:
+      - '8000'
+
+  gateway:
+    build: ./backend/gateway
+    restart: unless-stopped
+    depends_on:
+      ai-service:
+        condition: service_started
+      mongo:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      LOG_LEVEL: info
+      CORS_ORIGINS: http://localhost:5173
+      AI_SERVICE_URL: http://ai-service:8000
+      MONGODB_URI: mongodb://mongo:27017/detecto
+    ports:
+      - '4000:4000'
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_BASE_URL: http://localhost:4000
+    restart: unless-stopped
+    depends_on:
+      - gateway
+    ports:
+      - '5173:8080'
+
+volumes:
+  mongo-data:
