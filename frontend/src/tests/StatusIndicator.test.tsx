@@ -15,7 +15,12 @@ function mockHealth(aiStatus: 'up' | 'down') {
   };
   return vi
     .spyOn(globalThis, 'fetch')
-    .mockResolvedValue(new Response(JSON.stringify(body), { status: 200 }));
+    .mockResolvedValue(
+      new Response(JSON.stringify(body), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
+    );
 }
 
 describe('StatusIndicator', () => {

@@ -1,4 +1,5 @@
 import type { ErrorRequestHandler, RequestHandler } from 'express';
+import { ZodError } from 'zod';
 import type { ErrorResponse } from '../types/api.js';
 
 export class AppError extends Error {
@@ -23,6 +24,13 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
 
   if (err instanceof AppError) {
     ({ status, code, message } = err);
+  } else if (err instanceof ZodError) {
+    status = 422;
+    code = 'VALIDATION_ERROR';
+    message = err.issues
+      .slice(0, 5)
+      .map((i) => `${i.path.join('.') || 'body'}: ${i.message}`)
+      .join('; ');
   } else if (err?.type === 'entity.parse.failed') {
     status = 400;
     code = 'INVALID_JSON';

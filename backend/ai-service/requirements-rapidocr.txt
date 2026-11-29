@@ -1,0 +1,10 @@
+# Optional pure-pip OCR engine (used when the Tesseract binary is not installed, e.g. on Windows).
+# rapidocr_onnxruntime declares a dependency on opencv-python (GUI build), which conflicts with
+# opencv-python-headless; install its other deps normally and the package itself with --no-deps:
+#   pip install -r requirements-rapidocr.txt
+#   pip install --no-deps rapidocr_onnxruntime==1.3.24
+onnxruntime==1.32.0
+pyclipper==1.4.0
+shapely==2.2.0
+PyYAML==6.0.4
+six==1.17.0

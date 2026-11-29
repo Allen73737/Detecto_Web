@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAiClient } from '../services/aiClient.js';
-import { buildTestApp } from './helpers.js';
+import { buildTestApp, fakeAi } from './helpers.js';
 
 describe('GET /health', () => {
   it('reports ok when the AI service is up', async () => {
@@ -16,9 +16,8 @@ describe('GET /health', () => {
   });
 
   it('reports degraded (not ok) when the AI service is down', async () => {
-    const res = await request(buildTestApp({ ai: { status: 'down', detail: 'unreachable' } })).get(
-      '/health',
-    );
+    const app = buildTestApp({ ai: fakeAi({ health: { status: 'down', detail: 'unreachable' } }) });
+    const res = await request(app).get('/health');
     expect(res.status).toBe(200);
     expect(res.body.status).toBe('degraded');
     expect(res.body.dependencies.aiService.status).toBe('down');
@@ -44,12 +43,14 @@ describe('CORS allow-list', () => {
   });
 });
 
-describe('aiClient.checkHealth (real HTTP)', () => {
+describe('aiClient (real HTTP)', () => {
   let server: Server;
   let baseUrl: string;
+  const seen: { token?: string } = {};
 
   beforeAll(async () => {
     server = createServer((req, res) => {
+      seen.token = req.headers['x-internal-token'] as string | undefined;
       res.setHeader('Content-Type', 'application/json');
       res.end(JSON.stringify({ status: 'ok', service: 'ai-service' }));
     });
@@ -62,7 +63,11 @@ describe('aiClient.checkHealth (real HTTP)', () => {
   it('returns up for a healthy service', async () => {
     const result = await createAiClient(baseUrl, 2000).checkHealth('test-id');
     expect(result.status).toBe('up');
-    expect(result.latencyMs).toBeGreaterThanOrEqual(0);
+  });
+
+  it('sends the internal token on API calls', async () => {
+    await createAiClient(baseUrl, 2000, 'internal-secret').call('GET', '/v1/models');
+    expect(seen.token).toBe('internal-secret');
   });
 
   it('returns down when the service is unreachable', async () => {

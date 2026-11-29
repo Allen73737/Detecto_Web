@@ -8,16 +8,23 @@ describe('App', () => {
     vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('offline'));
   });
 
-  it('renders the scanner-first home page headline', () => {
+  it('renders the scanner-first home page', () => {
     renderWithProviders(<App />);
     expect(
       screen.getByRole('heading', { level: 1, name: 'Check Before You Trust.' }),
     ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Analyze Now/ })).toBeInTheDocument();
+    expect(screen.getByLabelText('Text or link to check')).toBeInTheDocument();
   });
 
-  it('labels unbuilt features honestly', () => {
+  it('shows an honest empty history', () => {
     renderWithProviders(<App />, { route: '/history' });
-    expect(screen.getByText(/In development/)).toBeInTheDocument();
+    expect(screen.getByText(/No scans yet/)).toBeInTheDocument();
+  });
+
+  it('labels planned features honestly in the safety suite', () => {
+    renderWithProviders(<App />, { route: '/safety/identity' });
+    expect(screen.getByText(/planned and not yet built/)).toBeInTheDocument();
   });
 
   it('shows a not-found page for unknown routes', () => {

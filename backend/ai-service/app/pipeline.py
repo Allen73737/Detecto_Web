@@ -1,0 +1,499 @@
+"""Scan pipeline: recognizing -> extracting -> analyzing -> fusing -> reporting.
+
+The user never selects a content type; everything is recognised from the content itself.
+Unsupported or unreadable inputs are reported as such and are never treated as safe.
+"""
+
+import re
+import time
+import uuid
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+from app.core.config import Settings
+from app.core.context import AnalysisContext, ProgressFn, Signal
+from app.fusion.actions import recommended_actions, template_summary
+from app.fusion.engine import fuse
+from app.llm.explainer import rephrase
+from app.modules import extractors as ex
+from app.modules.document import analyze_docx, analyze_pdf
+from app.modules.email_analyzer import analyze_email
+from app.modules.image import analyze_image_content
+from app.modules.qr import analyze_qr_payload
+from app.modules.text import analyze_text
+from app.modules.url import analyze_urls
+from app.recognition.entities import extract_entities
+from app.recognition.sniff import IMAGE_TYPES, sniff
+from app.schemas.report import Report
+from app.security.redaction import redact, redact_value
+from app.security.safe_parse import ParseCrashed, ParseTimeout, get_runner
+
+KIND_BY_TYPE = {
+    **{t: "image" for t in IMAGE_TYPES},
+    "pdf": "pdf",
+    "docx": "docx",
+    "docm": "docx",
+    "eml": "email",
+    "zip": "archive",
+    "text": "file",
+    "html": "file",
+}
+SINGLE_URL = re.compile(
+    r"^\s*(?:https?://|hxxps?://|www\.)?[^\s/]+\.[a-z]{2,}(?:/\S*)?\s*$", re.IGNORECASE
+)
+
+
+@dataclass
+class Item:
+    id: str
+    kind: str
+    name: str | None = None
+    data: bytes | None = None
+    text: str = ""
+    status: str = "analyzed"
+    modalities: list[str] = field(default_factory=list)
+    detected_type: str | None = None
+    parent_id: str | None = None
+    extracted: dict[str, Any] = field(default_factory=dict)
+    urls: list[str] = field(default_factory=list)
+    qr: list[str] = field(default_factory=list)
+    redacted: str | None = None
+
+
+def _noop(_stage: str, _p: float) -> None:
+    return None
+
+
+def run_pipeline(
+    settings: Settings,
+    text: str | None,
+    files: list[tuple[str, bytes]],
+    blocklist: list[dict[str, str]] | None = None,
+    retention_hours: float = 24,
+    progress: ProgressFn | None = None,
+) -> Report:
+    prog = progress or _noop
+    started = time.perf_counter()
+    ctx = AnalysisContext(settings=settings, blocklist=blocklist or [], progress=prog)
+    items: list[Item] = []
+
+    # ---------------------------------------------------------------- recognizing
+    prog("recognizing", 0.05)
+    with ctx.timed("recognizing"):
+        if text and text.strip():
+            if len(text) > settings.max_text_chars:
+                ctx.limit(
+                    f"Text was longer than {settings.max_text_chars} characters and was "
+                    "truncated."
+                )
+                text = text[: settings.max_text_chars]
+            kind = "url" if SINGLE_URL.match(text) and len(text) < 2000 else "text"
+            items.append(
+                Item(
+                    id="in-1",
+                    kind=kind,
+                    text=text,
+                    detected_type="text",
+                    modalities=["url"] if kind == "url" else ["text"],
+                )
+            )
+        for name, data in files:
+            items.append(_recognize_file(ctx, f"in-{len(items) + 1}", name, data))
+
+    # ---------------------------------------------------------------- extracting
+    prog("extracting", 0.2)
+    with ctx.timed("extracting"):
+        idx = 0
+        while idx < len(items):
+            item = items[idx]
+            idx += 1
+            if item.data is not None and item.status == "analyzed":
+                children = _extract(ctx, item)
+                for cname, cdata in children:
+                    if item.parent_id:  # depth limit: children of children are not expanded
+                        ctx.limit(
+                            f"Nested content '{cname[:60]}' inside {item.id} was not "
+                            "expanded (depth limit)."
+                        )
+                        continue
+                    child = _recognize_file(ctx, f"in-{len(items) + 1}", cname, cdata)
+                    child.parent_id = item.id
+                    items.append(child)
+        for item in items:
+            if item.status in ("analyzed", "partial"):
+                item.text = item.text[: settings.max_text_chars * 2]
+
+    # ---------------------------------------------------------------- analyzing
+    prog("analyzing", 0.4)
+    url_jobs: list[tuple[list[str], str, str]] = []
+    with ctx.timed("analyzing"):
+        for item in items:
+            if item.status not in ("analyzed", "partial"):
+                continue
+            for e in extract_entities(item.text):
+                if e.type == "url":
+                    if e.value not in item.urls:
+                        item.urls.append(e.value)
+                else:
+                    ctx.entity(e.type, redact_value(e.type, e.value), item.id)
+            red = redact(item.text)
+            item.redacted = red.text if item.text else None
+            if red.counts:
+                ctx.output("redaction", item.id, red.counts)
+            if item.urls and "url" not in item.modalities:
+                item.modalities.append("url")
+            modality = (
+                "ocr_text"
+                if item.kind == "image"
+                else (
+                    "document"
+                    if item.kind in ("pdf", "docx")
+                    else "email"
+                    if item.kind == "email"
+                    else "text"
+                )
+            )
+            if item.kind != "url" and item.redacted:
+                analyze_text(ctx, item.id, item.redacted, modality)
+            if item.kind == "image":
+                analyze_image_content(ctx, item.id, item.extracted)
+            elif item.kind == "pdf":
+                analyze_pdf(ctx, item.id, item.extracted)
+            elif item.kind == "docx":
+                analyze_docx(ctx, item.id, item.extracted)
+            elif item.kind == "email":
+                analyze_email(ctx, item.id, item.extracted)
+            for payload in item.qr:
+                analyze_qr_payload(ctx, payload, item.id)
+            if item.urls:
+                url_jobs.append((item.urls, item.id, "url" if item.kind == "url" else modality))
+        prog("analyzing", 0.55)
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            for f in [pool.submit(analyze_urls, ctx, u, i, m) for u, i, m in url_jobs]:
+                f.result()
+        _correlate(ctx, items)
+
+    # ---------------------------------------------------------------- fusing
+    prog("fusing", 0.8)
+    inputs_meta = [
+        {
+            "id": i.id,
+            "kind": i.kind,
+            "status": i.status,
+            "detectedModalities": i.modalities,
+            "textChars": len(i.text.strip()),
+        }
+        for i in items
+    ]
+    with ctx.timed("fusing"):
+        fusion = fuse(ctx, inputs_meta)
+
+    # ---------------------------------------------------------------- reporting
+    prog("reporting", 0.9)
+    with ctx.timed("reporting"):
+        template = template_summary(fusion, ctx.limitations)
+        summary, summary_source = rephrase(ctx, template, fusion.findings, fusion.verdict)
+        now = datetime.now(UTC)
+        ctx.timings["total"] = round((time.perf_counter() - started) * 1000, 2)
+        ctx.model_versions["fusion"] = fusion.details["version"]
+        report = Report.model_validate(
+            {
+                "id": str(uuid.uuid4()),
+                "createdAt": now.isoformat(),
+                "expiresAt": (now + timedelta(hours=retention_hours)).isoformat(),
+                "inputs": [
+                    {
+                        "id": i.id,
+                        "kind": i.kind,
+                        "name": i.name,
+                        "detectedModalities": i.modalities,
+                        "status": i.status,
+                        "detectedType": i.detected_type,
+                        "sizeBytes": len(i.data) if i.data is not None else len(i.text),
+                        "redactedText": i.redacted,
+                        "parentId": i.parent_id,
+                    }
+                    for i in items
+                ],
+                "verdict": fusion.verdict,
+                "riskScore": fusion.risk_score,
+                "modelConfidence": fusion.model_confidence,
+                "fraudProbability": None,
+                "externalEvidenceStrength": fusion.external_evidence_strength,
+                "category": fusion.category,
+                "executiveSummary": summary,
+                "findings": fusion.findings,
+                "evidence": [
+                    {
+                        "id": s.id,
+                        "module": s.module,
+                        "reason": s.reason,
+                        "source": s.source,
+                        "timestamp": s.timestamp,
+                        "confidence": round(s.confidence, 3),
+                        "kind": s.kind,
+                        "inputId": s.input_id,
+                    }
+                    for s in ctx.signals
+                ],
+                "explanations": {
+                    "highlightedSpans": [
+                        {
+                            "inputId": sp.input_id,
+                            "start": sp.start,
+                            "end": sp.end,
+                            "label": sp.label,
+                            "weight": sp.weight,
+                        }
+                        for sp in ctx.spans
+                    ],
+                    "featureContributions": ctx.contributions[:40],
+                    "modalityContribution": fusion.modality_contribution,
+                },
+                "technical": {
+                    "moduleOutputs": ctx.module_outputs,
+                    "modelVersions": ctx.model_versions,
+                    "fusionDetails": fusion.details,
+                    "timings": ctx.timings,
+                },
+                "limitations": ctx.limitations,
+                "recommendedActions": recommended_actions(fusion.verdict, fusion.category),
+                "externalTransmissions": ctx.transmissions,
+                "entities": [
+                    {"type": e.type, "value": e.value, "inputIds": sorted(e.input_ids)}
+                    for e in ctx.entities.values()
+                ],
+                "summarySource": summary_source,
+            }
+        )
+    prog("done", 1.0)
+    return report
+
+
+def _recognize_file(ctx: AnalysisContext, item_id: str, name: str, data: bytes) -> Item:
+    safe_name = re.sub(r"[^\w.\- ()]", "_", name)[:120] or "file"
+    kind_info = sniff(data)
+    item = Item(
+        id=item_id,
+        kind=KIND_BY_TYPE.get(kind_info.type, "file"),
+        name=safe_name,
+        data=data,
+        detected_type=kind_info.type,
+    )
+    if len(data) > ctx.settings.max_file_bytes:
+        item.status = "unsupported"
+        ctx.limit(
+            f"'{safe_name}' exceeds the {ctx.settings.max_file_bytes // 1048576} MB limit "
+            "and was not analysed."
+        )
+    elif kind_info.type == "empty":
+        item.status = "unreadable"
+        ctx.limit(f"'{safe_name}' is empty; it could not be analysed.")
+    elif not kind_info.supported:
+        item.status = "unsupported"
+        ctx.limit(
+            f"'{safe_name}' was recognised as '{kind_info.type}', which Detecto does not "
+            "analyse. It was not opened. This is not a sign that it is safe."
+        )
+        if kind_info.type in ("exe", "elf"):
+            ctx.add_signal(
+                Signal(
+                    module="recognition",
+                    kind="rule_match",
+                    group=f"exec:{item_id}",
+                    title="Executable program received",
+                    reason=f"'{safe_name}' is an executable program. Never run programs sent by "
+                    "strangers. It was not opened or executed.",
+                    source="Detecto content recognition (magic bytes)",
+                    strength=0.45,
+                    confidence=0.95,
+                    severity="high",
+                    modality="document",
+                    input_id=item_id,
+                    categories={"other.malware": 1.0},
+                )
+            )
+            item.status = "partial"
+    item.modalities = {
+        "image": ["image"],
+        "pdf": ["document"],
+        "docx": ["document"],
+        "email": ["email"],
+        "archive": ["archive"],
+        "file": ["text"],
+    }.get(item.kind, [])
+    return item
+
+
+def _extract(ctx: AnalysisContext, item: Item) -> list[tuple[str, bytes]]:
+    s = ctx.settings
+    assert item.data is not None  # noqa: S101 - guarded by caller
+    runner = get_runner()
+    try:
+        if item.kind == "image":
+            res = runner.run(
+                ex.extract_image, item.data, s.max_image_pixels, timeout=s.parse_timeout_s
+            )
+            item.extracted = res
+            if not res.get("ok"):
+                item.status = "unreadable"
+                ctx.limit(f"'{item.name}': {res.get('error', 'image unreadable')}.")
+                return []
+            item.text = res["ocr"]["text"]
+            item.qr = res.get("qr") or []
+            if item.text.strip():
+                item.modalities.append("ocr_text")
+            if item.qr:
+                item.modalities.append("qr")
+            if res["ocr"].get("error") and not item.qr:
+                item.status = "partial"
+            return []
+        if item.kind == "pdf":
+            res = runner.run(
+                ex.extract_pdf,
+                item.data,
+                s.max_pdf_pages,
+                s.max_image_pixels,
+                timeout=s.parse_timeout_s,
+            )
+            item.extracted = res
+            if not res.get("ok"):
+                item.status = "unreadable" if not res.get("markers") else "partial"
+                ctx.limit(f"'{item.name}': {res.get('error', 'PDF unreadable')}.")
+                return []
+            ocr_texts = [o["text"] for o in res.get("image_ocr", []) if o.get("text")]
+            item.text = res.get("text", "") + ("\n" + "\n".join(ocr_texts) if ocr_texts else "")
+            item.urls = list(dict.fromkeys(res.get("links", [])))
+            for o in res.get("image_ocr", []):
+                item.qr.extend(o.get("qr") or [])
+            if ocr_texts:
+                item.modalities.append("ocr_text")
+                ctx.limit(
+                    f"'{item.name}' had little embedded text; text was read from embedded "
+                    "images with OCR and may contain errors."
+                )
+            elif len(item.text.strip()) < 20:
+                ctx.limit(
+                    f"'{item.name}' contains almost no extractable text (it may be a scanned "
+                    "image). Rendering scanned pages for OCR is not supported yet."
+                )
+                item.status = "partial"
+            if item.text.strip():
+                item.modalities.append("text")
+            return []
+        if item.kind == "docx":
+            res = runner.run(
+                ex.extract_docx,
+                item.data,
+                s.max_archive_total_bytes,
+                s.max_archive_ratio,
+                timeout=s.parse_timeout_s,
+            )
+            item.extracted = res
+            if not res.get("ok"):
+                item.status = "unreadable"
+                ctx.limit(f"'{item.name}': {res.get('error', 'document unreadable')}.")
+                return []
+            item.text = res.get("text", "")
+            item.urls = list(dict.fromkeys(res.get("links", [])))
+            item.modalities.append("text")
+            return []
+        if item.kind == "email":
+            res = runner.run(ex.extract_eml, item.data, timeout=s.parse_timeout_s)
+            item.extracted = res
+            if not res.get("ok"):
+                item.status = "unreadable"
+                ctx.limit(f"'{item.name}': {res.get('error', 'email unreadable')}.")
+                return []
+            subject = res["headers"].get("Subject", "")
+            item.text = (f"Subject: {subject}\n\n" if subject else "") + res.get("body", "")
+            item.urls = list(
+                dict.fromkeys(
+                    link["href"]
+                    for link in res.get("links", [])
+                    if link["href"].lower().startswith(("http", "www"))
+                )
+            )
+            item.modalities.append("text")
+            return [(c["name"], c["data"]) for c in res.get("children", [])]
+        if item.kind == "archive":
+            res = runner.run(
+                ex.extract_zip,
+                item.data,
+                s.max_archive_members,
+                s.max_archive_total_bytes,
+                s.max_archive_ratio,
+                timeout=s.parse_timeout_s,
+            )
+            item.extracted = {k: v for k, v in res.items() if k != "children"}
+            if not res.get("ok"):
+                item.status = "unreadable"
+                ctx.limit(f"'{item.name}': {res.get('error', 'archive unreadable')}.")
+                return []
+            ctx.output("archive", item.id, res["members"])
+            for m in res["members"]:
+                if m.get("dangerous_extension"):
+                    ctx.add_signal(
+                        Signal(
+                            module="archive",
+                            kind="rule_match",
+                            group=f"archive.exe:{item.id}",
+                            title="Archive contains a risky file type",
+                            reason=f"'{m['name']}' ({m['dangerous_extension']}) is commonly used to "
+                            "deliver malware. Not executed.",
+                            source="Detecto archive inspector",
+                            strength=0.4,
+                            confidence=0.9,
+                            severity="high",
+                            modality="archive",
+                            input_id=item.id,
+                            categories={"other.malware": 1.0},
+                        )
+                    )
+            return [(c["name"], c["data"]) for c in res.get("children", [])]
+        # plain text / html files
+        raw = item.data.decode("utf-8", "replace")
+        if item.detected_type == "html":
+            item.text, links = ex.html_to_text(raw)
+            item.urls = [lk["href"] for lk in links if lk["href"].lower().startswith("http")]
+        else:
+            item.text = raw
+        return []
+    except ParseTimeout as exc:
+        item.status = "unreadable"
+        ctx.limit(f"'{item.name}' could not be analysed: {exc}.")
+    except ParseCrashed as exc:
+        item.status = "unreadable"
+        ctx.limit(f"'{item.name}' could not be analysed: {exc}.")
+    return []
+
+
+def _correlate(ctx: AnalysisContext, items: list[Item]) -> None:
+    """Multi-file correlation: the same entity in several evidence items."""
+    if len([i for i in items if i.status != "unsupported"]) < 2:
+        return
+    for ent in ctx.entities.values():
+        if len(ent.input_ids) >= 2 and ent.type in (
+            "upi",
+            "phone",
+            "domain",
+            "email",
+            "crypto_wallet",
+        ):
+            ctx.add_signal(
+                Signal(
+                    module="correlation",
+                    kind="rule_match",
+                    group=f"corr:{ent.type}:{ent.value}",
+                    title=f"Same {ent.type.replace('_', ' ')} across evidence",
+                    reason=f"'{ent.value}' appears in {', '.join(sorted(ent.input_ids))}. This links "
+                    "the items together; it is context, not proof by itself.",
+                    source="Detecto multi-file correlation",
+                    strength=0.05,
+                    confidence=0.95,
+                    severity="info",
+                    modality="text",
+                )
+            )

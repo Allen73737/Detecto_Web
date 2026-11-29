@@ -1,0 +1,482 @@
+"""URL analysis: lexical features, lookalikes, safe expansion, page checks, domain intel,
+threat intelligence. All fetching goes through the SSRF guard."""
+
+import re
+from dataclasses import asdict
+from typing import Any
+
+import httpx
+
+from app.core.context import AnalysisContext, Signal
+from app.modules import threat_intel as ti
+from app.modules.domain import domain_intel
+from app.modules.url_features import BRANDS, UrlFeatures, url_features
+from app.recognition.entities import registered_domain
+from app.security.safe_fetch import safe_fetch
+from app.security.ssrf_guard import SSRFBlocked, validate_url
+
+LEX_SOURCE = "Detecto URL lexical analysis"
+MAX_URLS = 10
+
+
+def _sig(
+    ctx: AnalysisContext,
+    input_id: str,
+    modality: str,
+    group: str,
+    title: str,
+    reason: str,
+    strength: float,
+    severity: str = "medium",
+    kind: str = "rule_match",
+    source: str = LEX_SOURCE,
+    categories: dict[str, float] | None = None,
+    floor: float | None = None,
+    external: str | None = None,
+    confidence: float = 0.85,
+) -> None:
+    ctx.add_signal(
+        Signal(
+            module="url",
+            kind=kind,
+            group=group,
+            title=title,
+            reason=reason,
+            source=source,
+            strength=strength,
+            confidence=confidence,
+            severity=severity,
+            modality=modality,
+            input_id=input_id,
+            categories=categories or {},
+            floor=floor,
+            external=external,
+        )
+    )
+
+
+def lexical_signals(ctx: AnalysisContext, f: UrlFeatures, input_id: str, modality: str) -> None:
+    u = f.normalized[:120]
+    if f.lookalike_brand:
+        _sig(
+            ctx,
+            input_id,
+            modality,
+            f"url.lookalike:{f.host}",
+            "Lookalike of a known brand",
+            f"{f.lookalike_reason}. Official domains for '{f.lookalike_brand}': "
+            f"{', '.join(sorted(BRANDS[f.lookalike_brand]))}. URL: {u}",
+            0.5,
+            "high",
+            categories={"other.fake_website": 1.0, "other.impersonation": 0.5},
+        )
+    if f.is_ip_host:
+        _sig(
+            ctx,
+            input_id,
+            modality,
+            f"url.ip:{f.host}",
+            "Link uses a raw IP address",
+            f"Legitimate services rarely link to bare IP addresses: {u}",
+            0.3,
+            categories={"other.fake_website": 0.6},
+        )
+    if f.is_punycode or f.has_non_ascii:
+        _sig(
+            ctx,
+            input_id,
+            modality,
+            f"url.idn:{f.host}",
+            "Internationalised (punycode) domain",
+            f"Host '{f.host}' uses non-ASCII characters, which can imitate familiar names.",
+            0.25,
+            categories={"other.fake_website": 0.6},
+        )
+    if f.has_at_symbol:
+        _sig(
+            ctx,
+            input_id,
+            modality,
+            f"url.at:{f.host}",
+            "'@' trick in URL",
+            "Everything before '@' in a URL is ignored by browsers; used to disguise the real "
+            "destination.",
+            0.3,
+            categories={"other.fake_website": 0.5},
+        )
+    if f.is_shortener:
+        _sig(
+            ctx,
+            input_id,
+            modality,
+            f"url.short:{f.host}",
+            "Shortened link hides destination",
+            f"'{f.host}' is a URL shortener; the real destination is not visible.",
+            0.12,
+            "low",
+        )
+    if f.suspicious_tld:
+        _sig(
+            ctx,
+            input_id,
+            modality,
+            f"url.tld:{f.host}",
+            "TLD frequently abused",
+            f"The '.{f.host.rsplit('.', 1)[-1]}' TLD is disproportionately used in abuse "
+            "reports. Context-dependent; many legitimate sites use it.",
+            0.1,
+            "low",
+        )
+    if f.suspicious_tokens:
+        _sig(
+            ctx,
+            input_id,
+            modality,
+            f"url.tokens:{f.host}",
+            "Sensitive keywords in URL",
+            f"URL contains: {', '.join(f.suspicious_tokens[:6])}.",
+            min(0.15, 0.05 * len(f.suspicious_tokens)),
+            "low",
+            categories={"communication.credential_theft": 0.4},
+        )
+    if f.subdomain_depth >= 4:
+        _sig(
+            ctx,
+            input_id,
+            modality,
+            f"url.depth:{f.host}",
+            "Unusually deep subdomain chain",
+            f"{f.subdomain_depth} subdomain levels in '{f.host}'.",
+            0.1,
+            "low",
+        )
+    if f.scheme == "http" and not f.is_shortener:
+        _sig(
+            ctx,
+            input_id,
+            modality,
+            f"url.http:{f.host}",
+            "Link is not HTTPS",
+            "Data sent to this link is not encrypted. Weak signal on its own.",
+            0.05,
+            "info",
+        )
+
+
+def _intel(ctx: AnalysisContext, url: str, host: str, input_id: str, modality: str) -> None:
+    s = ctx.settings
+    for entry in ctx.blocklist:
+        val = entry.get("value", "").lower()
+        if val and (val == host or val == registered_domain(host) or val == url.lower()):
+            _sig(
+                ctx,
+                input_id,
+                modality,
+                f"intel.blocklist:{val}",
+                "Listed on Detecto blacklist",
+                f"'{val}' is on Detecto's human-reviewed blacklist "
+                f"(reviewed {entry.get('reviewedAt', 'n/a')}).",
+                0.8,
+                "critical",
+                kind="verified_external",
+                source="Detecto human-reviewed blacklist",
+                categories={"other.fake_website": 1.0},
+                floor=80,
+                external="strong",
+                confidence=0.95,
+            )
+
+    if s.feeds_enabled:
+        store = ti.get_feed_store(s.feeds_dir)
+        if not store.available():
+            ctx.limit(
+                "Threat-intelligence feeds (OpenPhish, URLhaus) were not available, so "
+                "URLs were not checked against known-phishing lists."
+            )
+        for hit in store.lookup(url):
+            _sig(
+                ctx,
+                input_id,
+                modality,
+                f"intel.feed:{hit.source}:{hit.matched}",
+                f"Listed in {hit.source}",
+                f"{'URL' if hit.match_type == 'url' else 'Host'} '{hit.matched}' appears in "
+                f"{hit.source} (feed snapshot {hit.listed_at}).",
+                0.85,
+                "critical",
+                kind="verified_external",
+                source=hit.source,
+                categories={"other.fake_website": 1.0},
+                floor=85,
+                external="strong",
+                confidence=0.95,
+            )
+        ctx.output("threat_intel.feeds", None, store.status())
+
+    if s.google_safe_browsing_key:
+        ctx.transmit("Google Safe Browsing", "URL (for reputation lookup)")
+        try:
+            threats = ti.google_safe_browsing(url, s.google_safe_browsing_key)
+            if threats:
+                _sig(
+                    ctx,
+                    input_id,
+                    modality,
+                    f"intel.gsb:{url}",
+                    "Flagged by Google Safe Browsing",
+                    f"Threat types: {', '.join(threats)}.",
+                    0.85,
+                    "critical",
+                    kind="verified_external",
+                    source="Google Safe Browsing",
+                    categories={"other.fake_website": 1.0},
+                    floor=85,
+                    external="strong",
+                )
+        except httpx.HTTPError as exc:
+            ctx.limit(f"Google Safe Browsing lookup failed ({type(exc).__name__}).")
+    if s.virustotal_key:
+        ctx.transmit("VirusTotal", "URL (for reputation lookup)")
+        try:
+            stats = ti.virustotal_url(url, s.virustotal_key)
+            if stats and stats.get("malicious", 0) + stats.get("suspicious", 0) >= 2:
+                n = stats.get("malicious", 0)
+                _sig(
+                    ctx,
+                    input_id,
+                    modality,
+                    f"intel.vt:{url}",
+                    "Flagged by VirusTotal engines",
+                    f"{n} engines malicious, {stats.get('suspicious', 0)} suspicious.",
+                    0.7 if n >= 3 else 0.45,
+                    "high",
+                    kind="verified_external",
+                    source="VirusTotal",
+                    floor=70 if n >= 3 else None,
+                    external="strong" if n >= 3 else "moderate",
+                )
+            elif stats is None:
+                ctx.limit("VirusTotal has no record of this URL.")
+        except (httpx.HTTPError, KeyError) as exc:
+            ctx.limit(f"VirusTotal lookup failed ({type(exc).__name__}).")
+    if s.spamhaus_dbl:
+        ctx.transmit("Spamhaus DBL (via DNS)", "registered domain name")
+        try:
+            code = ti.spamhaus_dbl(host)
+            if code:
+                _sig(
+                    ctx,
+                    input_id,
+                    modality,
+                    f"intel.dbl:{host}",
+                    "Listed on Spamhaus DBL",
+                    f"Spamhaus DBL return code {code}.",
+                    0.7,
+                    "high",
+                    kind="verified_external",
+                    source="Spamhaus DBL",
+                    floor=70,
+                    external="strong",
+                )
+        except RuntimeError as exc:
+            ctx.limit(f"Spamhaus DBL check unavailable: {exc}.")
+
+
+def _page_checks(
+    ctx: AnalysisContext, body: bytes, final_host: str, input_id: str, modality: str
+) -> dict[str, Any]:
+    html = body.decode("utf-8", "replace")[:500_000]
+    low = html.lower()
+    title_m = re.search(r"<title[^>]*>(.*?)</title>", html, re.IGNORECASE | re.DOTALL)
+    title = re.sub(r"\s+", " ", title_m.group(1)).strip()[:150] if title_m else ""
+    has_password = bool(re.search(r"<input[^>]+type=[\"']?password", low))
+    actions = re.findall(r"<form[^>]+action=[\"']?([^\"' >]+)", low)
+    foreign_actions = [
+        a
+        for a in actions
+        if a.startswith("http")
+        and registered_domain(httpx.URL(a).host or "") != registered_domain(final_host)
+    ]
+    reg = registered_domain(final_host)
+    brands_in_title = [
+        b for b in BRANDS if re.search(rf"\b{b}\b", title.lower()) and reg not in BRANDS[b]
+    ]
+    if has_password and brands_in_title:
+        _sig(
+            ctx,
+            input_id,
+            modality,
+            f"url.page:{final_host}",
+            "Brand login page on wrong domain",
+            f"Page titled '{title}' asks for a password but is hosted on '{reg}', not an official "
+            f"domain of {', '.join(brands_in_title)}.",
+            0.55,
+            "critical",
+            categories={"other.fake_website": 1.0, "communication.credential_theft": 1.0},
+        )
+    elif has_password:
+        _sig(
+            ctx,
+            input_id,
+            modality,
+            f"url.page:{final_host}",
+            "Page asks for a password",
+            "The linked page contains a password field. Only enter passwords on sites you "
+            "navigated to yourself.",
+            0.08,
+            "low",
+        )
+    if foreign_actions:
+        _sig(
+            ctx,
+            input_id,
+            modality,
+            f"url.form:{final_host}",
+            "Form submits to another domain",
+            f"Form data is sent to {registered_domain(httpx.URL(foreign_actions[0]).host or '')}.",
+            0.2,
+            categories={"communication.credential_theft": 0.6},
+        )
+    if 'http-equiv="refresh"' in low or "window.location" in low:
+        ctx.output("url.page_redirect_hint", input_id, True)
+    return {"title": title, "hasPasswordField": has_password, "formActions": actions[:5]}
+
+
+def analyze_url(
+    ctx: AnalysisContext, url: str, input_id: str, modality: str = "url", depth: int = 0
+) -> None:
+    try:
+        f = url_features(url)
+    except ValueError:
+        ctx.limit(f"Could not parse URL '{url[:80]}'.")
+        return
+    ctx.entity("url", f.normalized, input_id)
+    if not f.is_ip_host:
+        ctx.entity("domain", f.registered_domain, input_id)
+    lexical_signals(ctx, f, input_id, modality)
+    _intel(ctx, f.normalized, f.host, input_id, modality)
+    out: dict[str, Any] = {"features": asdict(f)}
+
+    s = ctx.settings
+    if not s.network_lookups:
+        ctx.limit(
+            "Live network checks (DNS, registration data, TLS, page fetch) are disabled in "
+            "this deployment."
+        )
+        ctx.output("url", input_id, out)
+        return
+
+    try:
+        validate_url(f.normalized)
+    except SSRFBlocked as exc:
+        out["blocked"] = str(exc)
+        ctx.limit(f"URL '{f.host}' was not fetched: {exc}. Live checks skipped (SSRF protection).")
+        ctx.output("url", input_id, out)
+        return
+
+    ctx.transmit(
+        f"Target website ({f.host})",
+        "HTTP GET of the submitted URL (no cookies, no JavaScript, redirects re-checked)",
+    )
+    with ctx.timed("url.fetch"):
+        res = safe_fetch(
+            f.normalized,
+            timeout_s=s.fetch_timeout_s,
+            max_bytes=s.fetch_max_bytes,
+            max_redirects=s.fetch_max_redirects,
+        )
+    out["fetch"] = {
+        "status": res.status,
+        "finalUrl": res.final_url,
+        "redirectChain": res.redirect_chain,
+        "error": res.error,
+        "blocked": res.blocked,
+        "elapsedMs": round(res.elapsed_ms, 1),
+    }
+    if res.blocked:
+        _sig(
+            ctx,
+            input_id,
+            modality,
+            f"url.redirect_internal:{f.host}",
+            "Redirects to an internal network address",
+            f"A redirect pointed to a blocked destination ({res.error}). Blocked by SSRF guard.",
+            0.25,
+            "medium",
+        )
+    elif res.error:
+        ctx.limit(f"Could not fetch '{f.host}' ({res.error}); page content was not checked.")
+    final_host = httpx.URL(res.final_url).host or f.host
+    if res.redirect_chain and registered_domain(final_host) != f.registered_domain:
+        _sig(
+            ctx,
+            input_id,
+            modality,
+            f"url.redirect:{f.host}",
+            "Redirects to a different domain",
+            f"'{f.host}' redirects to '{final_host}' " f"({len(res.redirect_chain)} hop(s)).",
+            0.12 if f.is_shortener else 0.15,
+            "low",
+        )
+        if depth == 0 and not res.blocked:
+            analyze_url(ctx, res.final_url, input_id, modality, depth=1)
+    if res.status and res.body and "html" in res.content_type.lower():
+        out["page"] = _page_checks(ctx, res.body, final_host, input_id, modality)
+
+    if not f.is_ip_host and depth == 0:
+        ctx.transmit("DNS resolver", "domain name (A/MX/TXT records)")
+        ctx.transmit("rdap.org (registration data)", "registered domain name and host IP")
+        with ctx.timed("url.domain_intel"):
+            info = domain_intel(f.host, timeout=min(4.0, s.fetch_timeout_s))
+        out["domain"] = info.to_dict()
+        for err in info.errors:
+            ctx.limit(f"{f.registered_domain}: {err}.")
+        if info.resolves is False:
+            _sig(
+                ctx,
+                input_id,
+                modality,
+                f"domain.nx:{f.host}",
+                "Domain does not resolve",
+                f"'{f.host}' has no DNS address. It may be taken down, not yet live, or "
+                "mistyped. Context-dependent.",
+                0.08,
+                "info",
+            )
+        if info.age_days is not None and info.age_days < 30:
+            _sig(
+                ctx,
+                input_id,
+                modality,
+                f"domain.age:{f.registered_domain}",
+                "Recently registered domain",
+                f"'{f.registered_domain}' was registered {info.age_days:.0f} days ago "
+                f"({info.registration_date}, via {info.rdap_source}). New domains are common in "
+                "phishing but many legitimate sites are new too: weak signal only.",
+                0.22 if info.age_days < 7 else 0.15,
+                "low",
+                kind="verified_external",
+                source=f"RDAP ({info.rdap_source})",
+                external="weak",
+                confidence=0.9,
+            )
+        tls = info.tls or {}
+        if f.scheme == "https" and tls and not tls.get("ok"):
+            _sig(
+                ctx,
+                input_id,
+                modality,
+                f"domain.tls:{f.host}",
+                "TLS certificate problem",
+                f"TLS check failed: {tls.get('error')}.",
+                0.18,
+                "medium",
+            )
+    ctx.output("url", f"{input_id}:{f.host}", out)
+
+
+def analyze_urls(ctx: AnalysisContext, urls: list[str], input_id: str, modality: str) -> None:
+    if len(urls) > MAX_URLS:
+        ctx.limit(f"{len(urls)} URLs found in {input_id}; only the first {MAX_URLS} were analysed.")
+    for url in urls[:MAX_URLS]:
+        analyze_url(ctx, url, input_id, modality)

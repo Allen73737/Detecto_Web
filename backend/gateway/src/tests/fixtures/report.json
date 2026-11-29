@@ -1,0 +1,547 @@
+{
+  "id": "31dd7523-559b-4c4e-82ae-633be5b33d36",
+  "createdAt": "2026-11-29T02:46:32.602737+00:00",
+  "expiresAt": "2026-11-30T02:46:32.602737+00:00",
+  "inputs": [
+    {
+      "id": "in-1",
+      "kind": "text",
+      "name": null,
+      "detectedModalities": ["text", "url"],
+      "status": "analyzed",
+      "detectedType": "text",
+      "sizeBytes": 214,
+      "redactedText": "SAMPLE (demo): Dear Customer, your SBI account will be blocked today due to pending KYC. Update immediately at http://sbi-kyc-update.example/login and share the OTP sent to you to avoid suspension. Call ••••••••10.",
+      "parentId": null
+    }
+  ],
+  "verdict": "critical",
+  "riskScore": 94.2,
+  "modelConfidence": 0.9228,
+  "fraudProbability": null,
+  "externalEvidenceStrength": "none",
+  "category": {
+    "primary": "financial.banking",
+    "secondary": ["communication.credential_theft", "other.fake_website", "communication.phishing"],
+    "confidence": 0.305
+  },
+  "executiveSummary": "This shows strong signs of a scam (Banking / KYC fraud). Detecto found 9 warning sign(s), including: message resembles known spam/scam messages; lookalike of a known brand; request for otp, pin, cvv or password. Do not act on it.",
+  "findings": [
+    {
+      "id": "f-1",
+      "title": "Message resembles known spam/scam messages",
+      "severity": "high",
+      "description": "Classifier score 0.92 (calibrated on SMS spam data; this is not a fraud probability). Most influential terms: 'http', 'call', 'to', 'your', 'will be', 'customer', 'account', 'immediately', 'you to', '10'.",
+      "supportingEvidenceIds": ["ev-6"]
+    },
+    {
+      "id": "f-2",
+      "title": "Lookalike of a known brand",
+      "severity": "high",
+      "description": "brand 'sbi' appears in the subdomain of unrelated domain 'sbi-kyc-update.example'. Official domains for 'sbi': onlinesbi.sbi, sbi.bank.in, sbi.co.in. URL: http://sbi-kyc-update.example/login",
+      "supportingEvidenceIds": ["ev-7"]
+    },
+    {
+      "id": "f-3",
+      "title": "Request for OTP, PIN, CVV or password",
+      "severity": "high",
+      "description": "Legitimate organisations never ask you to share an OTP, PIN, CVV or password. Matched: \"share the OTP\"",
+      "supportingEvidenceIds": ["ev-4"]
+    },
+    {
+      "id": "f-4",
+      "title": "KYC / PAN / Aadhaar update request",
+      "severity": "medium",
+      "description": "Banks do not ask you to update KYC through links in SMS or chat messages. Matched: \"KYC. Update immediately at http://sbi-kyc-update\"",
+      "supportingEvidenceIds": ["ev-3"]
+    },
+    {
+      "id": "f-5",
+      "title": "Threat to block or suspend an account",
+      "severity": "medium",
+      "description": "Messages claiming your account, card, SIM or service will be blocked are a common lure. Matched: \"account will be blocked\"",
+      "supportingEvidenceIds": ["ev-2"]
+    },
+    {
+      "id": "f-6",
+      "title": "Pressure to act urgently",
+      "severity": "low",
+      "description": "Scammers create time pressure so victims act before thinking. Matched: \"immediately\"",
+      "supportingEvidenceIds": ["ev-1"]
+    },
+    {
+      "id": "f-7",
+      "title": "Sensitive keywords in URL",
+      "severity": "low",
+      "description": "URL contains: login, update, kyc.",
+      "supportingEvidenceIds": ["ev-8"]
+    },
+    {
+      "id": "f-8",
+      "title": "Generic greeting",
+      "severity": "info",
+      "description": "Mass scam messages often use generic greetings instead of your name. Matched: \"Dear Customer\"",
+      "supportingEvidenceIds": ["ev-5"]
+    },
+    {
+      "id": "f-9",
+      "title": "Link is not HTTPS",
+      "severity": "info",
+      "description": "Data sent to this link is not encrypted. Weak signal on its own.",
+      "supportingEvidenceIds": ["ev-9"]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "module": "text.rules",
+      "reason": "Scammers create time pressure so victims act before thinking. Matched: \"immediately\"",
+      "source": "Detecto rule set (rules-1.0.0)",
+      "timestamp": "2026-11-29T02:45:59.636846+00:00",
+      "confidence": 0.9,
+      "kind": "rule_match",
+      "inputId": "in-1"
+    },
+    {
+      "id": "ev-2",
+      "module": "text.rules",
+      "reason": "Messages claiming your account, card, SIM or service will be blocked are a common lure. Matched: \"account will be blocked\"",
+      "source": "Detecto rule set (rules-1.0.0)",
+      "timestamp": "2026-11-29T02:45:59.636846+00:00",
+      "confidence": 0.9,
+      "kind": "rule_match",
+      "inputId": "in-1"
+    },
+    {
+      "id": "ev-3",
+      "module": "text.rules",
+      "reason": "Banks do not ask you to update KYC through links in SMS or chat messages. Matched: \"KYC. Update immediately at http://sbi-kyc-update\"",
+      "source": "Detecto rule set (rules-1.0.0)",
+      "timestamp": "2026-11-29T02:45:59.636846+00:00",
+      "confidence": 0.9,
+      "kind": "rule_match",
+      "inputId": "in-1"
+    },
+    {
+      "id": "ev-4",
+      "module": "text.rules",
+      "reason": "Legitimate organisations never ask you to share an OTP, PIN, CVV or password. Matched: \"share the OTP\"",
+      "source": "Detecto rule set (rules-1.0.0)",
+      "timestamp": "2026-11-29T02:45:59.636846+00:00",
+      "confidence": 0.9,
+      "kind": "rule_match",
+      "inputId": "in-1"
+    },
+    {
+      "id": "ev-5",
+      "module": "text.rules",
+      "reason": "Mass scam messages often use generic greetings instead of your name. Matched: \"Dear Customer\"",
+      "source": "Detecto rule set (rules-1.0.0)",
+      "timestamp": "2026-11-29T02:45:59.636846+00:00",
+      "confidence": 0.9,
+      "kind": "rule_match",
+      "inputId": "in-1"
+    },
+    {
+      "id": "ev-6",
+      "module": "text.model",
+      "reason": "Classifier score 0.92 (calibrated on SMS spam data; this is not a fraud probability). Most influential terms: 'http', 'call', 'to', 'your', 'will be', 'customer', 'account', 'immediately', 'you to', '10'.",
+      "source": "Detecto text classifier text-lr-1.0.0",
+      "timestamp": "2026-11-29T02:46:28.704132+00:00",
+      "confidence": 0.923,
+      "kind": "model_inference",
+      "inputId": "in-1"
+    },
+    {
+      "id": "ev-7",
+      "module": "url",
+      "reason": "brand 'sbi' appears in the subdomain of unrelated domain 'sbi-kyc-update.example'. Official domains for 'sbi': onlinesbi.sbi, sbi.bank.in, sbi.co.in. URL: http://sbi-kyc-update.example/login",
+      "source": "Detecto URL lexical analysis",
+      "timestamp": "2026-11-29T02:46:32.601730+00:00",
+      "confidence": 0.85,
+      "kind": "rule_match",
+      "inputId": "in-1"
+    },
+    {
+      "id": "ev-8",
+      "module": "url",
+      "reason": "URL contains: login, update, kyc.",
+      "source": "Detecto URL lexical analysis",
+      "timestamp": "2026-11-29T02:46:32.601730+00:00",
+      "confidence": 0.85,
+      "kind": "rule_match",
+      "inputId": "in-1"
+    },
+    {
+      "id": "ev-9",
+      "module": "url",
+      "reason": "Data sent to this link is not encrypted. Weak signal on its own.",
+      "source": "Detecto URL lexical analysis",
+      "timestamp": "2026-11-29T02:46:32.601730+00:00",
+      "confidence": 0.85,
+      "kind": "rule_match",
+      "inputId": "in-1"
+    }
+  ],
+  "explanations": {
+    "highlightedSpans": [
+      {
+        "inputId": "in-1",
+        "start": 96,
+        "end": 107,
+        "label": "Pressure to act urgently",
+        "weight": 0.18
+      },
+      {
+        "inputId": "in-1",
+        "start": 39,
+        "end": 62,
+        "label": "Threat to block or suspend an account",
+        "weight": 0.32
+      },
+      {
+        "inputId": "in-1",
+        "start": 84,
+        "end": 132,
+        "label": "KYC / PAN / Aadhaar update request",
+        "weight": 0.35
+      },
+      {
+        "inputId": "in-1",
+        "start": 151,
+        "end": 164,
+        "label": "Request for OTP, PIN, CVV or password",
+        "weight": 0.45
+      },
+      {
+        "inputId": "in-1",
+        "start": 15,
+        "end": 28,
+        "label": "Generic greeting",
+        "weight": 0.08
+      },
+      {
+        "inputId": "in-1",
+        "start": 111,
+        "end": 115,
+        "label": "model: 'http'",
+        "weight": 1.086
+      },
+      {
+        "inputId": "in-1",
+        "start": 198,
+        "end": 202,
+        "label": "model: 'call'",
+        "weight": 1.027
+      },
+      {
+        "inputId": "in-1",
+        "start": 73,
+        "end": 75,
+        "label": "model: 'to'",
+        "weight": 0.797
+      },
+      {
+        "inputId": "in-1",
+        "start": 170,
+        "end": 172,
+        "label": "model: 'to'",
+        "weight": 0.797
+      },
+      {
+        "inputId": "in-1",
+        "start": 177,
+        "end": 179,
+        "label": "model: 'to'",
+        "weight": 0.797
+      },
+      {
+        "inputId": "in-1",
+        "start": 30,
+        "end": 34,
+        "label": "model: 'your'",
+        "weight": 0.55
+      },
+      {
+        "inputId": "in-1",
+        "start": 47,
+        "end": 54,
+        "label": "model: 'will be'",
+        "weight": 0.509
+      },
+      {
+        "inputId": "in-1",
+        "start": 20,
+        "end": 28,
+        "label": "model: 'customer'",
+        "weight": 0.476
+      },
+      {
+        "inputId": "in-1",
+        "start": 39,
+        "end": 46,
+        "label": "model: 'account'",
+        "weight": 0.329
+      },
+      {
+        "inputId": "in-1",
+        "start": 96,
+        "end": 107,
+        "label": "model: 'immediately'",
+        "weight": 0.199
+      },
+      {
+        "inputId": "in-1",
+        "start": 173,
+        "end": 179,
+        "label": "model: 'you to'",
+        "weight": 0.178
+      },
+      {
+        "inputId": "in-1",
+        "start": 211,
+        "end": 213,
+        "label": "model: '10'",
+        "weight": 0.16
+      }
+    ],
+    "featureContributions": [
+      {
+        "feature": "http",
+        "contribution": 1.0862,
+        "module": "text.model",
+        "inputId": "in-1"
+      },
+      {
+        "feature": "call",
+        "contribution": 1.0271,
+        "module": "text.model",
+        "inputId": "in-1"
+      },
+      {
+        "feature": "to",
+        "contribution": 0.7968,
+        "module": "text.model",
+        "inputId": "in-1"
+      },
+      {
+        "feature": "your",
+        "contribution": 0.5501,
+        "module": "text.model",
+        "inputId": "in-1"
+      },
+      {
+        "feature": "will be",
+        "contribution": 0.5094,
+        "module": "text.model",
+        "inputId": "in-1"
+      },
+      {
+        "feature": "customer",
+        "contribution": 0.4763,
+        "module": "text.model",
+        "inputId": "in-1"
+      },
+      {
+        "feature": "account",
+        "contribution": 0.3289,
+        "module": "text.model",
+        "inputId": "in-1"
+      },
+      {
+        "feature": "dear",
+        "contribution": -0.2822,
+        "module": "text.model",
+        "inputId": "in-1"
+      },
+      {
+        "feature": "at",
+        "contribution": -0.1995,
+        "module": "text.model",
+        "inputId": "in-1"
+      },
+      {
+        "feature": "immediately",
+        "contribution": 0.1993,
+        "module": "text.model",
+        "inputId": "in-1"
+      },
+      {
+        "feature": "you to",
+        "contribution": 0.1783,
+        "module": "text.model",
+        "inputId": "in-1"
+      },
+      {
+        "feature": "10",
+        "contribution": 0.1596,
+        "module": "text.model",
+        "inputId": "in-1"
+      }
+    ],
+    "modalityContribution": [
+      {
+        "modality": "text",
+        "contribution": 1.0
+      }
+    ]
+  },
+  "technical": {
+    "moduleOutputs": {
+      "redaction:in-1": {
+        "phone": 1
+      },
+      "text.rules:in-1": [
+        {
+          "rule": "urgency",
+          "start": 96,
+          "end": 107
+        },
+        {
+          "rule": "account_threat",
+          "start": 39,
+          "end": 62
+        },
+        {
+          "rule": "kyc_update",
+          "start": 84,
+          "end": 132
+        },
+        {
+          "rule": "credential_request",
+          "start": 151,
+          "end": 164
+        },
+        {
+          "rule": "generic_greeting",
+          "start": 15,
+          "end": 28
+        }
+      ],
+      "text.model:in-1": {
+        "score": 0.9228,
+        "version": "text-lr-1.0.0"
+      },
+      "url:in-1": {
+        "features": {
+          "url": "http://sbi-kyc-update.example/login",
+          "normalized": "http://sbi-kyc-update.example/login",
+          "host": "sbi-kyc-update.example",
+          "registered_domain": "sbi-kyc-update.example",
+          "length": 35,
+          "host_entropy": 3.88,
+          "is_ip_host": false,
+          "is_punycode": false,
+          "has_non_ascii": false,
+          "is_shortener": false,
+          "suspicious_tld": false,
+          "subdomain_depth": 1,
+          "has_at_symbol": false,
+          "suspicious_tokens": ["login", "update", "kyc"],
+          "lookalike_brand": "sbi",
+          "lookalike_reason": "brand 'sbi' appears in the subdomain of unrelated domain 'sbi-kyc-update.example'",
+          "scheme": "http"
+        }
+      }
+    },
+    "modelVersions": {
+      "rules": "rules-1.0.0",
+      "text_classifier": "text-lr-1.0.0",
+      "fusion": "fusion-1.0.0"
+    },
+    "fusionDetails": {
+      "method": "noisy-OR over finding groups (effective strength = strength x confidence) with hard-evidence floors",
+      "version": "fusion-1.0.0",
+      "groups": {
+        "rule:urgency": 0.162,
+        "rule:account_threat": 0.288,
+        "rule:kyc_update": 0.315,
+        "rule:credential_request": 0.405,
+        "rule:generic_greeting": 0.072,
+        "text.model": 0.4682,
+        "url.lookalike:sbi-kyc-update.example": 0.425,
+        "url.tokens:sbi-kyc-update.example": 0.1275,
+        "url.http:sbi-kyc-update.example": 0.0425
+      },
+      "bands": {
+        "critical": 80,
+        "high": 60,
+        "moderate": 40,
+        "limited": 20,
+        "low": 0
+      },
+      "categoryScores": {
+        "Banking / KYC fraud": 0.603,
+        "Credential / OTP theft": 0.456,
+        "Fake or phishing website": 0.425,
+        "Phishing message": 0.2809,
+        "Authority or brand impersonation": 0.2125
+      },
+      "rawScore": 94.2
+    },
+    "timings": {
+      "recognizing": 0.03,
+      "extracting": 0.01,
+      "text.rules": 0.69,
+      "text.model": 209.93,
+      "analyzing": 32966.92,
+      "fusing": 0.5,
+      "total": 32967.66
+    }
+  },
+  "limitations": [
+    "The text classifier was trained on the UCI SMS Spam Collection (English SMS). Its accuracy on other languages and on regional scam formats has not been measured.",
+    "Live network checks (DNS, registration data, TLS, page fetch) are disabled in this deployment."
+  ],
+  "recommendedActions": [
+    {
+      "priority": "immediate",
+      "action": "Do not click links, call numbers, reply, or make any payment.",
+      "rationale": "Multiple strong scam indicators were found."
+    },
+    {
+      "priority": "recommended",
+      "action": "Contact your bank using the number printed on your card or its official app.",
+      "rationale": "KYC updates are never done through links sent by SMS or chat."
+    },
+    {
+      "priority": "immediate",
+      "action": "Never share an OTP, PIN, CVV or password with anyone.",
+      "rationale": "Banks and companies never ask for these. If you already shared one, call your bank's official number now to block the card or account."
+    },
+    {
+      "priority": "immediate",
+      "action": "Do not enter details on this site. Type the official address yourself.",
+      "rationale": "Lookalike and listed phishing sites steal logins and card details."
+    },
+    {
+      "priority": "immediate",
+      "action": "Report it.",
+      "rationale": "If you have lost money or shared bank details, call the National Cyber Crime Helpline 1930 or report at cybercrime.gov.in (India) immediately, and contact your bank to freeze the transaction."
+    },
+    {
+      "priority": "recommended",
+      "action": "Block the sender and report the message as spam in the app you received it in.",
+      "rationale": "Reporting helps platforms take the sender down."
+    }
+  ],
+  "externalTransmissions": [],
+  "entities": [
+    {
+      "type": "phone",
+      "value": "••••••••10",
+      "inputIds": ["in-1"]
+    },
+    {
+      "type": "url",
+      "value": "http://sbi-kyc-update.example/login",
+      "inputIds": ["in-1"]
+    },
+    {
+      "type": "domain",
+      "value": "sbi-kyc-update.example",
+      "inputIds": ["in-1"]
+    }
+  ],
+  "summarySource": "template"
+}

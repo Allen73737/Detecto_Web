@@ -1,10 +1,18 @@
 import { Route, Routes } from 'react-router-dom';
 import { Shell } from '@/components/layout/Shell';
 import { About } from '@/routes/About';
+import { Admin } from '@/routes/Admin';
+import { CaseDetail } from '@/routes/CaseDetail';
+import { Cases } from '@/routes/Cases';
+import { Developers } from '@/routes/Developers';
+import { History } from '@/routes/History';
 import { Home } from '@/routes/Home';
+import { Intelligence } from '@/routes/Intelligence';
 import { NotFound } from '@/routes/NotFound';
-import { History, Report, Scan } from '@/routes/placeholders';
 import { Privacy } from '@/routes/Privacy';
+import { Report } from '@/routes/Report';
+import { SafetyCenter, SafetyHub } from '@/routes/Safety';
+import { Scan } from '@/routes/Scan';
 
 export function App() {
   return (
@@ -14,6 +22,13 @@ export function App() {
         <Route path="scan/:id" element={<Scan />} />
         <Route path="report/:id" element={<Report />} />
         <Route path="history" element={<History />} />
+        <Route path="cases" element={<Cases />} />
+        <Route path="cases/:id" element={<CaseDetail />} />
+        <Route path="safety" element={<SafetyHub />} />
+        <Route path="safety/:center" element={<SafetyCenter />} />
+        <Route path="intelligence" element={<Intelligence />} />
+        <Route path="developers" element={<Developers />} />
+        <Route path="admin" element={<Admin />} />
         <Route path="about" element={<About />} />
         <Route path="privacy" element={<Privacy />} />
         <Route path="*" element={<NotFound />} />

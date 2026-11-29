@@ -21,14 +21,14 @@ export function StatusIndicator() {
 
   const level: Level = isPending
     ? 'checking'
-    : isError || !data
+    : isError || !data?.dependencies
       ? 'offline'
       : data.status === 'ok'
         ? 'ok'
         : 'degraded';
   const { label, className, Icon } = LEVELS[level];
 
-  const detail = data
+  const detail = data?.dependencies
     ? `Gateway: up · AI service: ${data.dependencies.aiService.status} · Database: ${data.dependencies.database.status}`
     : level === 'offline'
       ? 'Gateway: unreachable'

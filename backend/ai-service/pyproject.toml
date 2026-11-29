@@ -11,15 +11,23 @@ extend-exclude = [".venv", "models", "data"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "S", "N"]
-ignore = []
+# E501: the formatter owns line length (long string literals are allowed).
+# N818: exception names like SSRFBlocked read better without an Error suffix.
+# B008: FastAPI dependency injection uses Depends() in defaults by design.
+ignore = ["E501", "N818", "B008"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101"]
+"tests/**" = ["S101", "S105", "S106"]
+"scripts/**" = ["E402"]
 
 [tool.mypy]
 python_version = "3.11"
 strict = true
 plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["joblib", "sklearn.*", "pytesseract", "rapidocr_onnxruntime", "wordninja", "yara", "networkx", "sentence_transformers", "cv2", "docx", "qrcode"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -1,0 +1,1 @@
+SAMPLE (demo): Dear Customer, your SBI account will be blocked today due to pending KYC. Update immediately at http://sbi-kyc-update.example/login and share the OTP sent to you to avoid suspension. Call 9876543210.

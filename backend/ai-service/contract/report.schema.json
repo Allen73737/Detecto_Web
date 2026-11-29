@@ -1,0 +1,740 @@
+{
+  "$defs": {
+    "Category": {
+      "properties": {
+        "confidence": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "primary": {
+          "title": "Primary",
+          "type": "string"
+        },
+        "secondary": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Secondary",
+          "type": "array"
+        }
+      },
+      "required": [
+        "primary",
+        "secondary",
+        "confidence"
+      ],
+      "title": "Category",
+      "type": "object"
+    },
+    "Entity": {
+      "properties": {
+        "inputIds": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Inputids",
+          "type": "array"
+        },
+        "type": {
+          "enum": [
+            "url",
+            "domain",
+            "email",
+            "phone",
+            "upi",
+            "ip",
+            "crypto_wallet",
+            "org"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "value",
+        "inputIds"
+      ],
+      "title": "Entity",
+      "type": "object"
+    },
+    "Evidence": {
+      "properties": {
+        "confidence": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "inputId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Inputid"
+        },
+        "kind": {
+          "enum": [
+            "verified_external",
+            "model_inference",
+            "rule_match"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "module": {
+          "title": "Module",
+          "type": "string"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "timestamp": {
+          "title": "Timestamp",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "module",
+        "reason",
+        "source",
+        "timestamp",
+        "confidence",
+        "kind"
+      ],
+      "title": "Evidence",
+      "type": "object"
+    },
+    "Explanations": {
+      "properties": {
+        "featureContributions": {
+          "items": {
+            "$ref": "#/$defs/FeatureContribution"
+          },
+          "title": "Featurecontributions",
+          "type": "array"
+        },
+        "highlightedSpans": {
+          "items": {
+            "$ref": "#/$defs/HighlightedSpan"
+          },
+          "title": "Highlightedspans",
+          "type": "array"
+        },
+        "modalityContribution": {
+          "items": {
+            "$ref": "#/$defs/ModalityContribution"
+          },
+          "title": "Modalitycontribution",
+          "type": "array"
+        }
+      },
+      "required": [
+        "highlightedSpans",
+        "featureContributions",
+        "modalityContribution"
+      ],
+      "title": "Explanations",
+      "type": "object"
+    },
+    "ExternalTransmission": {
+      "properties": {
+        "service": {
+          "title": "Service",
+          "type": "string"
+        },
+        "what": {
+          "title": "What",
+          "type": "string"
+        },
+        "when": {
+          "title": "When",
+          "type": "string"
+        }
+      },
+      "required": [
+        "service",
+        "what",
+        "when"
+      ],
+      "title": "ExternalTransmission",
+      "type": "object"
+    },
+    "FeatureContribution": {
+      "properties": {
+        "contribution": {
+          "title": "Contribution",
+          "type": "number"
+        },
+        "feature": {
+          "title": "Feature",
+          "type": "string"
+        },
+        "inputId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Inputid"
+        },
+        "module": {
+          "title": "Module",
+          "type": "string"
+        }
+      },
+      "required": [
+        "feature",
+        "contribution",
+        "module"
+      ],
+      "title": "FeatureContribution",
+      "type": "object"
+    },
+    "Finding": {
+      "properties": {
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "severity": {
+          "enum": [
+            "info",
+            "low",
+            "medium",
+            "high",
+            "critical"
+          ],
+          "title": "Severity",
+          "type": "string"
+        },
+        "supportingEvidenceIds": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Supportingevidenceids",
+          "type": "array"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "severity",
+        "description",
+        "supportingEvidenceIds"
+      ],
+      "title": "Finding",
+      "type": "object"
+    },
+    "HighlightedSpan": {
+      "properties": {
+        "end": {
+          "title": "End",
+          "type": "integer"
+        },
+        "inputId": {
+          "title": "Inputid",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "start": {
+          "title": "Start",
+          "type": "integer"
+        },
+        "weight": {
+          "title": "Weight",
+          "type": "number"
+        }
+      },
+      "required": [
+        "inputId",
+        "start",
+        "end",
+        "label",
+        "weight"
+      ],
+      "title": "HighlightedSpan",
+      "type": "object"
+    },
+    "JobStatus": {
+      "properties": {
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error"
+        },
+        "jobId": {
+          "title": "Jobid",
+          "type": "string"
+        },
+        "progress": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Progress",
+          "type": "number"
+        },
+        "report": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Report"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "stage": {
+          "enum": [
+            "queued",
+            "recognizing",
+            "extracting",
+            "analyzing",
+            "fusing",
+            "reporting",
+            "done",
+            "failed"
+          ],
+          "title": "Stage",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "queued",
+            "recognizing",
+            "extracting",
+            "analyzing",
+            "fusing",
+            "reporting",
+            "done",
+            "failed"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "jobId",
+        "status",
+        "stage",
+        "progress"
+      ],
+      "title": "JobStatus",
+      "type": "object"
+    },
+    "ModalityContribution": {
+      "properties": {
+        "contribution": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Contribution",
+          "type": "number"
+        },
+        "modality": {
+          "title": "Modality",
+          "type": "string"
+        }
+      },
+      "required": [
+        "modality",
+        "contribution"
+      ],
+      "title": "ModalityContribution",
+      "type": "object"
+    },
+    "RecommendedAction": {
+      "properties": {
+        "action": {
+          "title": "Action",
+          "type": "string"
+        },
+        "priority": {
+          "enum": [
+            "immediate",
+            "recommended",
+            "optional"
+          ],
+          "title": "Priority",
+          "type": "string"
+        },
+        "rationale": {
+          "title": "Rationale",
+          "type": "string"
+        }
+      },
+      "required": [
+        "priority",
+        "action",
+        "rationale"
+      ],
+      "title": "RecommendedAction",
+      "type": "object"
+    },
+    "Report": {
+      "properties": {
+        "category": {
+          "$ref": "#/$defs/Category"
+        },
+        "createdAt": {
+          "title": "Createdat",
+          "type": "string"
+        },
+        "entities": {
+          "items": {
+            "$ref": "#/$defs/Entity"
+          },
+          "title": "Entities",
+          "type": "array"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          },
+          "title": "Evidence",
+          "type": "array"
+        },
+        "executiveSummary": {
+          "title": "Executivesummary",
+          "type": "string"
+        },
+        "expiresAt": {
+          "title": "Expiresat",
+          "type": "string"
+        },
+        "explanations": {
+          "$ref": "#/$defs/Explanations"
+        },
+        "externalEvidenceStrength": {
+          "enum": [
+            "none",
+            "weak",
+            "moderate",
+            "strong"
+          ],
+          "title": "Externalevidencestrength",
+          "type": "string"
+        },
+        "externalTransmissions": {
+          "items": {
+            "$ref": "#/$defs/ExternalTransmission"
+          },
+          "title": "Externaltransmissions",
+          "type": "array"
+        },
+        "findings": {
+          "items": {
+            "$ref": "#/$defs/Finding"
+          },
+          "title": "Findings",
+          "type": "array"
+        },
+        "fraudProbability": {
+          "anyOf": [
+            {
+              "maximum": 1.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Fraudprobability"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "inputs": {
+          "items": {
+            "$ref": "#/$defs/ReportInput"
+          },
+          "title": "Inputs",
+          "type": "array"
+        },
+        "limitations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Limitations",
+          "type": "array"
+        },
+        "modelConfidence": {
+          "anyOf": [
+            {
+              "maximum": 1.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Modelconfidence"
+        },
+        "recommendedActions": {
+          "items": {
+            "$ref": "#/$defs/RecommendedAction"
+          },
+          "title": "Recommendedactions",
+          "type": "array"
+        },
+        "riskScore": {
+          "anyOf": [
+            {
+              "maximum": 100.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Riskscore"
+        },
+        "summarySource": {
+          "enum": [
+            "template",
+            "llm"
+          ],
+          "title": "Summarysource",
+          "type": "string"
+        },
+        "technical": {
+          "$ref": "#/$defs/Technical"
+        },
+        "verdict": {
+          "enum": [
+            "low",
+            "limited",
+            "moderate",
+            "high",
+            "critical",
+            "inconclusive"
+          ],
+          "title": "Verdict",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "createdAt",
+        "expiresAt",
+        "inputs",
+        "verdict",
+        "riskScore",
+        "modelConfidence",
+        "fraudProbability",
+        "externalEvidenceStrength",
+        "category",
+        "executiveSummary",
+        "findings",
+        "evidence",
+        "explanations",
+        "technical",
+        "limitations",
+        "recommendedActions",
+        "externalTransmissions",
+        "entities",
+        "summarySource"
+      ],
+      "title": "Report",
+      "type": "object"
+    },
+    "ReportInput": {
+      "properties": {
+        "detectedModalities": {
+          "items": {
+            "enum": [
+              "text",
+              "url",
+              "image",
+              "ocr_text",
+              "qr",
+              "document",
+              "email",
+              "archive"
+            ],
+            "type": "string"
+          },
+          "title": "Detectedmodalities",
+          "type": "array"
+        },
+        "detectedType": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Detectedtype"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "text",
+            "url",
+            "image",
+            "pdf",
+            "docx",
+            "email",
+            "archive",
+            "file"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Name"
+        },
+        "parentId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Parentid"
+        },
+        "redactedText": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Extracted text after PII redaction; spans index into this.",
+          "title": "Redactedtext"
+        },
+        "sizeBytes": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sizebytes"
+        },
+        "status": {
+          "enum": [
+            "analyzed",
+            "unsupported",
+            "unreadable",
+            "partial"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "detectedModalities",
+        "status"
+      ],
+      "title": "ReportInput",
+      "type": "object"
+    },
+    "Technical": {
+      "properties": {
+        "fusionDetails": {
+          "title": "Fusiondetails",
+          "type": "object"
+        },
+        "modelVersions": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Modelversions",
+          "type": "object"
+        },
+        "moduleOutputs": {
+          "title": "Moduleoutputs",
+          "type": "object"
+        },
+        "timings": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "title": "Timings",
+          "type": "object"
+        }
+      },
+      "required": [
+        "moduleOutputs",
+        "modelVersions",
+        "fusionDetails",
+        "timings"
+      ],
+      "title": "Technical",
+      "type": "object"
+    }
+  }
+}

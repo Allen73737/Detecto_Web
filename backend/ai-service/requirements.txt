@@ -1,6 +1,20 @@
-# Runtime dependencies (Phase 0). ML/OCR/parsing libraries are added in Phase 1
-# alongside the code that uses them.
+# Detecto AI service runtime dependencies (all free / open source)
 fastapi==0.115.6
 uvicorn[standard]==0.32.1
 pydantic==2.10.3
 pydantic-settings==2.7.0
+python-multipart==0.0.20
+httpx==0.28.1
+dnspython==2.7.0
+tldextract==5.1.3
+numpy==2.4.6
+scikit-learn==1.6.0
+joblib==1.6.0
+pypdf==5.1.0
+python-docx==1.1.2
+Pillow==11.0.0
+opencv-python-headless==4.10.0.84
+pytesseract==0.3.13
+networkx==3.4.2
+yara-python==4.5.1
+wordninja==2.0.0
