@@ -1,0 +1,13 @@
+{
+  "name": "detecto-sdk",
+  "version": "1.0.0",
+  "description": "JavaScript/TypeScript client for the Detecto scam-analysis API",
+  "type": "module",
+  "main": "index.js",
+  "types": "index.d.ts",
+  "exports": { ".": { "types": "./index.d.ts", "default": "./index.js" } },
+  "files": ["index.js", "index.d.ts"],
+  "engines": { "node": ">=18" },
+  "license": "MIT",
+  "scripts": { "test": "node --test" }
+}

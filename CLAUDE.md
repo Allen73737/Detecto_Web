@@ -31,9 +31,15 @@ Detecto is an AI-powered multi-modal fraud and scam detection system. Tagline: "
 - MongoDB — port 27017 (docker-compose)
 
 ## Contract source of truth
-Pydantic models in `backend/ai-service/app/schemas/` are the source of truth. TypeScript mirrors live in `frontend/src/lib/types.ts` and `backend/gateway/src/types/`. A drift-check script will be added in Phase 1 when the report schema exists.
+Pydantic models in `backend/ai-service/app/schemas/report.py` are the source of truth. `python backend/ai-service/scripts/gen_contract.py` generates `frontend/src/lib/contract.ts`, `backend/gateway/src/types/contract.ts` and `backend/ai-service/contract/report.schema.json`; `--check` (run in CI) fails on drift. Never edit the generated files by hand.
 
 ## Verification commands
 - Frontend: `npm run lint && npm run format:check && npm run typecheck && npm test && npm run build`
 - Gateway: `npm run lint && npm run format:check && npm run typecheck && npm test && npm run build`
-- AI service: `ruff check . && ruff format --check . && mypy app && pytest`
+- AI service: `ruff check . && ruff format --check . && mypy app && python scripts/gen_contract.py --check && pytest`
+- Extension / SDKs: `node --test` in `extension/` and `sdk/js/`; `PYTHONPATH=. pytest tests` in `sdk/python/`
+
+## Environment notes (development machine)
+- Windows, slow disk/CPU: npm installs take ~10+ minutes; run long commands in the background.
+- Write regex-heavy code with the Write/Edit tools, not shell heredocs (escapes get mangled).
+- Playwright could not launch any browser in this environment; Docker is not installed.

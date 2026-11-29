@@ -1,15 +1,36 @@
 # Privacy and data handling
 
-## Phase 0 (current)
-- **Stored:** nothing user-submitted. No submission feature exists yet.
-- **Logs:** request method, path (without query string), status code, response time, and a random request ID. No bodies, no query strings, no auth headers.
-- **Third parties:** none. No analytics, trackers or cookies.
+| Data | Where | Retention | Notes |
+|---|---|---|---|
+| Uploaded files | Gateway temp dir, random names | Deleted when the scan ends (success or failure); orphans swept after 15 min | Tested |
+| Scan + report | MongoDB (TTL index) or in-memory | 24 h (`RETENTION_HOURS`) | Extracted text stored **after PII redaction** |
+| Investigation cases | MongoDB | 30 days (`CASE_RETENTION_DAYS`) | Snapshots of attached reports |
+| Feedback | MongoDB | 90 days | Comment redacted; human review only |
+| Community reports | MongoDB | 60 days | Enter the scam DB only after review |
+| Scam database, blacklist | MongoDB | Until removed by staff | Human-approved only |
+| Audit log | MongoDB | 1 year | Staff actions |
+| Daily aggregates | MongoDB | Kept | Counts of verdicts/categories/input kinds — no content |
+| History | User's browser (localStorage) | Until the user deletes it | Never sent to the server |
+| Logs | stdout | Host's log retention | No content, no query strings |
 
-## Policy for Phase 1 onward (planned, to be enforced in code and tested)
-- Uploaded files are deleted immediately after processing, with a scheduled cleanup job as a safety net.
-- Scans and reports are stored with a MongoDB TTL index (default 24 h, configurable) and deleted automatically.
-- Emails, phone numbers, and card and account numbers are redacted before storage and before any external call.
-- Every external transmission (threat-intel lookups, optional LLM explainer) is recorded in the report's `externalTransmissions` list.
-- Uploads are never used for training without explicit consent. Feedback goes to human review only.
-- History is kept in the browser's localStorage only, with a delete-all control. No accounts.
-- Reports can be downloaded as PDF without an account.
+## Redaction (before storage and before any external call)
+Email local parts (domain kept), phone numbers (last 2 digits kept), Luhn-valid card numbers, bank
+account numbers, Aadhaar, PAN, and the phone part of UPI IDs. URLs and domains are kept because they
+are the evidence.
+
+## External transmissions
+Each report lists exactly what was sent where. Possible recipients:
+- the submitted website itself (one GET without cookies or JavaScript, when live checks are on);
+- the DNS resolver and rdap.org (domain names; IP for hosting network);
+- optional, only with operator keys: Google Safe Browsing, VirusTotal, Spamhaus DBL (via DNS);
+- optional LLM explainer: redacted findings only (off by default).
+
+Threat feeds (OpenPhish, URLhaus) are downloaded in bulk, so submitted URLs are never sent to them.
+
+## Training and consent
+Uploads are never used for training. Feedback can become a candidate dataset only after human review
+and a manual retraining run.
+
+## Deletion
+Users can delete their history locally and delete reports created by their session. Admins can purge
+expired data or a specific report in the Privacy center.

@@ -29,6 +29,9 @@ class Settings(BaseSettings):
     feeds_enabled: bool = True
     feeds_refresh_hours: float = 6.0
     feeds_dir: Path = SERVICE_ROOT / "data" / "feeds"
+    # URLhaus exports need a free abuse.ch Auth-Key (https://auth.abuse.ch/) since Oct 2026.
+    abusech_auth_key: str = ""
+    urlhaus_export_url: str = ""
 
     # Optional key-gated reputation sources (all off unless a key is supplied)
     google_safe_browsing_key: str = ""

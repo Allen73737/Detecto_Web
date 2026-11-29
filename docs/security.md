@@ -1,32 +1,40 @@
 # Security
 
-## Implemented (Phase 0)
-| Control | Where | Notes |
-| --- | --- | --- |
-| Security headers | Gateway (`helmet`), frontend nginx | `x-powered-by` disabled |
-| Strict CORS allow-list | Gateway `CORS_ORIGINS` | Unknown origins get no `Access-Control-Allow-Origin` (tested) |
-| Fair-use rate limit | Gateway `/api/*` | Default 60 requests/min per IP, in-memory store; `/health` exempt (tested) |
-| Request IDs | Both services | Incoming IDs validated (charset, length ≤ 128) |
-| Standard errors, no stack traces | Both services | Tested |
-| JSON body limit | Gateway | 100 kB |
-| Content-free logs | Gateway (Pino serializers log method, path without query, status); AI service JSON logger | Auth/cookie headers redacted |
-| Config validation | Gateway (Zod) | Errors name variables, never echo values (tested) |
-| Secrets handling | `.env` gitignored; only `.env.example` committed; frontend env is public-only (`VITE_API_BASE_URL`) | |
-| Internal-only AI service | docker-compose publishes no AI-service port | |
-| Non-root containers | All Dockerfiles | |
-| Dependency audit | CI `audit` job (`npm audit`, `pip-audit`) | Reported, non-blocking |
+## Controls (implemented and tested unless noted)
+| Area | Control | Where |
+|---|---|---|
+| Uploads | Magic-byte allow-list (extension ignored), per-file 15 MB, 10 files, 40 MB/request, random on-disk names, filename sanitisation, rejected files deleted | `gateway/src/middleware/uploadValidation.ts` |
+| Archives | ZIP central directory inspected before acceptance (entries ≤ 500, ≤ 50 MB expanded, ratio ≤ 100:1, no nested archives); AI side re-checks while extracting, depth 1 | `gateway/src/lib/zipInspect.ts`, `ai-service/app/modules/extractors.py` |
+| Parsing | Separate worker process, 45 s timeout (pool killed and recreated), 1.5 GB address-space limit on Linux, Pillow pixel cap, PDF page cap; nothing executed (macros/JS flagged only) | `ai-service/app/security/safe_parse.py` |
+| SSRF | Scheme/port allow-list, no credentials, blocks private, loopback, link-local, CGNAT, reserved, metadata, IPv4-mapped, NAT64 and numeric-encoded IPs; every redirect re-validated; connection pinned to the validated IP (DNS rebinding); size/time/redirect caps; no cookies, no JS | `ai-service/app/security/{ssrf_guard,safe_fetch}.py` |
+| Webhooks | Same guard in Node: validating DNS lookup used for the actual connection, no redirects, 5 s timeout, HMAC-SHA256 signature | `gateway/src/lib/ssrfGuard.ts` |
+| Internal API | AI service requires `X-Internal-Token` (constant-time compare); no published port in compose | `ai-service/app/api/v1.py` |
+| HTTP | Helmet, strict CORS allow-list, request IDs, standard error shape without stack traces, 200 kB JSON limit | gateway |
+| Abuse | Per-IP fair use (120 req/min), scans 15/min, status polls 600/min, login 20/15 min, per-key API limits | `gateway/src/middleware/rateLimit.ts` |
+| Auth | bcrypt (12 rounds), HS256 JWT (8 h), RBAC user < analyst < admin, self-lockout protection, two-person blacklist review | `gateway/src/services/auth.ts`, `routes/admin.ts` |
+| API keys | Shown once, SHA-256 hash stored, scopes, revocation | gateway |
+| Audit | Admin/analyst actions logged (1-year TTL) | `gateway/src/services/audit.ts` |
+| Logging | Method, path without query, status, timing, request ID only; auth headers redacted; never content | both services |
+| Secrets | `.env` gitignored; frontend bundles only `VITE_API_BASE_URL`; production refuses to start without `INTERNAL_TOKEN`, `JWT_SECRET`, `MONGODB_URI` | `gateway/src/config/env.ts` |
+| Model artifacts | joblib pickles loaded only if SHA-256 matches training metadata | `ai-service/app/modules/text_model.py` |
+| Dependencies | `npm audit` and `pip-audit` in CI (non-blocking) | `.github/workflows/ci.yml` |
 
-## Planned
-- **Phase 1:** magic-byte upload allow-list, size/archive-bomb limits, isolated parsing with timeouts, SSRF guard (private/loopback/link-local/metadata ranges, re-validation after every redirect against DNS rebinding), PII redaction, TTL deletion, and a shared internal token between the gateway and the AI service.
-- **Phase 6:** JWT + Argon2/bcrypt auth, RBAC, admin audit logs.
-- The in-memory rate limiter does not share state across instances. This will be revisited if more than one gateway instance is ever deployed.
-
-## Threat model (initial)
+## Threat model
 | Threat | Mitigation |
-| --- | --- |
-| Direct calls to the AI service | Not exposed publicly; internal token planned for Phase 1 |
-| Abuse/DoS of the free service | Rate limiting, body limits, async scans (Phase 1) |
-| Leaking submitted content via logs | Logs record request metadata only |
-| Secret leakage to the browser | Only `VITE_API_BASE_URL` is bundled |
-| SSRF via URL analysis | SSRF guard (Phase 1, with tests) |
-| Malicious uploads | Never executed; magic-byte validation and sandboxed parsing (Phase 1) |
+|---|---|
+| Malicious upload exploits a parser | Isolated worker with limits; magic-byte allow-list; nothing executed |
+| Zip/decompression bomb | Central-directory checks before acceptance plus streamed size caps |
+| SSRF through submitted links, redirects or webhooks | Guards above, with tests for metadata IPs, rebinding and encoded IPs |
+| Direct calls to the AI service | Internal token, not publicly exposed |
+| DoS of a free deployment | Rate limits, async scans, timeouts |
+| Data leakage via logs | Content-free logging |
+| Poisoning of the scam DB / training data | Human review of community reports and feedback; two-person blacklist |
+| LLM inventing accusations | LLM off by default; may only rephrase; output validated; template fallback |
+| JWT theft (XSS) | Token in sessionStorage for staff pages only; React escaping; no `dangerouslySetInnerHTML` |
+
+## Known limitations
+- Rate-limit counters are in memory per instance (use Redis for multiple instances).
+- The 1.5 GB memory limit for parsers applies only on Linux (Windows has no `RLIMIT_AS`).
+- JWTs cannot be revoked before expiry (disabling a user blocks new requests, because the user is
+  re-checked on each request).
+- ClamAV is not integrated.

@@ -4,6 +4,7 @@ Domain age is a WEAK, context-dependent signal and is never treated as proof of 
 Results are cached (TTL) to respect upstream rate limits.
 """
 
+import socket
 import threading
 import time
 from dataclasses import asdict, dataclass, field
@@ -54,14 +55,26 @@ def _resolver(timeout: float) -> dns.resolver.Resolver:
     return r
 
 
-def _txt(r: dns.resolver.Resolver, name: str) -> list[str]:
+def _txt(r: dns.resolver.Resolver, name: str) -> list[str] | None:
+    """TXT records; [] if the name definitively has none, None if the lookup failed."""
     try:
         return [
             b"".join(getattr(rr, "strings", [])).decode("utf-8", "replace")
             for rr in r.resolve(name, "TXT")
         ]
-    except (dns.exception.DNSException, UnicodeError):
+    except (dns.resolver.NXDOMAIN, dns.resolver.NoAnswer):
         return []
+    except (dns.exception.DNSException, UnicodeError):
+        return None
+
+
+def _system_a_records(domain: str) -> list[str] | None:
+    """Fallback to the OS resolver when dnspython cannot reach the configured nameservers."""
+    try:
+        infos = socket.getaddrinfo(domain, 443, family=socket.AF_INET, type=socket.SOCK_STREAM)
+    except socket.gaierror as exc:
+        return [] if exc.errno in (socket.EAI_NONAME, getattr(socket, "EAI_NODATA", -5)) else None
+    return sorted({str(i[4][0]) for i in infos})
 
 
 def rdap_domain(domain: str, timeout: float) -> dict[str, Any]:
@@ -107,21 +120,33 @@ def domain_intel(
     info = DomainIntel(
         domain=domain, registered_domain=reg, checked_at=datetime.now(UTC).isoformat()
     )
-    r = _resolver(timeout)
+    r = _resolver(min(timeout, 2.5))
+    dns_ok = True
     try:
         info.a_records = sorted({rr.to_text() for rr in r.resolve(domain, "A")})
         info.resolves = True
     except dns.resolver.NXDOMAIN:
         info.resolves = False
-    except dns.exception.DNSException as exc:
-        info.errors.append(f"DNS A lookup failed ({type(exc).__name__})")
-    try:
-        info.mx_records = sorted({rr.to_text() for rr in r.resolve(reg, "MX")})[:5]
     except dns.exception.DNSException:
-        info.mx_records = []
-    spf = _txt(r, reg)
-    info.has_spf = any(t.lower().startswith("v=spf1") for t in spf)
-    info.has_dmarc = any(t.lower().startswith("v=dmarc1") for t in _txt(r, f"_dmarc.{reg}"))
+        dns_ok = False  # configured nameservers unreachable: fall back to the OS resolver
+        system = _system_a_records(domain)
+        if system is None:
+            info.errors.append("DNS lookup failed")
+        else:
+            info.a_records, info.resolves = system, bool(system)
+    if dns_ok:
+        try:
+            info.mx_records = sorted({rr.to_text() for rr in r.resolve(reg, "MX")})[:5]
+        except dns.exception.DNSException:
+            info.mx_records = []
+        spf, dmarc = _txt(r, reg), _txt(r, f"_dmarc.{reg}")
+        # None = unknown (lookup failed); missing SPF/DMARC is context, not a failure.
+        info.has_spf = None if spf is None else any(t.lower().startswith("v=spf1") for t in spf)
+        info.has_dmarc = (
+            None if dmarc is None else any(t.lower().startswith("v=dmarc1") for t in dmarc)
+        )
+    else:
+        info.errors.append("MX/SPF/DMARC records not checked (DNS resolver unreachable)")
 
     try:
         rd = rdap_domain(reg, timeout)

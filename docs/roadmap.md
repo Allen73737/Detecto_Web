@@ -1,32 +1,107 @@
 # Roadmap
 
-Honest status of every feature. "Completed" means built, tested and run. Last updated: 2026-11-29.
+Honest status of every feature. **Completed** = built, covered by automated tests, and run.
+**Built, unverified** = code exists but could not be run on the development machine (reason given).
+Last updated: 2026-11-29.
+
+Development machine for every measurement below: Intel Core i3-1115G4 (2 cores / 4 threads),
+7.7 GB RAM, Windows 11, no GPU, no Docker.
 
 ## Completed
-**Phase 0: Foundation**
-- Repository layout, CLAUDE.md, README, docs skeleton, `.gitignore`, `.env.example` per service.
-- AI service (FastAPI): `GET /health`, request-ID propagation, standard error shape, JSON logging. 3 pytest tests.
-- Gateway (Express + TS): `GET /health` with live AI-service and MongoDB dependency checks, request IDs, Helmet, strict CORS allow-list, fair-use rate limit on `/api`, standard error shape, content-free Pino logs. Vitest + Supertest tests.
-- Frontend (React + Vite + TS): Tailwind + shadcn/ui setup, React Router routes, dark emerald theme, live status indicator driven by the real gateway `/health`. Vitest + RTL tests.
-- Lint/format/typecheck/test tooling in all three packages; GitHub Actions CI workflow.
 
-**Not verified in Phase 0:**
-- `docker compose up` (Docker was not installed on the development machine). The Dockerfiles and compose file are written but have not been built.
-- CI on GitHub (there is no remote yet). The same commands pass locally.
+### Phase 0 — Foundation
+Repo layout, CLAUDE.md, docs, `.env.example` files, lint/format/typecheck/test tooling in every
+package, GitHub Actions workflow, Dockerfiles, docker-compose.
 
-## In development
-- None. Phase 1 starts after approval.
+### Phase 1 — Core platform (MVP)
+- Scanner-first home page (paste text/URL, drag-and-drop multi-file, remove buttons, privacy notice,
+  real "recent threat insights" strip from aggregate counts).
+- Async scan lifecycle: `POST /api/v1/analyze` → 202 → polled stages → report → PDF (pdfkit).
+- Content recognition by magic bytes; unsupported/unreadable inputs never treated as safe.
+- Upload validation in the gateway (magic-byte allow-list, size/count limits, ZIP central-directory
+  bomb checks, filename sanitisation); uploads deleted right after processing (tested).
+- PII redaction before storage (emails, phones, cards (Luhn), bank accounts, Aadhaar, PAN, UPI).
+- Text module: 28-rule transparent rule layer + trained classifier. Five candidates compared;
+  TF-IDF + logistic regression chosen by validation PR-AUC (see `datasets-and-models.md`).
+- OCR (Tesseract in containers, RapidOCR on Windows) with OpenCV preprocessing and per-region
+  confidence; low confidence recorded as a limitation.
+- URL module: lexical features, homoglyph/punycode/lookalike checks, safe redirect expansion, page
+  checks (password forms on wrong domains), DNS/RDAP/TLS — all fetching through the SSRF guard with
+  per-hop re-validation and IP pinning (tested incl. DNS-rebinding and metadata addresses).
+- Threat intel: OpenPhish feed downloaded and matched locally (live-verified); key-gated Google Safe
+  Browsing / VirusTotal / Spamhaus DBL (code + mocked tests; no keys available to run live).
+- Fusion: noisy-OR with hard-evidence floors, `inconclusive`, four separate quantities.
+- Explainability: highlighted rule spans, exact linear token contributions, modality contribution.
+- Optional LLM rephraser (OpenAI-compatible: Groq/Ollama) with output validation and template
+  fallback; **off by default and not run live** (no provider configured).
+- Report page, history (localStorage, delete-all), About, Privacy.
 
-## Planned
-- **Phase 1: Core platform (MVP):** scanner UI, content recognition, text scam model + rules, OCR, URL analysis with SSRF guard, lite threat intel, fusion engine, report page, PDF report, history, TTL deletion, PII redaction, contract drift check.
-- **Phase 2: Advanced detection:** QR, email (EML), documents (PDF/DOCX, YARA), image scam cues, richer domain intel, multi-file correlation.
-- **Phase 3: AI investigation assistant:** case workspace, tool-orchestrating agent.
-- **Phase 4: Digital safety suite.**
-- **Phase 5: Detecto Intelligence:** threat explorer, similarity search, fraud graph.
-- **Phase 6: Detecto Command (admin):** auth, RBAC, audit logs.
-- **Phase 7: Detecto Guard browser extension.**
-- **Phase 8: Detecto API:** keys, SDKs, OpenAPI docs.
-- **Phase 9: Optimization and production readiness.**
+### Phase 2 — Advanced detection
+QR decoding (OpenCV) with UPI/payment deep-link flags; EML analysis (Authentication-Results SPF/DKIM/
+DMARC, Reply-To/Return-Path mismatch, display-name spoofing, link-text mismatch, attachments);
+PDF/DOCX analysis (JavaScript/launch actions, macros, remote templates, embedded objects, YARA);
+ZIP handling with bomb limits (depth 1); image cues (payment-screenshot claims, editor metadata —
+no deepfake or pixel forensics); domain intel with OS-resolver fallback; multi-file correlation.
+
+### Phase 3 — Investigation assistant
+Case workspace (evidence snapshots, entities, timeline, notes, status, priority, export to Markdown),
+and a deterministic agent that calls existing tools and separates verified facts / model inferences /
+unresolved questions, with a tool-call log.
+
+### Phase 4 — Digital safety suite
+Hub + 8 centers (email, website, document, QR & payment, identity, account, social, financial) on the
+shared scanner, a local-only security checklist, a local-only password estimator, and an activity
+center. Breach checking is labelled **Planned**.
+
+### Phase 5 — Detecto Intelligence
+Feed status and trends, threat explorer (local feed search), similarity search (TF-IDF char n-grams
+over the UCI spam corpus + reviewed scam DB), evidence-only fraud graph (NetworkX + Cytoscape.js),
+community reports that enter the scam DB only after human review.
+
+### Phase 6 — Detecto Command (admin)
+JWT + bcrypt auth, roles (user/analyst/admin), audit log, and modules: overview, live monitor,
+threat intel (refresh), investigations, community review, scam DB, two-person blacklist review,
+feedback review + CSV export (manual retraining), model control, evaluation lab (re-runs the model),
+dataset lab, experiment lab, fusion monitor, security operations, users, API/extension keys, privacy
+center. Organisations: **Planned**.
+
+### Phase 7 — Detecto Guard (extension)
+MV3 extension (`extension/`): context menu on selection/link/page, popup, options page with
+runtime host-permission request, no content scripts. Unit tests pass. **Not loaded in a real
+browser** (see "Not verified").
+
+### Phase 8 — Detecto API
+Scoped API keys (hashed), per-key rate limits, `/api/v1/analyze/{text,url,image,qr,email,document}`
+with `wait=true`, reports, history, feedback, domains, investigations, OpenAPI 3.1 document, developer
+portal with playground, HMAC-signed webhooks through an SSRF guard, Python and JS SDKs (tested).
+
+### Phase 9 — Optimisation and readiness (partial)
+Benchmarks, a 50-concurrent load test, poll-retry resilience, status-poll rate limiting, OCR tuning,
+Render/Vercel/Cloudflare configs, demo script and samples. Numbers: `docs/testing.md`.
+
+## Not verified on this machine (honest gaps)
+- **Playwright end-to-end suite** (`frontend/e2e/`): written, but every browser (installed Chrome,
+  Edge, and Playwright's bundled Chromium) timed out at launch in this environment. Run it on your
+  machine: start the AI service + gateway, then `cd frontend && npm run e2e`. The same five flows
+  were exercised against the real stack by `scripts/e2e-smoke.mjs` (all passed).
+- **Docker / docker-compose**: Docker is not installed here; images have never been built.
+- **GitHub Actions**: no remote repository yet; CI has never run.
+- **Deployment**: nothing is deployed (needs free accounts on Render/Vercel/Atlas).
+- **URLhaus**: since 21 Oct 2026 its exports need a free abuse.ch Auth-Key; the feed is off until
+  `DETECTO_ABUSECH_AUTH_KEY` and `DETECTO_URLHAUS_EXPORT_URL` are set.
+- **Key-gated sources and LLM explainer**: implemented with mocked tests, never called live.
+- **Browser extension in a browser**: not side-loaded in Chrome/Firefox here.
+
+## Targets not met (measured)
+- Multimodal under ~4 s: **not met** for images (OCR ≈ 18–36 s on this CPU) and for URLs that need
+  live DNS/RDAP/TLS (≈ 5–24 s here). Text and documents are well under target.
+- 50 concurrent scans: all 50 succeeded, but p50 end-to-end latency rose to ≈ 23 s (single AI
+  process, 4 scan threads, 2-core CPU).
+
+## Planned (not built)
+Fine-tuned DistilBERT text model; calibrated fraud-probability model (needs labelled fraud
+outcomes); rendering scanned PDF pages for OCR; organisations/multi-tenancy; breach checking;
+Safari extension; Redis-backed shared rate limits for multi-instance deployments; ClamAV.
 
 ## Out of scope (will not be built)
 Deepfake detection, voice-scam detection, language detection, phishing simulator, security quiz.

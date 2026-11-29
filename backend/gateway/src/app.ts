@@ -3,7 +3,7 @@ import { pinoHttp } from 'pino-http';
 import type { Env } from './config/env.js';
 import type { Logger } from './config/logger.js';
 import { errorHandler, notFound } from './middleware/errorHandler.js';
-import { analyzeLimiter, fairUseLimiter } from './middleware/rateLimit.js';
+import { analyzeLimiter, fairUseLimiter, pollLimiter } from './middleware/rateLimit.js';
 import { requestId } from './middleware/requestId.js';
 import { securityHeaders, strictCors } from './middleware/security.js';
 import { accountRouter } from './routes/account.js';
@@ -65,6 +65,7 @@ export function createApp(deps: AppDeps): Express & { ctx: Ctx } {
   app.use(healthRouter(ai, store));
 
   app.use('/api', fairUseLimiter(env.RATE_LIMIT_WINDOW_MS, env.RATE_LIMIT_MAX));
+  app.use('/api', pollLimiter(env.RATE_LIMIT_WINDOW_MS));
   app.get('/api/v1/openapi.json', (req, res) =>
     res.json(buildOpenApi(`${req.protocol}://${req.get('host')}`)),
   );

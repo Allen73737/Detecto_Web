@@ -1,0 +1,46 @@
+# Render Blueprint (free tier). NOT yet deployed — see docs/deployment.md.
+# The frontend goes to Vercel or Cloudflare Pages (static build); MongoDB to Atlas M0.
+services:
+  - type: web
+    name: detecto-ai
+    runtime: docker
+    rootDir: backend/ai-service
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: DETECTO_ENV
+        value: production
+      - key: DETECTO_INTERNAL_TOKEN
+        sync: false
+      - key: DETECTO_ABUSECH_AUTH_KEY
+        sync: false
+      - key: DETECTO_URLHAUS_EXPORT_URL
+        sync: false
+
+  - type: web
+    name: detecto-gateway
+    runtime: docker
+    rootDir: backend/gateway
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: AI_SERVICE_URL
+        sync: false # https://detecto-ai.onrender.com
+      - key: INTERNAL_TOKEN
+        sync: false # must equal DETECTO_INTERNAL_TOKEN above
+      - key: JWT_SECRET
+        generateValue: true
+      - key: MONGODB_URI
+        sync: false # Atlas M0 connection string
+      - key: CORS_ORIGINS
+        sync: false # https://your-frontend.vercel.app
+      - key: PUBLIC_APP_URL
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: SCAN_TIMEOUT_MS
+        value: '300000' # free instances are slow; OCR can take tens of seconds

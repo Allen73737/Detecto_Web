@@ -1,64 +1,73 @@
 # Detecto
 
-**Check Before You Trust.** An AI-powered, multi-modal fraud and scam detection system (final-year B.Tech project). Free and open source.
+**Check Before You Trust.** An AI-powered, multi-modal fraud and scam detection system (final-year
+B.Tech project). Free and open source; runs entirely on free/open-source components.
 
-Detecto is designed to explain *what* is suspicious about a message, link, image or document, *why*, the evidence behind each finding, and which findings are externally verified versus model-generated. It never calls content "safe" without evidence.
+Paste a message or link, or drop in a screenshot, QR code, PDF, Word document, email (.eml) or ZIP.
+Detecto works out what it is and explains **what** is suspicious, **why**, the **evidence**, the
+**risk**, **what to do next**, and which findings are **externally verified** versus
+**model-generated**. It never calls content "safe" without evidence: unreadable files are reported
+as "could not analyze".
 
-> **Current status: Phase 0 (foundation).** The three services run and talk to each other. No detection features exist yet. See [docs/roadmap.md](docs/roadmap.md).
+> Status: Phases 0–9 built. See [docs/roadmap.md](docs/roadmap.md) for exactly what is verified,
+> what is unverified on the development machine (Docker, CI, deployment, browser E2E), and which
+> performance targets were missed.
 
-## Architecture
+## What is in the box
+| | |
+|---|---|
+| **Detecto Web** (`frontend/`) | React 18 + Vite SPA: scanner, explained reports + PDF, history, investigations, digital safety suite, intelligence, developer portal, admin console |
+| **Gateway** (`backend/gateway/`) | Express + TypeScript: public API, upload validation, TTL storage (MongoDB), auth/RBAC, cases, API keys, webhooks, audit |
+| **Detecto AI** (`backend/ai-service/`) | FastAPI: recognition, OCR, QR, URL/domain intel behind an SSRF guard, threat feeds, document/email analysis + YARA, rules + trained classifier, fusion, explanations, investigation agent |
+| **Detecto Guard** (`extension/`) | Manifest V3 browser extension |
+| **SDKs** (`sdk/`) | Python and JS/TS clients |
 
-```
-Browser ──HTTP──▶ Gateway (Node/Express, :4000) ──HTTP──▶ AI service (FastAPI, :8000)
-                         │
-                         └──▶ MongoDB (:27017)
-```
+Measured: the text classifier scores test F1 0.951 / PR-AUC 0.979 on the UCI SMS Spam
+Collection; text analysis takes about 0.2–0.5 s on a laptop CPU. Details: [docs/testing.md](docs/testing.md),
+[docs/datasets-and-models.md](docs/datasets-and-models.md).
 
-The browser only ever talks to the gateway. See [docs/architecture.md](docs/architecture.md).
-
-| Folder | What | Stack |
-| --- | --- | --- |
-| `frontend/` | Public web app (SPA) | React 18, Vite, TypeScript, Tailwind, shadcn/ui |
-| `backend/gateway/` | Public API gateway | Node 20, Express, TypeScript, Mongoose |
-| `backend/ai-service/` | Analysis engine (internal) | Python 3.11, FastAPI, Pydantic v2 |
-
-## Run locally (each service on its own)
-
-Prerequisites: Node 20+, Python 3.11+. MongoDB is optional in Phase 0.
+## Run locally
+Prerequisites: Node 20+, Python 3.11+. MongoDB is optional in development (an in-memory store is
+used and data is lost on restart).
 
 ```bash
-# 1. AI service (terminal 1)
+# 1. AI service
 cd backend/ai-service
 python -m venv .venv
-.venv\Scripts\activate            # macOS/Linux: source .venv/bin/activate
+.venv\Scripts\activate                  # macOS/Linux: source .venv/bin/activate
 pip install -r requirements-dev.txt
-uvicorn app.main:app --reload --port 8000
+# OCR: install Tesseract, OR the pure-pip RapidOCR engine:
+pip install -r requirements-rapidocr.txt && pip install --no-deps rapidocr_onnxruntime==1.3.24
+python training/download_data.py && python training/train_text_model.py   # ~1 min
+set DETECTO_INTERNAL_TOKEN=dev-token    # macOS/Linux: export DETECTO_INTERNAL_TOKEN=dev-token
+uvicorn app.main:app --port 8000
 
-# 2. Gateway (terminal 2)
+# 2. Gateway (new terminal)
 cd backend/gateway
-copy .env.example .env            # macOS/Linux: cp .env.example .env
+copy .env.example .env                  # set INTERNAL_TOKEN=dev-token, ADMIN_EMAIL/ADMIN_PASSWORD
 npm install
-npm run dev                       # http://localhost:4000/health
+npm run dev                             # http://localhost:4000/health
 
-# 3. Frontend (terminal 3)
+# 3. Frontend (new terminal)
 cd frontend
 copy .env.example .env
 npm install
-npm run dev                       # http://localhost:5173
+npm run dev                             # http://localhost:5173
 ```
 
-## Run the whole stack with Docker
+Whole stack in containers: `cp .env.example .env` (edit the secrets), then `docker compose up --build`
+(unverified: no Docker on the development machine).
 
-```bash
-docker compose up --build
-```
-
-Frontend: http://localhost:5173 · Gateway: http://localhost:4000/health. The AI service is not published to the host.
-
-## Checks
-
-See [docs/testing.md](docs/testing.md). CI (`.github/workflows/ci.yml`) runs lint, format check, type check, tests and build for all three packages.
+## Try it
+Sample inputs are in [docs/samples](docs/samples) and the presentation flow is in
+[docs/demo-script.md](docs/demo-script.md). With both backends running:
+`node scripts/e2e-smoke.mjs` checks every sample against the real stack.
 
 ## Documentation
+[architecture](docs/architecture.md) · [api](docs/api.md) · [scoring & fusion](docs/scoring-and-fusion.md) ·
+[security](docs/security.md) · [privacy](docs/privacy.md) · [datasets & models](docs/datasets-and-models.md) ·
+[testing & performance](docs/testing.md) · [deployment](docs/deployment.md) · [roadmap](docs/roadmap.md) ·
+[demo script](docs/demo-script.md)
 
-[architecture](docs/architecture.md) · [api](docs/api.md) · [scoring & fusion](docs/scoring-and-fusion.md) · [security](docs/security.md) · [privacy](docs/privacy.md) · [datasets & models](docs/datasets-and-models.md) · [testing](docs/testing.md) · [deployment](docs/deployment.md) · [roadmap](docs/roadmap.md)
+## Not included (by design)
+No deepfake detection, voice-scam detection, language detection, phishing simulator or quiz.

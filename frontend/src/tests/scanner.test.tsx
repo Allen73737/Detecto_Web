@@ -7,14 +7,12 @@ import { renderWithProviders } from './render';
 
 describe('Scanner', () => {
   it('is disabled until something is entered, then submits text to the gateway', async () => {
-    const fetchSpy = vi
-      .spyOn(globalThis, 'fetch')
-      .mockResolvedValue(
-        new Response(JSON.stringify({ scanId: 'abc' }), {
-          status: 202,
-          headers: { 'content-type': 'application/json' },
-        }),
-      );
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ scanId: 'abc' }), {
+        status: 202,
+        headers: { 'content-type': 'application/json' },
+      }),
+    );
     renderWithProviders(<Scanner />);
     const button = screen.getByRole('button', { name: /Analyze Now/ });
     expect(button).toBeDisabled();

@@ -105,7 +105,8 @@ def ocr(img_bgr: np.ndarray) -> dict[str, Any]:
     else:
         import cv2
 
-        result, _ = _rapid()(cv2.cvtColor(gray, cv2.COLOR_GRAY2BGR))
+        # use_cls=False: skip the 180° text-angle classifier (screenshots are upright; ~17% faster)
+        result, _ = _rapid()(cv2.cvtColor(gray, cv2.COLOR_GRAY2BGR), use_cls=False)
         for box, text, conf in result or []:
             ys = [p[1] for p in box]
             xs = [p[0] for p in box]

@@ -14,6 +14,8 @@ jobs:
     defaults:
       run:
         working-directory: frontend
+    env:
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -44,7 +46,7 @@ jobs:
       - run: npm run lint
       - run: npm run format:check
       - run: npm run typecheck
-      - run: npm test
+      - run: npm test # includes MongoDB store tests via mongodb-memory-server
       - run: npm run build
 
   ai-service:
@@ -59,11 +61,34 @@ jobs:
           python-version: '3.11'
           cache: pip
           cache-dependency-path: backend/ai-service/requirements-dev.txt
+      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr
       - run: pip install -r requirements-dev.txt
       - run: ruff check .
       - run: ruff format --check .
       - run: mypy app
+      - name: Contract drift check (Pydantic -> TypeScript mirrors)
+        run: python scripts/gen_contract.py --check
+      - name: Train the text model from the public dataset
+        run: python training/download_data.py && python training/train_text_model.py --quick
+      - run: python ../../docs/samples/generate_samples.py
       - run: pytest
+
+  extension-and-sdks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: node --test
+        working-directory: extension
+      - run: node --test
+        working-directory: sdk/js
+      - run: pip install httpx pytest && PYTHONPATH=. pytest -q tests
+        working-directory: sdk/python
 
   # Dependency audit is reported but does not block merges (advisories can appear at any time).
   audit:

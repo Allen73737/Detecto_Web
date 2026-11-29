@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Detecto Guard settings</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="wide">
+      <h1>Detecto Guard settings</h1>
+      <label for="api">Detecto API URL</label>
+      <input id="api" type="url" placeholder="http://localhost:4000" />
+      <label for="web">Detecto web app URL (reports open here)</label>
+      <input id="web" type="url" placeholder="http://localhost:5173" />
+      <button id="save" type="button">Save</button>
+      <p id="status" role="status" class="muted"></p>
+      <h2>Privacy</h2>
+      <ul class="muted">
+        <li>The extension never reads pages on its own. It only acts when you right-click and choose “Analyze with Detecto”, or use the popup.</li>
+        <li>Only the selected text, the link you clicked, or the page address is sent — to the Detecto server above, nowhere else.</li>
+        <li>No browsing history, cookies or analytics are collected.</li>
+      </ul>
+    </main>
+    <script type="module" src="options.js"></script>
+  </body>
+</html>

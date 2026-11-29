@@ -13,14 +13,12 @@ function mockHealth(aiStatus: 'up' | 'down') {
     uptimeSeconds: 1,
     dependencies: { aiService: { status: aiStatus }, database: { status: 'disabled' } },
   };
-  return vi
-    .spyOn(globalThis, 'fetch')
-    .mockResolvedValue(
-      new Response(JSON.stringify(body), {
-        status: 200,
-        headers: { 'content-type': 'application/json' },
-      }),
-    );
+  return vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+    new Response(JSON.stringify(body), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    }),
+  );
 }
 
 describe('StatusIndicator', () => {

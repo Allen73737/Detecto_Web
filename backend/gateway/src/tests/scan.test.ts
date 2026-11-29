@@ -55,6 +55,13 @@ describe('scan lifecycle', () => {
     expect(scan.error).toMatch(/could not be completed/);
   });
 
+  it('survives transient status-poll failures', async () => {
+    const app = buildTestApp({ ai: fakeAi({ flaky: 2 }) });
+    const res = await request(app).post('/api/v1/analyze').send({ text: 'hello there' });
+    const scan = await waitForScan(app, res.body.scanId);
+    expect(scan.status).toBe('done');
+  });
+
   it('validates input', async () => {
     const app = buildTestApp();
     expect((await request(app).post('/api/v1/analyze').send({})).body.error.code).toBe(

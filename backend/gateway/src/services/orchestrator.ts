@@ -19,6 +19,7 @@ export interface StartScanInput {
 }
 
 const POLL_MS = 400;
+const MAX_POLL_ERRORS = 5;
 
 export interface Orchestrator {
   start(input: StartScanInput): Promise<ScanDoc>;
@@ -90,10 +91,20 @@ export function createOrchestrator(deps: {
         input.requestId,
       );
       let lastStage = '';
+      let pollErrors = 0;
       for (;;) {
         if (Date.now() - started > env.SCAN_TIMEOUT_MS) throw new Error('scan timed out');
-        await new Promise((r) => setTimeout(r, POLL_MS));
-        const job = await ai.getJob(jobId);
+        await new Promise((r) => setTimeout(r, POLL_MS * (1 + pollErrors)));
+        let job: Awaited<ReturnType<AiClient['getJob']>>;
+        try {
+          job = await ai.getJob(jobId);
+          pollErrors = 0;
+        } catch (e) {
+          // Tolerate transient failures (busy worker, free-tier cold start); a missing job is final.
+          if ((e as { status?: number }).status === 404 || ++pollErrors > MAX_POLL_ERRORS) throw e;
+          metrics.inc('poll_retry');
+          continue;
+        }
         if (job.stage !== lastStage) {
           lastStage = job.stage;
           await store.scans.update(scan.id, {
@@ -129,7 +140,10 @@ export function createOrchestrator(deps: {
       }
     } catch (err) {
       metrics.inc('scans_failed');
-      logger.warn({ scanId: scan.id, errName: (err as Error).name }, 'scan failed');
+      logger.warn(
+        { scanId: scan.id, errName: (err as Error).name, errMsg: (err as Error).message },
+        'scan failed',
+      ); // our own messages only, never content
       const failed = await store.scans.update(scan.id, {
         status: 'failed',
         stage: 'failed',

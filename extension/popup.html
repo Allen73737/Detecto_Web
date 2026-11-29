@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Detecto Guard</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Detecto Guard</h1>
+      <p class="muted">Check Before You Trust.</p>
+      <label for="text">Paste a message or link</label>
+      <textarea id="text" rows="6" maxlength="10000"></textarea>
+      <button id="go" type="button">Analyze Now</button>
+      <p id="status" role="status" class="muted"></p>
+      <p class="muted small">
+        Only what you paste here or choose with right-click is sent to your Detecto server.
+        <a href="options.html" target="_blank">Settings</a>
+      </p>
+    </main>
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

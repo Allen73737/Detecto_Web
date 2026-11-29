@@ -1,0 +1,11 @@
+{
+  "name": "detecto-guard",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Detecto Guard browser extension (Manifest V3). No build step, no dependencies.",
+  "scripts": {
+    "test": "node --test",
+    "icons": "node make-icons.mjs"
+  }
+}

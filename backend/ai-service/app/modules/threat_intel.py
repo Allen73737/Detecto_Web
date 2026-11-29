@@ -30,20 +30,32 @@ class FeedSpec:
     name: str
     url: str
     licence: str
+    headers: tuple[tuple[str, str], ...] = ()
+    disabled_reason: str | None = None
 
 
-FEEDS = [
-    FeedSpec(
-        "OpenPhish Community Feed",
-        "https://openphish.com/feed.txt",
-        "Free community feed (non-commercial use)",
-    ),
-    FeedSpec(
-        "URLhaus (abuse.ch) recent URLs",
-        "https://urlhaus.abuse.ch/downloads/text_recent/",
-        "CC0 (abuse.ch)",
-    ),
-]
+def feed_specs() -> list[FeedSpec]:
+    from app.core.config import get_settings
+
+    s = get_settings()
+    urlhaus_ready = bool(s.abusech_auth_key and s.urlhaus_export_url)
+    return [
+        FeedSpec(
+            "OpenPhish Community Feed",
+            "https://openphish.com/feed.txt",
+            "Free community feed (non-commercial use)",
+        ),
+        # Since 21 Oct 2026 abuse.ch exports need a (free) Auth-Key: optional, off by default.
+        FeedSpec(
+            "URLhaus (abuse.ch) recent URLs",
+            s.urlhaus_export_url,
+            "CC0 (abuse.ch); requires a free abuse.ch Auth-Key",
+            headers=(("Auth-Key", s.abusech_auth_key),) if urlhaus_ready else (),
+            disabled_reason=None
+            if urlhaus_ready
+            else "not configured: set DETECTO_ABUSECH_AUTH_KEY and DETECTO_URLHAUS_EXPORT_URL",
+        ),
+    ]
 
 
 @dataclass
@@ -66,7 +78,7 @@ class IntelHit:
 class FeedStore:
     def __init__(self, directory: Path) -> None:
         self.dir = directory
-        self.feeds = {s.name: Feed(s) for s in FEEDS}
+        self.feeds = {s.name: Feed(s, error=s.disabled_reason) for s in feed_specs()}
         self._lock = threading.Lock()
 
     def _path(self, spec: FeedSpec) -> Path:
@@ -104,12 +116,15 @@ class FeedStore:
         self.dir.mkdir(parents=True, exist_ok=True)
         results: dict[str, str] = {}
         for feed in self.feeds.values():
+            if feed.spec.disabled_reason:
+                results[feed.spec.name] = f"skipped: {feed.spec.disabled_reason}"
+                continue
             try:
                 resp = httpx.get(
                     feed.spec.url,
                     timeout=timeout_s,
                     follow_redirects=True,
-                    headers={"User-Agent": "DetectoBot/1.0 (feed sync)"},
+                    headers={"User-Agent": "DetectoBot/1.0 (feed sync)", **dict(feed.spec.headers)},
                 )
                 resp.raise_for_status()
                 text = resp.text[:20_000_000]
@@ -208,7 +223,9 @@ def start_feed_refresher(directory: Path, every_hours: float) -> None:
     def loop() -> None:
         while True:
             stale = not store.available() or any(
-                _age_hours(f.fetched_at) > every_hours for f in store.feeds.values()
+                _age_hours(f.fetched_at) > every_hours
+                for f in store.feeds.values()
+                if not f.spec.disabled_reason
             )
             if stale:
                 store.refresh()

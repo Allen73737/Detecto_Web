@@ -34,6 +34,13 @@ describe('standard error shape', () => {
     expect(res.status).toBe(429);
     expect(res.body.error.code).toBe('RATE_LIMITED');
   });
+
+  it('does not count scan-status polling against the fair-use budget', async () => {
+    const app = buildTestApp({ env: { RATE_LIMIT_MAX: '2' } });
+    for (let i = 0; i < 5; i++) {
+      expect((await request(app).get('/api/v1/scans/abc')).status).toBe(404);
+    }
+  });
 });
 
 describe('loadEnv', () => {

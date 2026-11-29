@@ -24,8 +24,11 @@ export interface FakeAi extends AiClient {
   calls: { method: string; path: string; body?: unknown }[];
 }
 
-export function fakeAi(opts: { health?: DependencyHealth; fail?: boolean } = {}): FakeAi {
+export function fakeAi(
+  opts: { health?: DependencyHealth; fail?: boolean; flaky?: number } = {},
+): FakeAi {
   const jobs: JobInput[] = [];
+  let flaky = opts.flaky ?? 0;
   const calls: FakeAi['calls'] = [];
   return {
     jobs,
@@ -35,8 +38,9 @@ export function fakeAi(opts: { health?: DependencyHealth; fail?: boolean } = {})
       jobs.push(input);
       return randomUUID();
     },
-    getJob: async (jobId) =>
-      opts.fail
+    getJob: async (jobId) => {
+      if (flaky-- > 0) throw new Error('transient');
+      return opts.fail
         ? { jobId, status: 'failed', stage: 'failed', progress: 0.5, error: 'boom', report: null }
         : {
             jobId,
@@ -44,7 +48,8 @@ export function fakeAi(opts: { health?: DependencyHealth; fail?: boolean } = {})
             stage: 'done',
             progress: 1,
             report: { ...fixtureReport, id: randomUUID(), createdAt: new Date().toISOString() },
-          },
+          };
+    },
     deleteJob: async () => undefined,
     call: async <T>(method: string, path: string, body?: unknown) => {
       calls.push({ method, path, body });
