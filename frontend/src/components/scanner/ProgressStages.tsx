@@ -1,4 +1,5 @@
-import { CheckCircle2, Circle, Loader2, XCircle } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { Check, X } from 'lucide-react';
 import type { ScanStage } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
@@ -14,22 +15,36 @@ export const STAGES: { id: ScanStage; label: string; hint: string }[] = [
 export function ProgressStages({ stage, progress }: { stage: ScanStage; progress: number }) {
   const failed = stage === 'failed';
   const currentIdx = stage === 'done' ? STAGES.length : STAGES.findIndex((s) => s.id === stage);
+  const pct = Math.max(4, progress * 100);
   return (
     <div>
+      <div className="flex items-center justify-between text-xs text-muted-foreground">
+        <span className="eyebrow">Progress</span>
+        <span className="font-mono tabular-nums">{Math.round(progress * 100)}%</span>
+      </div>
       <div
         role="progressbar"
         aria-label="Analysis progress"
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.round(progress * 100)}
-        className="h-2 overflow-hidden rounded-full bg-secondary"
+        className="relative mt-2 h-2 overflow-hidden rounded-full bg-secondary"
       >
-        <div
-          className={cn('h-full transition-all', failed ? 'bg-destructive' : 'bg-primary')}
-          style={{ width: `${Math.max(4, progress * 100)}%` }}
-        />
+        <motion.div
+          className={cn(
+            'relative h-full overflow-hidden rounded-full',
+            failed ? 'bg-destructive' : 'bg-gradient-to-r from-primary via-cyan to-primary',
+          )}
+          initial={false}
+          animate={{ width: `${pct}%` }}
+          transition={{ type: 'spring', stiffness: 80, damping: 20 }}
+        >
+          {!failed && (
+            <span className="absolute inset-y-0 left-0 w-1/2 animate-shimmer bg-gradient-to-r from-transparent via-white/50 to-transparent" />
+          )}
+        </motion.div>
       </div>
-      <ol className="mt-6 space-y-3">
+      <ol className="relative mt-8 space-y-1">
         {STAGES.map((s, i) => {
           const state =
             failed && i === Math.max(0, currentIdx)
@@ -39,34 +54,60 @@ export function ProgressStages({ stage, progress }: { stage: ScanStage; progress
                 : i === currentIdx
                   ? 'active'
                   : 'pending';
-          const Icon =
-            state === 'done'
-              ? CheckCircle2
-              : state === 'active'
-                ? Loader2
-                : state === 'failed'
-                  ? XCircle
-                  : Circle;
           return (
             <li
               key={s.id}
-              className="flex items-start gap-3"
+              className="relative flex items-start gap-4 pb-5 last:pb-0"
               aria-current={state === 'active' ? 'step' : undefined}
             >
-              <Icon
+              {i < STAGES.length - 1 && (
+                <span
+                  aria-hidden="true"
+                  className="absolute left-[15px] top-9 h-[calc(100%-28px)] w-px bg-border"
+                >
+                  <motion.span
+                    className="block w-px origin-top bg-gradient-to-b from-primary to-cyan"
+                    initial={false}
+                    animate={{ height: state === 'done' ? '100%' : '0%' }}
+                    transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+                  />
+                </span>
+              )}
+              <span
                 aria-hidden="true"
                 className={cn(
-                  'mt-0.5 h-5 w-5 shrink-0',
-                  state === 'done' && 'text-primary',
-                  state === 'active' && 'animate-spin text-primary',
-                  state === 'failed' && 'text-destructive',
+                  'relative grid h-8 w-8 shrink-0 place-items-center rounded-full border text-xs font-semibold transition-all duration-500',
+                  state === 'done' && 'border-primary bg-primary text-primary-foreground',
+                  state === 'active' && 'border-primary text-primary shadow-glow',
+                  state === 'failed' && 'border-destructive bg-destructive text-white',
                   state === 'pending' && 'text-muted-foreground',
                 )}
-              />
-              <div>
+              >
+                {state === 'active' && (
+                  <span className="absolute inset-0 animate-pulse-ring rounded-full border border-primary" />
+                )}
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.span
+                    key={state}
+                    initial={{ scale: 0.3, opacity: 0, rotate: -45 }}
+                    animate={{ scale: 1, opacity: 1, rotate: 0 }}
+                    transition={{ type: 'spring', stiffness: 400, damping: 18 }}
+                    className="grid place-items-center"
+                  >
+                    {state === 'done' ? (
+                      <Check className="h-4 w-4" strokeWidth={3} />
+                    ) : state === 'failed' ? (
+                      <X className="h-4 w-4" strokeWidth={3} />
+                    ) : (
+                      i + 1
+                    )}
+                  </motion.span>
+                </AnimatePresence>
+              </span>
+              <div className="pt-1">
                 <p
                   className={cn(
-                    'text-sm font-medium',
+                    'text-[15px] font-medium transition-colors duration-500',
                     state === 'pending' && 'text-muted-foreground',
                   )}
                 >
@@ -76,7 +117,7 @@ export function ProgressStages({ stage, progress }: { stage: ScanStage; progress
                     ({state === 'done' ? 'complete' : state === 'active' ? 'in progress' : state})
                   </span>
                 </p>
-                <p className="text-xs text-muted-foreground">{s.hint}</p>
+                <p className="text-[13px] text-muted-foreground">{s.hint}</p>
               </div>
             </li>
           );

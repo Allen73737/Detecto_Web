@@ -31,7 +31,7 @@ export function LoginForm({
     onSuccess: (r) => setAuth(r),
   });
   return (
-    <Card className="mx-auto max-w-sm">
+    <Card className="w-full max-w-md lg:justify-self-end">
       <CardHeader>
         <CardTitle>{mode === 'login' ? title : 'Create a developer account'}</CardTitle>
       </CardHeader>

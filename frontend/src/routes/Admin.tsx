@@ -1,3 +1,5 @@
+import { motion } from 'framer-motion';
+import { PageHeader } from '@/components/layout/PageHeader';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { LogOut, RefreshCw } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
@@ -606,10 +608,19 @@ export function Admin() {
   const [mod, setMod] = useState('overview');
   if (!auth || !['analyst', 'admin'].includes(auth.user.role))
     return (
-      <section className="space-y-4">
-        <h1 className="text-center text-2xl font-semibold">Detecto Command</h1>
+      <section className="grid items-center gap-10 lg:grid-cols-2">
+        <PageHeader
+          className="border-b-0"
+          eyebrow="Staff only"
+          title={
+            <>
+              Detecto <span className="font-serif font-normal italic text-gradient">Command</span>
+            </>
+          }
+          description="The analyst and admin console. Sign in with a staff account."
+        />
         {auth && (
-          <p className="text-center text-sm text-destructive">
+          <p className="text-sm text-destructive lg:col-span-2">
             Your account does not have analyst or admin access.
           </p>
         )}
@@ -618,8 +629,11 @@ export function Admin() {
     );
   const available = MODULES.filter((m) => auth.user.role === 'admin' || m.role === 'analyst');
   return (
-    <section className="grid gap-6 lg:grid-cols-[220px_1fr]">
-      <nav aria-label="Admin modules" className="space-y-1">
+    <section className="grid gap-8 lg:grid-cols-[240px_1fr]">
+      <nav
+        aria-label="Admin modules"
+        className="h-fit space-y-1 rounded-3xl border bg-card/60 p-3 backdrop-blur lg:sticky lg:top-28"
+      >
         <p className="mb-2 text-xs text-muted-foreground">
           {auth.user.email} · <Badge>{auth.user.role}</Badge>
         </p>
@@ -629,13 +643,20 @@ export function Admin() {
             onClick={() => setMod(m.id)}
             aria-current={mod === m.id ? 'page' : undefined}
             className={cn(
-              'block w-full rounded-md px-3 py-1.5 text-left text-sm',
+              'relative block w-full rounded-xl px-3 py-2 text-left text-sm transition-colors duration-300',
               mod === m.id
-                ? 'bg-accent text-accent-foreground'
+                ? 'text-accent-foreground'
                 : 'text-muted-foreground hover:text-foreground',
             )}
           >
-            {m.label}
+            {mod === m.id && (
+              <motion.span
+                layoutId="admin-active"
+                className="absolute inset-0 rounded-xl bg-accent"
+                transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+              />
+            )}
+            <span className="relative">{m.label}</span>
           </button>
         ))}
         <Button variant="ghost" size="sm" onClick={() => setAuth(null)} className="mt-4">
@@ -644,8 +665,17 @@ export function Admin() {
         </Button>
       </nav>
       <div>
-        <h1 className="mb-4 text-xl font-semibold">{MODULES.find((m) => m.id === mod)?.label}</h1>
-        <Module id={mod} role={auth.user.role} />
+        <h1 className="mb-6 text-[clamp(1.8rem,3.4vw,2.6rem)] font-semibold tracking-tightest">
+          {MODULES.find((m) => m.id === mod)?.label}
+        </h1>
+        <motion.div
+          key={mod}
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+        >
+          <Module id={mod} role={auth.user.role} />
+        </motion.div>
       </div>
     </section>
   );

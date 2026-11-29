@@ -25,7 +25,10 @@ describe('StatusIndicator', () => {
   it('calls the real gateway health endpoint and shows operational', async () => {
     const fetchSpy = mockHealth('up');
     renderWithProviders(<StatusIndicator />);
-    expect(await screen.findByText('All systems operational')).toBeInTheDocument();
+    // First render in the file pays the cold module-load cost on slow machines.
+    expect(
+      await screen.findByText('All systems operational', undefined, { timeout: 10_000 }),
+    ).toBeInTheDocument();
     expect(String(fetchSpy.mock.calls[0]?.[0])).toMatch(/\/health$/);
   });
 

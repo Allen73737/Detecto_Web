@@ -1,4 +1,5 @@
 import {
+  ArrowUpRight,
   CreditCard,
   FileText,
   Fingerprint,
@@ -13,6 +14,8 @@ import {
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { PageHeader } from '@/components/layout/PageHeader';
+import { Reveal, Stagger, StaggerItem, Tilt } from '@/components/motion';
 import { Scanner } from '@/components/scanner/Scanner';
 import { Card, CardContent, CardHeader, CardTitle, Input } from '@/components/ui/primitives';
 import { readHistory } from '@/lib/session';
@@ -174,23 +177,31 @@ function SecurityMonitor() {
         </p>
       </CardHeader>
       <CardContent>
-        <div className="mb-3 h-2 rounded-full bg-secondary" aria-hidden="true">
+        <div className="mb-4 h-2 overflow-hidden rounded-full bg-secondary" aria-hidden="true">
           <div
-            className="h-2 rounded-full bg-primary"
+            className="h-2 rounded-full bg-gradient-to-r from-primary to-cyan transition-[width] duration-700 ease-out-expo"
             style={{ width: `${(done.length / CHECKLIST.length) * 100}%` }}
           />
         </div>
         <ul className="space-y-2 text-sm">
           {CHECKLIST.map((c) => (
             <li key={c}>
-              <label className="flex items-start gap-2">
+              <label className="group flex cursor-pointer items-start gap-3 rounded-xl p-2 transition-colors hover:bg-secondary/50">
                 <input
                   type="checkbox"
                   checked={done.includes(c)}
                   onChange={() => toggle(c)}
-                  className="mt-1 accent-[hsl(var(--primary))]"
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-[hsl(var(--primary))] transition-transform group-active:scale-90"
                 />
-                {c}
+                <span
+                  className={
+                    done.includes(c)
+                      ? 'text-muted-foreground line-through decoration-primary/60'
+                      : ''
+                  }
+                >
+                  {c}
+                </span>
               </label>
             </li>
           ))}
@@ -297,51 +308,71 @@ function ActivityCenter() {
   );
 }
 
+function CenterCard({
+  to,
+  Icon,
+  title,
+  body,
+}: {
+  to: string;
+  Icon: LucideIcon;
+  title: string;
+  body: string;
+}) {
+  return (
+    <StaggerItem as="li">
+      <Tilt max={4} className="h-full">
+        <Link
+          to={to}
+          className="spotlight group flex h-full flex-col rounded-3xl border bg-card/60 p-6 backdrop-blur transition-[border-color,box-shadow] duration-500 hover:border-primary/40 hover:shadow-lift"
+        >
+          <div className="flex items-start justify-between">
+            <span className="grid h-11 w-11 place-items-center rounded-xl border bg-background/70 text-primary transition-transform duration-500 ease-spring group-hover:-rotate-6 group-hover:scale-110">
+              <Icon aria-hidden="true" className="h-5 w-5" />
+            </span>
+            <ArrowUpRight
+              aria-hidden="true"
+              className="h-4 w-4 text-muted-foreground transition-all duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-primary"
+            />
+          </div>
+          <span className="mt-6 block text-lg font-semibold tracking-tight">{title}</span>
+          <span className="mt-1 text-sm leading-relaxed text-muted-foreground">{body}</span>
+        </Link>
+      </Tilt>
+    </StaggerItem>
+  );
+}
+
 export function SafetyHub() {
   return (
-    <section aria-labelledby="safety-title" className="space-y-6">
-      <div>
-        <h1 id="safety-title" className="text-2xl font-semibold">
-          Digital safety suite
-        </h1>
-        <p className="mt-1 text-muted-foreground">
-          Practical checks and guidance. Every center uses the same Detecto analysis engine.
-        </p>
-      </div>
-      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <section aria-labelledby="safety-title" className="space-y-10">
+      <PageHeader
+        id="safety-title"
+        eyebrow="Safety suite"
+        title={<>Digital safety suite</>}
+        description="Practical checks and guidance. Every center uses the same Detecto analysis engine."
+      />
+      <Stagger as="ul" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {CENTERS.map((c) => (
-          <li key={c.id}>
-            <Link
-              to={`/safety/${c.id}`}
-              className="flex h-full gap-3 rounded-lg border p-4 hover:border-primary"
-            >
-              <c.Icon aria-hidden="true" className="h-6 w-6 shrink-0 text-primary" />
-              <span>
-                <span className="block font-medium">{c.title}</span>
-                <span className="text-sm text-muted-foreground">{c.intro.split('.')[0]}.</span>
-              </span>
-            </Link>
-          </li>
+          <CenterCard
+            key={c.id}
+            to={`/safety/${c.id}`}
+            Icon={c.Icon}
+            title={c.title}
+            body={`${c.intro.split('.')[0]}.`}
+          />
         ))}
-        <li>
-          <Link
-            to="/safety/activity"
-            className="flex h-full gap-3 rounded-lg border p-4 hover:border-primary"
-          >
-            <HistoryIcon aria-hidden="true" className="h-6 w-6 shrink-0 text-primary" />
-            <span>
-              <span className="block font-medium">Security activity center</span>
-              <span className="text-sm text-muted-foreground">
-                Your recent checks, stored locally.
-              </span>
-            </span>
-          </Link>
-        </li>
-      </ul>
-      <div className="grid gap-6 lg:grid-cols-2">
+        <CenterCard
+          to="/safety/activity"
+          Icon={HistoryIcon}
+          title="Security activity center"
+          body="Your recent checks, stored locally."
+        />
+      </Stagger>
+      <Reveal className="grid gap-6 lg:grid-cols-2">
         <SecurityMonitor />
         <ActivityCenter />
-      </div>
+      </Reveal>
     </section>
   );
 }
@@ -350,44 +381,80 @@ export function SafetyCenter() {
   const { center = '' } = useParams();
   if (center === 'activity')
     return (
-      <section className="mx-auto max-w-3xl space-y-6">
-        <h1 className="text-2xl font-semibold">Security activity center</h1>
-        <ActivityCenter />
-        <SecurityMonitor />
+      <section aria-labelledby="activity-title" className="space-y-8">
+        <PageHeader
+          id="activity-title"
+          eyebrow={
+            <Link to="/safety" className="hover:text-foreground">
+              Safety suite
+            </Link>
+          }
+          title="Security activity center"
+        />
+        <div className="grid gap-6 lg:grid-cols-2">
+          <ActivityCenter />
+          <SecurityMonitor />
+        </div>
       </section>
     );
   const c = CENTERS.find((x) => x.id === center);
   if (!c) return <NotFound />;
   return (
-    <section aria-labelledby="center-title" className="mx-auto max-w-3xl space-y-6">
-      <p className="text-xs text-muted-foreground">
-        <Link to="/safety" className="hover:underline">
-          Safety suite
-        </Link>{' '}
-        / {c.title}
-      </p>
-      <h1 id="center-title" className="flex items-center gap-2 text-2xl font-semibold">
-        <c.Icon aria-hidden="true" className="h-6 w-6 text-primary" />
-        {c.title}
-      </h1>
-      <p className="text-muted-foreground">{c.intro}</p>
-      {c.scanner && <Scanner placeholder={c.scanner} />}
-      {c.id === 'account' && <PasswordCheck />}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <ShieldCheck aria-hidden="true" className="h-4 w-4 text-primary" />
-            Good habits
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <ul className="list-disc space-y-1 pl-5 text-sm">
-            {c.tips.map((t) => (
-              <li key={t}>{t}</li>
-            ))}
-          </ul>
-        </CardContent>
-      </Card>
+    <section aria-labelledby="center-title" className="space-y-10">
+      <PageHeader
+        id="center-title"
+        eyebrow={
+          <span>
+            <Link to="/safety" className="hover:text-foreground">
+              Safety suite
+            </Link>{' '}
+            / {c.title}
+          </span>
+        }
+        title={
+          <span className="flex items-center gap-4">
+            <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl border bg-card text-primary">
+              <c.Icon aria-hidden="true" className="h-7 w-7" />
+            </span>
+            {c.title}
+          </span>
+        }
+        description={c.intro}
+      />
+      <div
+        className={
+          c.scanner || c.id === 'account' ? 'grid items-start gap-8 lg:grid-cols-[1.4fr_1fr]' : ''
+        }
+      >
+        {(c.scanner || c.id === 'account') && (
+          <div className="space-y-6">
+            {c.scanner && <Scanner placeholder={c.scanner} />}
+            {c.id === 'account' && <PasswordCheck />}
+          </div>
+        )}
+        <Reveal delay={0.1}>
+          <Card className="lg:sticky lg:top-28">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <ShieldCheck aria-hidden="true" className="h-4 w-4 text-primary" />
+                Good habits
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ul className="space-y-3 text-sm">
+                {c.tips.map((t, i) => (
+                  <li key={t} className="flex gap-3">
+                    <span className="font-mono text-xs text-primary">
+                      {String(i + 1).padStart(2, '0')}
+                    </span>
+                    <span className="leading-relaxed">{t}</span>
+                  </li>
+                ))}
+              </ul>
+            </CardContent>
+          </Card>
+        </Reveal>
+      </div>
     </section>
   );
 }

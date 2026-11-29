@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/layout/PageHeader';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Copy, KeyRound, Play } from 'lucide-react';
 import { useState } from 'react';
@@ -317,22 +318,24 @@ function Playground() {
 export function Developers() {
   const auth = useAuth();
   return (
-    <section aria-labelledby="dev-title" className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h1 id="dev-title" className="text-2xl font-semibold">
-            Detecto API
-          </h1>
-          <p className="mt-1 text-muted-foreground">
-            Free developer access to the same analysis engine, with fair-use limits.
-          </p>
-        </div>
-        {auth && (
-          <Button variant="ghost" onClick={() => setAuth(null)}>
-            Sign out ({auth.user.email})
-          </Button>
-        )}
-      </div>
+    <section aria-labelledby="dev-title" className="space-y-8">
+      <PageHeader
+        id="dev-title"
+        eyebrow="Developers"
+        title={
+          <>
+            Detecto <span className="font-serif font-normal italic text-gradient">API</span>
+          </>
+        }
+        description="Free developer access to the same analysis engine, with fair-use limits."
+        actions={
+          auth && (
+            <Button variant="outline" onClick={() => setAuth(null)}>
+              Sign out ({auth.user.email})
+            </Button>
+          )
+        }
+      />
       <Reference />
       {auth ? <Keys /> : <LoginForm title="Sign in to manage API keys" allowRegister />}
       <Playground />

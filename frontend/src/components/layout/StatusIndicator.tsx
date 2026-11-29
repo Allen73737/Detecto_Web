@@ -1,21 +1,16 @@
-import { AlertTriangle, CheckCircle2, Loader2, XCircle } from 'lucide-react';
 import { useHealth } from '@/hooks/useHealth';
 import { cn } from '@/lib/utils';
 
 type Level = 'checking' | 'ok' | 'degraded' | 'offline';
 
-const LEVELS: Record<Level, { label: string; className: string; Icon: typeof CheckCircle2 }> = {
-  checking: { label: 'Checking status', className: 'text-muted-foreground', Icon: Loader2 },
-  ok: { label: 'All systems operational', className: 'text-primary', Icon: CheckCircle2 },
-  degraded: {
-    label: 'Analysis engine unavailable',
-    className: 'text-warning',
-    Icon: AlertTriangle,
-  },
-  offline: { label: 'Service offline', className: 'text-destructive', Icon: XCircle },
+const LEVELS: Record<Level, { label: string; text: string; dot: string }> = {
+  checking: { label: 'Checking status', text: 'text-muted-foreground', dot: 'bg-muted-foreground' },
+  ok: { label: 'All systems operational', text: 'text-primary', dot: 'bg-primary' },
+  degraded: { label: 'Analysis engine unavailable', text: 'text-warning', dot: 'bg-warning' },
+  offline: { label: 'Service offline', text: 'text-destructive', dot: 'bg-destructive' },
 };
 
-/** Live status driven by the real gateway /health endpoint (text + icon + color). */
+/** Live status driven by the real gateway /health endpoint (text + pulse + color). */
 export function StatusIndicator() {
   const { data, isPending, isError } = useHealth();
 
@@ -26,7 +21,7 @@ export function StatusIndicator() {
       : data.status === 'ok'
         ? 'ok'
         : 'degraded';
-  const { label, className, Icon } = LEVELS[level];
+  const { label, text, dot } = LEVELS[level];
 
   const detail = data?.dependencies
     ? `Gateway: up · AI service: ${data.dependencies.aiService.status} · Database: ${data.dependencies.database.status}`
@@ -39,13 +34,24 @@ export function StatusIndicator() {
       role="status"
       aria-live="polite"
       title={detail}
-      className={cn('flex items-center gap-1.5 text-xs font-medium', className)}
+      className={cn(
+        'group flex h-9 items-center gap-2 rounded-full border bg-card/50 px-3 text-xs font-medium transition-colors duration-500',
+        text,
+      )}
     >
-      <Icon
-        aria-hidden="true"
-        className={cn('h-3.5 w-3.5', level === 'checking' && 'animate-spin')}
-      />
-      <span>{label}</span>
+      <span aria-hidden="true" className="relative flex h-2 w-2">
+        {level !== 'checking' && (
+          <span className={cn('absolute inset-0 animate-pulse-ring rounded-full', dot)} />
+        )}
+        <span
+          className={cn(
+            'relative h-2 w-2 rounded-full',
+            dot,
+            level === 'checking' && 'animate-pulse',
+          )}
+        />
+      </span>
+      <span className="sr-only 2xl:not-sr-only">{label}</span>
       {detail && <span className="sr-only">. {detail}</span>}
     </div>
   );

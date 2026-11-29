@@ -1,3 +1,5 @@
+import { PageHeader } from '@/components/layout/PageHeader';
+import { Stagger, StaggerItem } from '@/components/motion';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FolderOpen, Plus } from 'lucide-react';
 import { useState } from 'react';
@@ -41,18 +43,15 @@ export function Cases() {
   });
 
   return (
-    <section aria-labelledby="cases-title" className="mx-auto max-w-4xl space-y-6">
-      <div>
-        <h1 id="cases-title" className="text-2xl font-semibold">
-          Investigations
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Group evidence about one incident, see shared entities, and run the investigation
-          assistant. Cases belong to this browser session and are deleted after 30 days.
-        </p>
-      </div>
+    <section aria-labelledby="cases-title" className="space-y-8">
+      <PageHeader
+        id="cases-title"
+        eyebrow="Case files"
+        title="Investigations"
+        description="Group evidence about one incident, see shared entities, and run the investigation assistant. Cases belong to this browser session and are deleted after 30 days."
+      />
       {attach && (
-        <p role="status" className="rounded-md border border-primary/50 p-3 text-sm">
+        <p role="status" className="rounded-2xl border border-primary/50 bg-primary/10 p-4 text-sm">
           Choose a case below, or create a new one, to attach the report.
         </p>
       )}
@@ -97,14 +96,22 @@ export function Cases() {
         </CardContent>
       </Card>
       <ErrorNote error={error} />
-      {data && data.items.length === 0 && <p className="text-muted-foreground">No cases yet.</p>}
-      <ul className="space-y-2">
+      {data && data.items.length === 0 && (
+        <p className="rounded-3xl border border-dashed p-10 text-muted-foreground">No cases yet.</p>
+      )}
+      <Stagger as="ul" className="grid gap-3 lg:grid-cols-2">
         {data?.items.map((c) => (
-          <li key={c.id} className="flex flex-wrap items-center gap-3 rounded-lg border p-3">
-            <FolderOpen aria-hidden="true" className="h-5 w-5 text-primary" />
+          <StaggerItem
+            as="li"
+            key={c.id}
+            className="spotlight group flex flex-wrap items-center gap-3 rounded-2xl border bg-card/60 p-4 backdrop-blur transition-all duration-300 hover:-translate-y-0.5 hover:border-primary/40"
+          >
+            <span className="grid h-10 w-10 place-items-center rounded-xl border bg-background/70 text-primary transition-transform duration-500 ease-spring group-hover:-rotate-6">
+              <FolderOpen aria-hidden="true" className="h-5 w-5" />
+            </span>
             <Link
               to={`/cases/${c.id}`}
-              className="min-w-0 flex-1 truncate font-medium hover:underline"
+              className="link-underline min-w-0 flex-1 truncate font-medium"
             >
               {c.title}
             </Link>
@@ -118,9 +125,9 @@ export function Cases() {
                 Attach here
               </Button>
             )}
-          </li>
+          </StaggerItem>
         ))}
-      </ul>
+      </Stagger>
     </section>
   );
 }

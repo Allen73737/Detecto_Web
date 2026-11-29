@@ -30,16 +30,13 @@ export function FeedbackForm({ reportId }: { reportId: string }) {
     <form onSubmit={handleSubmit((v) => m.mutate(v))} className="space-y-3">
       <fieldset>
         <legend className="text-sm font-medium">Was this assessment right?</legend>
-        <div className="mt-2 flex flex-wrap gap-4 text-sm">
+        <div className="mt-3 flex flex-wrap gap-2 text-sm">
           {(['correct', 'incorrect', 'unsure'] as const).map((r) => (
-            <label key={r} className="flex items-center gap-2">
-              <input
-                type="radio"
-                value={r}
-                {...register('rating')}
-                className="accent-[hsl(var(--primary))]"
-              />
-              {r === 'correct' ? 'Yes' : r === 'incorrect' ? 'No' : 'Not sure'}
+            <label key={r} className="cursor-pointer">
+              <input type="radio" value={r} {...register('rating')} className="peer sr-only" />
+              <span className="inline-flex items-center rounded-full border bg-background/50 px-4 py-2 transition-all duration-300 hover:-translate-y-0.5 hover:border-primary/40 active:scale-95 peer-checked:border-primary peer-checked:bg-primary/15 peer-checked:text-primary peer-focus-visible:ring-2 peer-focus-visible:ring-ring">
+                {r === 'correct' ? 'Yes' : r === 'incorrect' ? 'No' : 'Not sure'}
+              </span>
             </label>
           ))}
         </div>

@@ -163,15 +163,17 @@ export function CaseDetail() {
 
   return (
     <article className="space-y-6">
-      <header className="flex flex-wrap items-start justify-between gap-4">
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b pb-8">
         <div>
-          <p className="text-xs text-muted-foreground">
-            <Link to="/cases" className="hover:underline">
+          <p className="eyebrow">
+            <Link to="/cases" className="hover:text-foreground">
               Investigations
             </Link>{' '}
             / Case {c.id.slice(0, 8)}
           </p>
-          <h1 className="text-2xl font-semibold">{c.title}</h1>
+          <h1 className="mt-3 text-[clamp(2rem,4.2vw,3.2rem)] font-semibold leading-[1.02] tracking-tightest">
+            {c.title}
+          </h1>
           <p className="text-xs text-muted-foreground">
             Created {formatDate(c.createdAt)} ·{' '}
             {c.expiresAt ? `deleted ${formatDate(c.expiresAt)}` : ''}

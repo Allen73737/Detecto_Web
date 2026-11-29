@@ -1,3 +1,5 @@
+import { motion } from 'framer-motion';
+import { PageHeader } from '@/components/layout/PageHeader';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
 import { useState } from 'react';
@@ -328,13 +330,18 @@ function Report() {
 export function Intelligence() {
   const [tab, setTab] = useState('overview');
   return (
-    <section aria-labelledby="intel-title" className="space-y-6">
-      <div>
-        <h1 id="intel-title" className="text-2xl font-semibold">
-          Detecto Intelligence
-        </h1>
-        <p className="mt-1 text-muted-foreground">Threat research built only on evidence.</p>
-      </div>
+    <section aria-labelledby="intel-title" className="space-y-8">
+      <PageHeader
+        id="intel-title"
+        eyebrow="Threat research"
+        title={
+          <>
+            Detecto{' '}
+            <span className="font-serif font-normal italic text-gradient">Intelligence</span>
+          </>
+        }
+        description="Threat research built only on evidence."
+      />
       <Tabs
         label="Intelligence sections"
         value={tab}
@@ -347,13 +354,21 @@ export function Intelligence() {
           { id: 'report', label: 'Report a scam' },
         ]}
       />
-      <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
+      <motion.div
+        key={tab}
+        initial={{ opacity: 0, y: 12, filter: 'blur(4px)' }}
+        animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+        transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+        role="tabpanel"
+        id={`panel-${tab}`}
+        aria-labelledby={`tab-${tab}`}
+      >
         {tab === 'overview' && <Overview />}
         {tab === 'explorer' && <Explorer />}
         {tab === 'similar' && <Similarity />}
         {tab === 'graph' && <Graph />}
         {tab === 'report' && <Report />}
-      </div>
+      </motion.div>
     </section>
   );
 }

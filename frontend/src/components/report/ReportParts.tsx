@@ -1,24 +1,61 @@
-import { CheckCircle2, ChevronDown, Download, Send } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
+import {
+  Activity,
+  CheckCircle2,
+  ChevronDown,
+  Download,
+  Gauge,
+  Globe2,
+  Percent,
+  Send,
+  Sigma,
+} from 'lucide-react';
+import { useState } from 'react';
 import { Bar, BarChart, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Stagger, StaggerItem } from '@/components/motion';
 import { Badge, Card, CardContent, CardHeader, CardTitle } from '@/components/ui/primitives';
 import { buttonVariants } from '@/components/ui/button';
 import { reportPdfUrl } from '@/lib/api';
 import { categoryLabel, EVIDENCE_KIND_LABEL, formatDate } from '@/lib/format';
 import type { Report } from '@/lib/types';
 import { cn } from '@/lib/utils';
-import { SeverityBadge, VERDICT_TONE } from './severity';
+import { SeverityBadge, SEVERITY_TONE, VERDICT_TONE } from './severity';
 
 export function VerdictBanner({ report }: { report: Report }) {
   const tone = VERDICT_TONE[report.verdict] ?? VERDICT_TONE.inconclusive!;
   return (
     <div
       role="status"
-      className={cn('flex items-start gap-3 rounded-lg border-2 p-4', tone.className)}
+      style={{ ['--tone' as string]: tone.stroke }}
+      className={cn(
+        'relative flex items-start gap-4 overflow-hidden rounded-2xl border p-5',
+        tone.className,
+      )}
     >
-      <tone.Icon aria-hidden="true" className="mt-0.5 h-7 w-7 shrink-0" />
-      <div>
-        <p className="text-xl font-bold">{tone.label}</p>
-        <p className="text-sm text-foreground">
+      <span
+        aria-hidden="true"
+        className="absolute inset-0 -z-0 opacity-100"
+        style={{
+          background:
+            'radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--tone) 22%, transparent), transparent 60%)',
+        }}
+      />
+      <motion.span
+        initial={{ scale: 0.5, rotate: -20, opacity: 0 }}
+        animate={{ scale: 1, rotate: 0, opacity: 1 }}
+        transition={{ type: 'spring', stiffness: 260, damping: 14, delay: 0.15 }}
+        className="relative grid h-12 w-12 shrink-0 place-items-center rounded-2xl border"
+        style={{
+          background: 'color-mix(in srgb, var(--tone) 14%, transparent)',
+          borderColor: 'color-mix(in srgb, var(--tone) 35%, transparent)',
+        }}
+      >
+        <span className="absolute inset-0 animate-pulse-ring rounded-2xl border border-current opacity-40" />
+        <tone.Icon aria-hidden="true" className="h-6 w-6" />
+      </motion.span>
+      <div className="relative">
+        <p className="text-2xl font-semibold tracking-tight">{tone.label}</p>
+        <p className="mt-1 text-[15px] text-foreground/90">
           {report.verdict === 'inconclusive'
             ? 'Detecto could not analyse this reliably. This is not a sign that it is safe.'
             : report.verdict === 'low'
@@ -35,17 +72,20 @@ export function QuantitiesPanel({ report }: { report: Report }) {
   const items = [
     {
       label: 'Risk score',
+      Icon: Gauge,
       value: report.riskScore === null ? 'n/a' : `${Math.round(report.riskScore)} / 100`,
       help: 'Heuristic severity from combining all checks. A 90 is NOT a 90% chance of fraud.',
     },
     {
       label: 'Model confidence',
+      Icon: Activity,
       value:
         report.modelConfidence === null ? 'n/a' : `${Math.round(report.modelConfidence * 100)}%`,
       help: 'How sure the text classifier is of its own prediction. Not the same as fraud likelihood.',
     },
     {
       label: 'Fraud probability',
+      Icon: Percent,
       value:
         report.fraudProbability === null
           ? 'Not available'
@@ -54,18 +94,33 @@ export function QuantitiesPanel({ report }: { report: Report }) {
     },
     {
       label: 'External evidence',
+      Icon: Globe2,
       value: report.externalEvidenceStrength,
       help: 'Strength of independent evidence, e.g. listings in threat-intelligence feeds.',
     },
   ];
   return (
-    <dl className="grid gap-3 sm:grid-cols-2">
-      {items.map((i) => (
-        <div key={i.label} className="rounded-md border p-3">
-          <dt className="text-xs uppercase tracking-wide text-muted-foreground">{i.label}</dt>
-          <dd className="mt-1 text-lg font-semibold capitalize">{i.value}</dd>
-          <dd className="mt-1 text-xs text-muted-foreground">{i.help}</dd>
-        </div>
+    <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      {items.map((i, k) => (
+        <motion.div
+          key={i.label}
+          initial={{ opacity: 0, y: 14 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true }}
+          transition={{ delay: k * 0.07, duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+          whileHover={{ y: -3 }}
+          className="group rounded-2xl border bg-background/50 p-4 transition-colors duration-300 hover:border-primary/40"
+        >
+          <dt className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+            <i.Icon
+              aria-hidden="true"
+              className="h-3.5 w-3.5 text-primary transition-transform duration-500 group-hover:rotate-12"
+            />
+            {i.label}
+          </dt>
+          <dd className="mt-3 text-2xl font-semibold capitalize tracking-tight">{i.value}</dd>
+          <dd className="mt-2 text-xs leading-relaxed text-muted-foreground">{i.help}</dd>
+        </motion.div>
       ))}
     </dl>
   );
@@ -75,20 +130,36 @@ export function FindingsList({ report }: { report: Report }) {
   if (!report.findings.length)
     return <p className="text-sm text-muted-foreground">No warning signs were recorded.</p>;
   return (
-    <ul className="space-y-3">
-      {report.findings.map((f) => (
-        <li key={f.id} className="rounded-md border p-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <SeverityBadge severity={f.severity} />
-            <h3 className="font-medium">{f.title}</h3>
-          </div>
-          <p className="mt-1 text-sm text-muted-foreground">{f.description}</p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Evidence: {f.supportingEvidenceIds.join(', ')}
-          </p>
-        </li>
-      ))}
-    </ul>
+    <Stagger as="ul" className="space-y-3">
+      {report.findings.map((f) => {
+        const t = SEVERITY_TONE[f.severity] ?? SEVERITY_TONE.info!;
+        return (
+          <StaggerItem
+            as="li"
+            key={f.id}
+            className={cn(
+              'group relative overflow-hidden rounded-2xl border bg-background/40 p-4 pl-5 transition-all duration-300 hover:translate-x-1 hover:bg-background/70',
+            )}
+          >
+            <span
+              aria-hidden="true"
+              className={cn(
+                'absolute inset-y-3 left-0 w-[3px] rounded-r-full bg-current',
+                t.className,
+              )}
+            />
+            <div className="flex flex-wrap items-center gap-2">
+              <SeverityBadge severity={f.severity} />
+              <h3 className="font-medium">{f.title}</h3>
+            </div>
+            <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{f.description}</p>
+            <p className="mt-2 font-mono text-[11px] text-muted-foreground/80">
+              Evidence: {f.supportingEvidenceIds.join(', ')}
+            </p>
+          </StaggerItem>
+        );
+      })}
+    </Stagger>
   );
 }
 
@@ -102,39 +173,30 @@ export function EvidenceTable({ report }: { report: Report }) {
   if (!report.evidence.length)
     return <p className="text-sm text-muted-foreground">No evidence items.</p>;
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[640px] text-left text-sm">
+    <div className="-mx-2 overflow-x-auto">
+      <table className="w-full min-w-[720px] text-left text-sm">
         <caption className="sr-only">Evidence supporting the findings</caption>
-        <thead className="text-xs uppercase text-muted-foreground">
-          <tr>
-            <th scope="col" className="py-2 pr-3">
-              ID
-            </th>
-            <th scope="col" className="py-2 pr-3">
-              Kind
-            </th>
-            <th scope="col" className="py-2 pr-3">
-              Module
-            </th>
-            <th scope="col" className="py-2 pr-3">
-              Reason
-            </th>
-            <th scope="col" className="py-2 pr-3">
-              Source
-            </th>
-            <th scope="col" className="py-2 pr-3">
-              Confidence
-            </th>
-            <th scope="col" className="py-2">
-              Time
-            </th>
+        <thead className="text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
+          <tr className="border-b">
+            {['ID', 'Kind', 'Module', 'Reason', 'Source', 'Confidence', 'Time'].map((h) => (
+              <th key={h} scope="col" className="px-2 py-3 font-medium">
+                {h}
+              </th>
+            ))}
           </tr>
         </thead>
-        <tbody className="divide-y">
-          {report.evidence.map((e) => (
-            <tr key={e.id} className="align-top">
-              <td className="py-2 pr-3 font-mono text-xs">{e.id}</td>
-              <td className="py-2 pr-3">
+        <tbody className="divide-y divide-border/60">
+          {report.evidence.map((e, i) => (
+            <motion.tr
+              key={e.id}
+              initial={{ opacity: 0 }}
+              whileInView={{ opacity: 1 }}
+              viewport={{ once: true }}
+              transition={{ delay: Math.min(i, 12) * 0.03 }}
+              className="align-top transition-colors hover:bg-secondary/40"
+            >
+              <td className="px-2 py-3 font-mono text-xs">{e.id}</td>
+              <td className="px-2 py-3">
                 <Badge className={KIND_CLASS[e.kind]}>
                   {e.kind === 'verified_external' && (
                     <CheckCircle2 aria-hidden="true" className="h-3 w-3" />
@@ -142,12 +204,22 @@ export function EvidenceTable({ report }: { report: Report }) {
                   {EVIDENCE_KIND_LABEL[e.kind]}
                 </Badge>
               </td>
-              <td className="py-2 pr-3 font-mono text-xs">{e.module}</td>
-              <td className="py-2 pr-3">{e.reason}</td>
-              <td className="py-2 pr-3 text-muted-foreground">{e.source}</td>
-              <td className="py-2 pr-3">{Math.round(e.confidence * 100)}%</td>
-              <td className="py-2 text-xs text-muted-foreground">{formatDate(e.timestamp)}</td>
-            </tr>
+              <td className="px-2 py-3 font-mono text-xs">{e.module}</td>
+              <td className="px-2 py-3">{e.reason}</td>
+              <td className="px-2 py-3 text-muted-foreground">{e.source}</td>
+              <td className="px-2 py-3">
+                <span className="flex items-center gap-2">
+                  <span className="h-1.5 w-12 overflow-hidden rounded-full bg-secondary">
+                    <span
+                      className="block h-full rounded-full bg-primary"
+                      style={{ width: `${Math.round(e.confidence * 100)}%` }}
+                    />
+                  </span>
+                  <span className="font-mono text-xs">{Math.round(e.confidence * 100)}%</span>
+                </span>
+              </td>
+              <td className="px-2 py-3 text-xs text-muted-foreground">{formatDate(e.timestamp)}</td>
+            </motion.tr>
           ))}
         </tbody>
       </table>
@@ -181,17 +253,17 @@ export function HighlightedText({
     else segments.push({ text: text[i]!, w: weight[i]!, label: labels[i]! });
   }
   return (
-    <p className="whitespace-pre-wrap break-words rounded-md border bg-background p-3 font-mono text-sm leading-relaxed">
+    <p className="whitespace-pre-wrap break-words rounded-2xl border bg-background/60 p-4 font-mono text-[13.5px] leading-[1.9]">
       {segments.map((s, i) =>
         s.w > 0 ? (
           <mark
             key={i}
             title={s.label}
             className={cn(
-              'rounded px-0.5 text-foreground underline decoration-2 underline-offset-2',
+              'cursor-help rounded-md px-0.5 text-foreground underline decoration-2 underline-offset-4 transition-all duration-300 hover:brightness-125',
               s.w >= 0.4
-                ? 'bg-destructive/30 decoration-destructive'
-                : 'bg-warning/25 decoration-warning',
+                ? 'bg-destructive/25 decoration-destructive'
+                : 'bg-warning/20 decoration-warning',
             )}
           >
             {s.text}
@@ -214,31 +286,42 @@ export function ModalityChart({ data }: { data: Report['explanations']['modality
   }));
   return (
     <figure>
-      <div className="h-48" aria-hidden="true">
+      <div className="h-52" aria-hidden="true">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={rows} layout="vertical" margin={{ left: 8, right: 16 }}>
+            <defs>
+              <linearGradient id="bar-g" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0" stopColor="hsl(var(--primary))" />
+                <stop offset="1" stopColor="hsl(var(--glow-cyan))" />
+              </linearGradient>
+            </defs>
             <XAxis
               type="number"
               domain={[0, 100]}
               unit="%"
-              tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }}
+              axisLine={false}
+              tickLine={false}
+              tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }}
             />
             <YAxis
               type="category"
               dataKey="name"
-              width={80}
+              width={84}
+              axisLine={false}
+              tickLine={false}
               tick={{ fill: 'hsl(var(--foreground))', fontSize: 12 }}
             />
             <Tooltip
-              cursor={{ fill: 'hsl(var(--secondary))' }}
+              cursor={{ fill: 'hsl(var(--secondary) / 0.6)' }}
               contentStyle={{
                 background: 'hsl(var(--card))',
                 border: '1px solid hsl(var(--border))',
+                borderRadius: 12,
               }}
             />
-            <Bar dataKey="value" radius={4}>
+            <Bar dataKey="value" radius={[0, 8, 8, 0]} animationDuration={1200}>
               {rows.map((r) => (
-                <Cell key={r.name} fill="hsl(var(--primary))" />
+                <Cell key={r.name} fill="url(#bar-g)" />
               ))}
             </Bar>
           </BarChart>
@@ -259,17 +342,24 @@ export function FeatureContributions({
   if (!items.length) return null;
   const max = Math.max(...items.map((i) => Math.abs(i.contribution)), 0.0001);
   return (
-    <ul className="space-y-1 text-sm">
+    <ul className="space-y-2 text-sm">
       {items.slice(0, 12).map((i, k) => (
-        <li key={k} className="flex items-center gap-2">
-          <span className="w-40 truncate font-mono text-xs">{i.feature}</span>
-          <span className="h-2 flex-1 rounded bg-secondary">
-            <span
+        <li key={k} className="group flex items-center gap-3">
+          <span className="w-40 truncate font-mono text-xs transition-colors group-hover:text-foreground">
+            {i.feature}
+          </span>
+          <span className="h-2 flex-1 overflow-hidden rounded-full bg-secondary">
+            <motion.span
               className={cn(
-                'block h-2 rounded',
-                i.contribution > 0 ? 'bg-destructive/70' : 'bg-primary/70',
+                'block h-2 rounded-full',
+                i.contribution > 0
+                  ? 'bg-gradient-to-r from-destructive/60 to-destructive'
+                  : 'bg-gradient-to-r from-primary/60 to-primary',
               )}
-              style={{ width: `${(Math.abs(i.contribution) / max) * 100}%` }}
+              initial={{ width: 0 }}
+              whileInView={{ width: `${(Math.abs(i.contribution) / max) * 100}%` }}
+              viewport={{ once: true }}
+              transition={{ duration: 0.9, delay: k * 0.04, ease: [0.16, 1, 0.3, 1] }}
             />
           </span>
           <span className="w-24 text-right text-xs text-muted-foreground">
@@ -283,32 +373,44 @@ export function FeatureContributions({
 
 export function ActionsList({ report }: { report: Report }) {
   return (
-    <ol className="space-y-2">
+    <Stagger as="ol" className="space-y-3">
       {report.recommendedActions.map((a, i) => (
-        <li key={i} className="rounded-md border p-3">
-          <Badge
-            className={cn(
-              'mb-1',
-              a.priority === 'immediate'
-                ? 'border-destructive/60 text-destructive'
-                : a.priority === 'recommended'
-                  ? 'border-warning/60 text-warning'
-                  : '',
-            )}
+        <StaggerItem
+          as="li"
+          key={i}
+          className="group flex gap-4 rounded-2xl border bg-background/40 p-4 transition-all duration-300 hover:border-primary/30 hover:bg-background/70"
+        >
+          <span
+            aria-hidden="true"
+            className="font-mono text-2xl font-semibold leading-none text-muted-foreground/40 transition-colors duration-300 group-hover:text-primary"
           >
-            {a.priority}
-          </Badge>
-          <p className="font-medium">{a.action}</p>
-          <p className="text-sm text-muted-foreground">{a.rationale}</p>
-        </li>
+            {String(i + 1).padStart(2, '0')}
+          </span>
+          <div>
+            <Badge
+              className={cn(
+                'mb-1.5 uppercase',
+                a.priority === 'immediate'
+                  ? 'border-destructive/60 text-destructive'
+                  : a.priority === 'recommended'
+                    ? 'border-warning/60 text-warning'
+                    : '',
+              )}
+            >
+              {a.priority}
+            </Badge>
+            <p className="font-medium">{a.action}</p>
+            <p className="mt-0.5 text-sm leading-relaxed text-muted-foreground">{a.rationale}</p>
+          </div>
+        </StaggerItem>
       ))}
-    </ol>
+    </Stagger>
   );
 }
 
 export function LimitationsPanel({ report }: { report: Report }) {
   return (
-    <Card>
+    <Card id="limitations">
       <CardHeader>
         <CardTitle>Limitations</CardTitle>
         <p className="text-xs text-muted-foreground">
@@ -318,15 +420,21 @@ export function LimitationsPanel({ report }: { report: Report }) {
       </CardHeader>
       <CardContent>
         {report.limitations.length ? (
-          <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+          <ul className="space-y-2 text-sm text-muted-foreground">
             {report.limitations.map((l, i) => (
-              <li key={i}>{l}</li>
+              <li key={i} className="flex gap-3">
+                <span
+                  aria-hidden="true"
+                  className="mt-2 h-1 w-1 shrink-0 rounded-full bg-warning"
+                />
+                {l}
+              </li>
             ))}
           </ul>
         ) : (
           <p className="text-sm text-muted-foreground">None recorded.</p>
         )}
-        <p className="mt-3 text-xs text-muted-foreground">
+        <p className="mt-4 rounded-xl border bg-background/40 p-3 text-xs text-muted-foreground">
           Findings are automated assessments. Only items marked “Verified (external)” come from
           independent sources; nothing here proves a crime occurred.
         </p>
@@ -339,13 +447,10 @@ export function TransmissionsPanel({ report }: { report: Report }) {
   return (
     <div className="text-sm">
       {report.externalTransmissions.length ? (
-        <ul className="space-y-1">
+        <ul className="space-y-2">
           {report.externalTransmissions.map((t, i) => (
-            <li key={i} className="flex items-start gap-2">
-              <Send
-                aria-hidden="true"
-                className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground"
-              />
+            <li key={i} className="flex items-start gap-3 rounded-xl border bg-background/40 p-3">
+              <Send aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
               <span>
                 <strong>{t.service}</strong>: {t.what}
               </span>
@@ -353,7 +458,8 @@ export function TransmissionsPanel({ report }: { report: Report }) {
           ))}
         </ul>
       ) : (
-        <p className="text-muted-foreground">
+        <p className="flex items-center gap-2 text-muted-foreground">
+          <CheckCircle2 aria-hidden="true" className="h-4 w-4 text-primary" />
           Nothing from this submission was sent to any external service.
         </p>
       )}
@@ -362,57 +468,85 @@ export function TransmissionsPanel({ report }: { report: Report }) {
 }
 
 export function TechnicalAccordion({ report }: { report: Report }) {
+  const [open, setOpen] = useState(false);
   return (
-    <details className="group rounded-lg border">
-      <summary className="flex cursor-pointer list-none items-center justify-between p-4 font-medium">
-        Technical details
-        <ChevronDown
-          aria-hidden="true"
-          className="h-4 w-4 transition-transform group-open:rotate-180"
-        />
-      </summary>
-      <div className="space-y-4 border-t p-4 text-sm">
-        <div>
-          <h3 className="mb-1 font-medium">Model and rule versions</h3>
-          <ul className="font-mono text-xs text-muted-foreground">
-            {Object.entries(report.technical.modelVersions).map(([k, v]) => (
-              <li key={k}>
-                {k}: {v}
-              </li>
-            ))}
-          </ul>
-        </div>
-        <div>
-          <h3 className="mb-1 font-medium">Timings (ms)</h3>
-          <ul className="grid grid-cols-2 gap-x-4 font-mono text-xs text-muted-foreground sm:grid-cols-3">
-            {Object.entries(report.technical.timings).map(([k, v]) => (
-              <li key={k}>
-                {k}: {v}
-              </li>
-            ))}
-          </ul>
-        </div>
-        <div>
-          <h3 className="mb-1 font-medium">Fusion details</h3>
-          <pre className="max-h-64 overflow-auto rounded bg-background p-2 text-xs">
-            {JSON.stringify(report.technical.fusionDetails, null, 2)}
-          </pre>
-        </div>
-        <div>
-          <h3 className="mb-1 font-medium">Module outputs</h3>
-          <pre className="max-h-80 overflow-auto rounded bg-background p-2 text-xs">
-            {JSON.stringify(report.technical.moduleOutputs, null, 2)}
-          </pre>
-        </div>
-      </div>
-    </details>
+    <div id="technical" className="rounded-2xl border bg-card/60 backdrop-blur">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls="technical-body"
+        onClick={() => setOpen(!open)}
+        className="group flex w-full items-center justify-between p-6 text-left"
+      >
+        <span className="flex items-center gap-3 font-semibold tracking-tight">
+          <Sigma aria-hidden="true" className="h-4 w-4 text-primary" />
+          Technical details
+        </span>
+        <span className="grid h-8 w-8 place-items-center rounded-full border transition-all duration-500 group-hover:border-primary/50">
+          <ChevronDown
+            aria-hidden="true"
+            className={cn(
+              'h-4 w-4 transition-transform duration-500 ease-spring',
+              open && 'rotate-180',
+            )}
+          />
+        </span>
+      </button>
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div
+            id="technical-body"
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+            className="overflow-hidden"
+          >
+            <div className="grid gap-6 border-t p-6 text-sm lg:grid-cols-2">
+              <div>
+                <h3 className="eyebrow mb-2">Model and rule versions</h3>
+                <ul className="space-y-0.5 font-mono text-xs text-muted-foreground">
+                  {Object.entries(report.technical.modelVersions).map(([k, v]) => (
+                    <li key={k}>
+                      {k}: <span className="text-foreground">{v}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div>
+                <h3 className="eyebrow mb-2">Timings (ms)</h3>
+                <ul className="grid grid-cols-2 gap-x-4 gap-y-0.5 font-mono text-xs text-muted-foreground">
+                  {Object.entries(report.technical.timings).map(([k, v]) => (
+                    <li key={k}>
+                      {k}: <span className="text-foreground">{v}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div>
+                <h3 className="eyebrow mb-2">Fusion details</h3>
+                <pre className="max-h-64 overflow-auto rounded-xl border bg-background/70 p-3 text-xs">
+                  {JSON.stringify(report.technical.fusionDetails, null, 2)}
+                </pre>
+              </div>
+              <div>
+                <h3 className="eyebrow mb-2">Module outputs</h3>
+                <pre className="max-h-64 overflow-auto rounded-xl border bg-background/70 p-3 text-xs">
+                  {JSON.stringify(report.technical.moduleOutputs, null, 2)}
+                </pre>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
   );
 }
 
 export function PdfButton({ reportId }: { reportId: string }) {
   return (
-    <a href={reportPdfUrl(reportId)} className={buttonVariants({ variant: 'outline' })} download>
-      <Download aria-hidden="true" />
+    <a href={reportPdfUrl(reportId)} className={cn(buttonVariants(), 'group')} download>
+      <Download aria-hidden="true" className="group-hover:translate-y-0.5" />
       Download PDF
     </a>
   );
@@ -424,11 +558,17 @@ export function EntitiesList({ report }: { report: Report }) {
   return (
     <ul className="flex flex-wrap gap-2">
       {report.entities.map((e, i) => (
-        <li key={i}>
-          <Badge className="font-mono">
+        <motion.li
+          key={i}
+          initial={{ opacity: 0, scale: 0.9 }}
+          whileInView={{ opacity: 1, scale: 1 }}
+          viewport={{ once: true }}
+          transition={{ delay: Math.min(i, 15) * 0.03 }}
+        >
+          <Badge className="py-1 font-mono transition-colors hover:border-primary/50">
             <span className="text-muted-foreground">{e.type}</span> {e.value}
           </Badge>
-        </li>
+        </motion.li>
       ))}
     </ul>
   );
@@ -436,12 +576,21 @@ export function EntitiesList({ report }: { report: Report }) {
 
 export function InputsList({ report }: { report: Report }) {
   return (
-    <ul className="space-y-1 text-sm">
+    <ul className="space-y-2 text-sm">
       {report.inputs.map((i) => (
-        <li key={i.id} className="flex flex-wrap items-center gap-2">
+        <li
+          key={i.id}
+          className="flex flex-wrap items-center gap-2 rounded-xl border bg-background/40 px-3 py-2"
+        >
           <span className="font-mono text-xs text-muted-foreground">{i.id}</span>
-          <span>{i.name ?? i.kind}</span>
-          <Badge className={i.status === 'analyzed' ? '' : 'border-warning/60 text-warning'}>
+          <span className="font-medium">{i.name ?? i.kind}</span>
+          <Badge
+            className={
+              i.status === 'analyzed'
+                ? 'border-primary/40 text-primary'
+                : 'border-warning/60 text-warning'
+            }
+          >
             {i.status}
           </Badge>
           <span className="text-xs text-muted-foreground">{i.detectedModalities.join(' · ')}</span>
