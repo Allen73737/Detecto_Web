@@ -131,7 +131,7 @@ export function trackPointer(e: React.PointerEvent<HTMLElement>) {
   el.style.setProperty('--my', `${e.clientY - r.top}px`);
 }
 
-/** Lifts off the page on hover, leaving a hard ink shadow (the `max` prop is kept for callers). */
+/** Lifts a clickable card on hover, the same lift used across the site (`max` is kept for callers). */
 export function Tilt({
   children,
   className,
@@ -144,7 +144,7 @@ export function Tilt({
     <div
       onPointerMove={trackPointer}
       className={cn(
-        'transition-[transform,box-shadow] duration-300 ease-out-expo hover:-translate-x-[3px] hover:-translate-y-[3px] hover:shadow-lift',
+        'transition-transform duration-500 ease-out-expo hover:-translate-y-1',
         className,
       )}
     >
@@ -173,29 +173,18 @@ export function WordReveal({
   return (
     <span className={className}>
       {words.map((w, i) => {
-        const d = delay + i * 0.11;
+        const d = delay + i * 0.09;
         return (
           <React.Fragment key={i}>
             <span className="relative inline-block">
               <motion.span
                 className={cn('inline-block', wordClassName?.(w, i))}
-                initial={reduce ? false : { opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ duration: 0.01, delay: d + 0.32 }}
+                initial={reduce ? false : { opacity: 0, y: '0.35em', filter: 'blur(10px)' }}
+                animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+                transition={{ duration: 0.9, delay: d, ease: EASE }}
               >
                 {w}
               </motion.span>
-              {!reduce && (
-                <motion.span
-                  aria-hidden="true"
-                  className="absolute inset-x-[-0.04em] bottom-[0.08em] top-[0.14em] bg-foreground"
-                  initial={{ clipPath: 'inset(0 100% 0 0)' }}
-                  animate={{
-                    clipPath: ['inset(0 100% 0 0)', 'inset(0 0% 0 0)', 'inset(0 0% 0 100%)'],
-                  }}
-                  transition={{ duration: 0.75, delay: d, ease: EASE, times: [0, 0.45, 1] }}
-                />
-              )}
             </span>
             {i < words.length - 1 && ' '}
           </React.Fragment>

@@ -1,133 +1,110 @@
-import { motion, useAnimationControls, useReducedMotion, type MotionStyle } from 'framer-motion';
-import { useEffect, useRef } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
+import { useEffect, useId, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 
 /*
- * The Detecto mark: an ink tile holding a "D" whose bowl doubles as a magnifier lens (note the
- * handle), with the signal-green check inside it — "check before you trust". Geometry is on a
- * 32-unit grid and is shared with public/favicon.svg, the extension icons and the PDF report header.
- * Strokes are drawn by animating stroke-dashoffset against a normalised pathLength of 1.
+ * The Detecto mark: an emerald shield (trust) with a check written into it (the verdict you get
+ * after checking). Geometry is on a 32-unit grid and is shared with public/favicon.svg, the
+ * extension icons and the PDF report header. All motion is CSS (see .logo-mark in index.css) and
+ * every animation ends on the fully drawn mark, so the logo can never render blank.
  */
-export const MARK_D = 'M8.8 7.5V22.5H14.3A7.5 7.5 0 0 0 14.3 7.5ZM19.7 20.4 23.6 24.3';
-export const MARK_CHECK = 'M12.1 15.3 14.3 17.5 18.4 12.9';
+export const MARK_SHIELD = 'M16 2.5 27 6.6V15.2C27 22 22.5 27.2 16 29.6 9.5 27.2 5 22 5 15.2V6.6Z';
+export const MARK_CHECK = 'M10.6 15.8 14.3 19.5 21.6 11.9';
 
 const EASE = [0.16, 1, 0.3, 1] as const;
-const SWEEP = { duration: 0.9, ease: [0.65, 0, 0.35, 1] } as const;
 
 /**
- * Animated mark. On mount the scanner bar sweeps the tile, the D draws itself and the check is
- * stamped in. Hovering the surrounding link or button replays it. `idle` adds a slow scan sweep
- * every few seconds (used once, in the header). Respects reduced motion.
+ * Animated mark. On mount the shield pops in, its rim draws, the check is written and a light
+ * scans across. Hovering the surrounding link or button replays it; `idle` repeats the scan
+ * every few seconds (used once, in the header).
  */
 export function LogoMark({
   className,
-  inverted = false,
   idle = false,
 }: {
   className?: string;
-  /** Tile in the page background colour (for use on ink surfaces such as the footer). */
+  /** Kept for callers on dark surfaces; the mark reads on every background. */
   inverted?: boolean;
   idle?: boolean;
 }) {
-  const reduce = useReducedMotion();
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const ref = useRef<HTMLSpanElement>(null);
-  const d = useAnimationControls();
-  const check = useAnimationControls();
-  const scan = useAnimationControls();
-  const busy = useRef(false);
+  const [run, setRun] = useState(0);
+  const last = useRef(0);
 
   useEffect(() => {
-    if (reduce) return;
-    let alive = true;
-    const sweep = () => {
-      scan.set({ y: '-110%', opacity: 1 });
-      return scan.start({ y: '260%', opacity: [1, 1, 0], transition: SWEEP });
-    };
-    const play = async (intro: boolean) => {
-      if (busy.current) return;
-      busy.current = true;
-      void sweep();
-      if (!intro) d.set({ strokeDashoffset: 1 });
-      await d.start({
-        strokeDashoffset: 0,
-        transition: { duration: intro ? 0.9 : 0.55, ease: EASE },
-      });
-      check.set({ strokeDashoffset: 1, scale: 1.7, opacity: 0 });
-      await check.start({
-        strokeDashoffset: 0,
-        scale: 1,
-        opacity: 1,
-        transition: {
-          strokeDashoffset: { duration: 0.3, ease: 'easeOut' },
-          scale: { type: 'spring', stiffness: 520, damping: 16 },
-          opacity: { duration: 0.08 },
-        },
-      });
-      if (alive) busy.current = false;
-    };
-    void play(true);
-
     const host = ref.current?.closest('a,button') ?? ref.current;
-    const onEnter = () => void play(false);
-    host?.addEventListener('pointerenter', onEnter);
-    const timer = idle
-      ? window.setInterval(() => {
-          if (!busy.current && document.visibilityState === 'visible') void sweep();
-        }, 9000)
-      : undefined;
-    return () => {
-      alive = false;
-      host?.removeEventListener('pointerenter', onEnter);
-      window.clearInterval(timer);
+    const onEnter = () => {
+      const now = Date.now();
+      if (now - last.current < 1200) return;
+      last.current = now;
+      setRun((r) => r + 1);
     };
-  }, [reduce, idle, d, check, scan]);
+    host?.addEventListener('pointerenter', onEnter);
+    return () => host?.removeEventListener('pointerenter', onEnter);
+  }, []);
 
+  const fill = `logo-fill-${uid}`;
+  const clip = `logo-clip-${uid}`;
+  const shine = `logo-shine-${uid}`;
   return (
     <span
       ref={ref}
+      aria-hidden="true"
       className={cn(
-        'relative grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-[22%] transition-[transform,box-shadow] duration-300 ease-out-expo group-hover:-translate-x-px group-hover:-translate-y-px',
-        inverted
-          ? 'bg-background text-foreground group-hover:shadow-[2px_2px_0_0_hsl(var(--primary))]'
-          : 'bg-foreground text-background group-hover:shadow-[2px_2px_0_0_hsl(var(--primary))]',
+        'logo-mark relative inline-block h-9 w-9 shrink-0',
+        idle && 'logo-idle',
         className,
       )}
     >
-      {/* Scanner bar */}
-      <motion.span
-        aria-hidden="true"
-        initial={{ y: '-110%', opacity: 0 }}
-        animate={scan}
-        className="pointer-events-none absolute inset-x-0 top-0 h-[42%] border-b-2 border-[hsl(var(--logo-signal))] bg-gradient-to-b from-transparent to-[hsl(var(--logo-signal)/0.35)]"
-        style={
-          {
-            '--logo-signal': inverted ? 'var(--primary)' : 'var(--signal-on-ink)',
-          } as MotionStyle
-        }
-      />
-      <svg viewBox="0 0 32 32" aria-hidden="true" className="relative h-full w-full">
-        <motion.path
-          d={MARK_D}
+      <svg key={run} viewBox="0 0 32 32" className="h-full w-full overflow-visible">
+        <defs>
+          <linearGradient id={fill} x1="7" y1="3" x2="25" y2="29" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stopColor="#34d399" />
+            <stop offset="0.5" stopColor="#059669" />
+            <stop offset="1" stopColor="#064e3b" />
+          </linearGradient>
+          <linearGradient id={shine} x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stopColor="#fff" stopOpacity="0" />
+            <stop offset="0.5" stopColor="#fff" stopOpacity="0.55" />
+            <stop offset="1" stopColor="#fff" stopOpacity="0" />
+          </linearGradient>
+          <clipPath id={clip}>
+            <path d={MARK_SHIELD} />
+          </clipPath>
+        </defs>
+        <path className="logo-shield" d={MARK_SHIELD} fill={`url(#${fill})`} />
+        <g clipPath={`url(#${clip})`}>
+          <g transform="skewX(-18)">
+            <rect
+              className="logo-scan"
+              x="0"
+              y="-4"
+              width="9"
+              height="40"
+              fill={`url(#${shine})`}
+            />
+          </g>
+        </g>
+        <path
+          className="logo-rim"
+          d={MARK_SHIELD}
           fill="none"
-          stroke="currentColor"
-          strokeWidth="3"
-          strokeLinejoin="miter"
-          strokeLinecap="square"
+          stroke="#a7f3d0"
+          strokeOpacity="0.75"
+          strokeWidth="1.1"
+          strokeLinejoin="round"
           pathLength={1}
-          strokeDasharray="1 1"
-          initial={reduce ? false : { strokeDashoffset: 1 }}
-          animate={d}
         />
-        <motion.path
+        <path
+          className="logo-check"
           d={MARK_CHECK}
           fill="none"
-          stroke={inverted ? 'hsl(var(--primary))' : 'hsl(var(--signal-on-ink))'}
-          strokeWidth="2.6"
-          strokeLinecap="square"
+          stroke="#fff"
+          strokeWidth="3"
+          strokeLinecap="round"
+          strokeLinejoin="round"
           pathLength={1}
-          strokeDasharray="1 1"
-          initial={reduce ? false : { strokeDashoffset: 1, opacity: 0 }}
-          animate={check}
         />
       </svg>
     </span>
@@ -135,8 +112,8 @@ export function LogoMark({
 }
 
 /**
- * Condensed uppercase wordmark with a signal-green full stop. Letters rise into place on mount
- * and ripple when the surrounding link is hovered.
+ * Wordmark with an emerald full stop. Letters rise into place on mount and ripple when the
+ * surrounding link is hovered.
  */
 export function Wordmark({
   className,
@@ -153,7 +130,7 @@ export function Wordmark({
   return (
     <span
       className={cn(
-        'display inline-flex items-baseline text-[24px] font-extrabold uppercase leading-none tracking-[0.01em]',
+        'display inline-flex items-baseline text-[25px] font-extrabold uppercase leading-none tracking-[0.02em]',
         className,
       )}
     >

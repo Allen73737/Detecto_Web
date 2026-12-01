@@ -11,14 +11,6 @@ function Frozen({ children }: { children: ReactNode }) {
   return <>{el}</>;
 }
 
-function Backdrop() {
-  return (
-    <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-      <div className="bg-noise absolute inset-0 opacity-[var(--paper-grain)] mix-blend-multiply dark:mix-blend-screen" />
-    </div>
-  );
-}
-
 export function Shell() {
   const location = useLocation();
   const outlet = useOutlet();
@@ -36,7 +28,6 @@ export function Shell() {
       >
         Skip to content
       </a>
-      <Backdrop />
       <Header />
       <CommandPalette />
       <main id="main" className="container relative z-10 flex-1 pb-6 pt-6 sm:pt-8">

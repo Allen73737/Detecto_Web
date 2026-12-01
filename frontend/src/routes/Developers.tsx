@@ -324,7 +324,7 @@ export function Developers() {
         eyebrow="Developers"
         title={
           <>
-            Detecto <span className="font-serif font-normal italic text-gradient">API</span>
+            Detecto <span className="accent-word">API</span>
           </>
         }
         description="Free developer access to the same analysis engine, with fair-use limits."

@@ -171,7 +171,7 @@ export function EvidenceTable({ report }: { report: Report }) {
               whileInView={{ opacity: 1 }}
               viewport={{ once: true }}
               transition={{ delay: Math.min(i, 12) * 0.03 }}
-              className="align-top transition-colors hover:bg-secondary/40"
+              className="align-top transition-colors hover:bg-secondary"
             >
               <td className="px-2 py-3 font-mono text-xs">{e.id}</td>
               <td className="px-2 py-3">
@@ -448,7 +448,7 @@ export function TransmissionsPanel({ report }: { report: Report }) {
 export function TechnicalAccordion({ report }: { report: Report }) {
   const [open, setOpen] = useState(false);
   return (
-    <div id="technical" className="rounded-lg border bg-card">
+    <div id="technical" className="surface">
       <button
         type="button"
         aria-expanded={open}

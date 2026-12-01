@@ -189,7 +189,7 @@ function SecurityMonitor() {
         <ul className="space-y-2 text-sm">
           {CHECKLIST.map((c) => (
             <li key={c}>
-              <label className="group flex cursor-pointer items-start gap-3 rounded-lg p-2 transition-colors hover:bg-secondary/50">
+              <label className="group flex cursor-pointer items-start gap-3 rounded-lg p-2 transition-colors hover:bg-secondary">
                 <input
                   type="checkbox"
                   checked={done.includes(c)}
@@ -394,12 +394,9 @@ function CenterCard({
   return (
     <StaggerItem as="li">
       <Tilt max={4} className="h-full">
-        <Link
-          to={to}
-          className="spotlight group flex h-full flex-col rounded-lg border bg-card p-6 transition-[border-color,box-shadow] duration-500 hover:border-primary/40 hover:shadow-lift"
-        >
+        <Link to={to} className="spotlight surface surface-hover group flex h-full flex-col p-6">
           <div className="flex items-start justify-between">
-            <span className="grid h-11 w-11 place-items-center rounded-lg border bg-background text-primary transition-transform duration-500 ease-spring group-hover:-rotate-6 group-hover:scale-110">
+            <span className="grid h-11 w-11 place-items-center rounded-lg border border-primary/25 bg-accent text-primary transition-transform duration-500 ease-spring group-hover:-rotate-6 group-hover:scale-110">
               <Icon aria-hidden="true" className="h-5 w-5" />
             </span>
             <ArrowUpRight

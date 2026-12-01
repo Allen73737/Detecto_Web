@@ -336,8 +336,7 @@ export function Intelligence() {
         eyebrow="Threat research"
         title={
           <>
-            Detecto{' '}
-            <span className="font-serif font-normal italic text-gradient">Intelligence</span>
+            Detecto <span className="accent-word">Intelligence</span>
           </>
         }
         description="Threat research built only on evidence."

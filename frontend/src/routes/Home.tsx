@@ -14,7 +14,15 @@ import {
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { CountUp, EASE, Reveal, Stagger, StaggerItem, WordReveal } from '@/components/motion';
+import {
+  CountUp,
+  EASE,
+  Reveal,
+  Stagger,
+  StaggerItem,
+  trackPointer,
+  WordReveal,
+} from '@/components/motion';
 import { Scanner } from '@/components/scanner/Scanner';
 import { api } from '@/lib/api';
 import { categoryLabel } from '@/lib/format';
@@ -36,7 +44,7 @@ function SectionHeading({
     <Reveal className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:items-end lg:gap-12">
       <div>
         <p className="eyebrow mb-3">
-          <span className="h-1.5 w-1.5 bg-primary" />
+          <span className="h-1.5 w-1.5 rounded-full bg-primary" />
           {eyebrow}
         </p>
         <h2
@@ -62,49 +70,84 @@ const STATS = [
 function Hero() {
   const reduce = useReducedMotion();
   const rise = (d: number) => ({
-    initial: reduce ? false : { opacity: 0, y: 14 },
+    initial: reduce ? false : { opacity: 0, y: 16 },
     animate: { opacity: 1, y: 0 },
-    transition: { duration: 0.7, delay: d, ease: EASE },
+    transition: { duration: 0.8, delay: d, ease: EASE },
   });
   return (
-    <section aria-labelledby="hero-title">
-      {/* Mobile order: title → scanner → stats. Desktop: title + stats left, scanner right. */}
-      <div className="grid gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] lg:grid-rows-[auto_1fr] xl:gap-x-16">
-        <div className="lg:pt-2">
-          <motion.p {...rise(0)} className="eyebrow mb-5">
-            <span className="h-1.5 w-1.5 bg-primary" />
-            Free · Open source · No login
-          </motion.p>
-          <h1
-            id="hero-title"
-            className="display text-[clamp(3.2rem,6.4vw,9.5rem)] font-black uppercase leading-[0.84] tracking-[-0.02em]"
-          >
-            <WordReveal
-              text="Check Before You Trust."
-              delay={0.1}
-              wordClassName={(w) =>
-                w === 'Before' ? 'font-serif font-light italic text-primary' : undefined
-              }
-            />
-          </h1>
-          <motion.p
-            {...rise(0.5)}
-            className="mt-6 max-w-lg text-[17px] leading-relaxed text-muted-foreground lg:text-[18px]"
-          >
-            Paste a message or link, or drop in a screenshot, QR code, PDF or email. Detecto
-            explains what looks suspicious, why, and what to do next.
-          </motion.p>
+    <section
+      aria-labelledby="hero-title"
+      // Fills the first screen (viewport minus the 72px header) so the next section stays below it.
+      className="relative isolate -mt-6 flex flex-col pb-8 pt-4 sm:-mt-8 lg:min-h-[calc(100svh-72px)] lg:pb-10 lg:pt-6"
+    >
+      <div className="grid flex-1 gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] 2xl:gap-x-20">
+        <div className="flex flex-col justify-between gap-10 lg:py-4">
+          <div>
+            <motion.p {...rise(0)} className="eyebrow-pill">
+              <span className="live-dot" aria-hidden="true" />
+              Free · Open source · No login
+            </motion.p>
+            <h1
+              id="hero-title"
+              className="display mt-7 text-[clamp(3.3rem,6.6vw,9.5rem)] font-black uppercase leading-[0.86] tracking-[-0.015em]"
+            >
+              <WordReveal
+                text="Check Before You Trust."
+                delay={0.1}
+                wordClassName={(w) => (w === 'Before' ? 'accent-word' : undefined)}
+              />
+            </h1>
+            <motion.p
+              {...rise(0.45)}
+              className="mt-7 max-w-xl text-[17px] leading-relaxed text-muted-foreground lg:text-[19px]"
+            >
+              Paste a message or link, or drop in a screenshot, QR code, PDF or email. Detecto
+              explains what looks suspicious, why, and what to do next.
+            </motion.p>
+            <motion.ul {...rise(0.6)} className="mt-7 flex flex-wrap gap-2">
+              {['Explains every finding', 'Never “safe” without proof', 'Deleted in 24 h'].map(
+                (t) => (
+                  <li
+                    key={t}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-[13px] text-foreground/80 transition-colors duration-300 hover:border-primary/40 hover:text-foreground"
+                  >
+                    <ShieldCheck aria-hidden="true" className="h-3.5 w-3.5 text-primary" />
+                    {t}
+                  </li>
+                ),
+              )}
+            </motion.ul>
+          </div>
+
+          <motion.div {...rise(0.75)} className="hidden flex-col gap-6 lg:flex">
+            <dl className="surface grid max-w-xl grid-cols-3 divide-x divide-border py-5">
+              {STATS.map((s) => (
+                <div key={s.label} className="px-5">
+                  <dt className="sr-only">{s.label}</dt>
+                  <dd className="display text-[2.3rem] font-extrabold leading-none">
+                    <CountUp value={s.value} decimals={s.decimals} suffix={s.suffix} />
+                  </dd>
+                  <dd
+                    aria-hidden="true"
+                    className="mt-2 text-[12.5px] leading-snug text-muted-foreground"
+                  >
+                    {s.label}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </motion.div>
         </div>
 
         <motion.div
-          initial={reduce ? false : { opacity: 0, y: 24 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.9, delay: 0.2, ease: EASE }}
-          className="lg:col-start-2 lg:row-span-2 lg:row-start-1"
+          initial={reduce ? false : { opacity: 0, y: 28, scale: 0.985 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 1, delay: 0.2, ease: EASE }}
+          className="flex min-h-[460px] flex-col"
         >
           <Scanner size="hero" />
           <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-[13px] text-muted-foreground">
-            <Lock aria-hidden="true" className="h-3.5 w-3.5 text-foreground" />
+            <Lock aria-hidden="true" className="h-3.5 w-3.5 text-primary" />
             Uploads are deleted after analysis, personal details are masked, and reports expire
             after 24 hours.
             <Link to="/privacy" className="link-underline text-foreground">
@@ -112,33 +155,38 @@ function Hero() {
             </Link>
           </p>
         </motion.div>
-
-        <motion.div {...rise(0.7)} className="flex flex-col gap-6 lg:col-start-1 lg:row-start-2">
-          <dl className="grid max-w-lg grid-cols-3 border-t border-foreground/15 pt-5 lg:mt-auto">
-            {STATS.map((s) => (
-              <div key={s.label}>
-                <dt className="sr-only">{s.label}</dt>
-                <dd className="display text-[2.1rem] font-extrabold leading-none">
-                  <CountUp value={s.value} decimals={s.decimals} suffix={s.suffix} />
-                </dd>
-                <dd
-                  aria-hidden="true"
-                  className="mt-1.5 text-[12.5px] leading-snug text-muted-foreground"
-                >
-                  {s.label}
-                </dd>
-              </div>
-            ))}
-          </dl>
-          <a
-            href="#how"
-            className="link-underline inline-flex w-fit items-center gap-1.5 text-[14px] font-medium"
-          >
-            How it works
-            <ArrowRight aria-hidden="true" className="h-4 w-4 rotate-90" />
-          </a>
-        </motion.div>
       </div>
+
+      {/* Stats on small screens sit under the scanner. */}
+      <dl className="mt-8 grid grid-cols-3 gap-4 border-t border-foreground/10 pt-5 lg:hidden">
+        {STATS.map((s) => (
+          <div key={s.label}>
+            <dt className="sr-only">{s.label}</dt>
+            <dd className="display text-[1.9rem] font-extrabold leading-none">
+              <CountUp value={s.value} decimals={s.decimals} suffix={s.suffix} />
+            </dd>
+            <dd
+              aria-hidden="true"
+              className="mt-1.5 text-[12px] leading-snug text-muted-foreground"
+            >
+              {s.label}
+            </dd>
+          </div>
+        ))}
+      </dl>
+
+      <motion.a
+        href="#how"
+        initial={reduce ? false : { opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ delay: 1.4, duration: 0.6 }}
+        className="group mx-auto mt-8 hidden flex-col items-center gap-2 text-[12px] font-medium uppercase tracking-[0.18em] text-muted-foreground transition-colors hover:text-foreground lg:flex"
+      >
+        How it works
+        <span className="grid h-9 w-6 justify-center rounded-full border border-foreground/20 pt-1.5 transition-colors group-hover:border-primary/60">
+          <span className="h-2 w-1 animate-bounce rounded-full bg-primary" />
+        </span>
+      </motion.a>
     </section>
   );
 }
@@ -176,23 +224,20 @@ function HowItWorks() {
         eyebrow="How it works"
         title={
           <>
-            Five stages. <span className="font-serif font-light italic text-primary">Zero</span>{' '}
-            black boxes.
+            Five stages. <span className="accent-word">Zero</span> black boxes.
           </>
         }
         lede="Every scan runs the same pipeline, and each stage is reported live while you wait. The progress you see is the engine’s own."
       />
-      <Stagger
-        as="ol"
-        className="mt-10 grid gap-px overflow-hidden rounded-lg border border-foreground/15 bg-foreground/15 sm:grid-cols-2 lg:grid-cols-5"
-      >
+      <Stagger as="ol" className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         {STEPS.map((s, i) => (
           <StaggerItem
             as="li"
             key={s.title}
-            className="bg-card p-6 transition-colors hover:bg-background"
+            className="group surface surface-hover p-6"
+            onPointerMove={trackPointer}
           >
-            <span className="font-mono text-[12px] text-primary">
+            <span className="grid h-9 w-9 place-items-center rounded-full border border-primary/30 bg-accent font-mono text-[12px] text-primary transition-all duration-500 group-hover:scale-110 group-hover:bg-primary group-hover:text-primary-foreground">
               {String(i + 1).padStart(2, '0')}
             </span>
             <h3 className="mt-3 text-[1.35rem] font-extrabold uppercase leading-none">{s.title}</h3>
@@ -221,12 +266,12 @@ function Feature({
 }) {
   return (
     <StaggerItem
-      className={cn(
-        'flex flex-col rounded-lg border border-foreground/15 bg-card p-6 transition-colors duration-300 hover:border-foreground/40 sm:p-7',
-        className,
-      )}
+      onPointerMove={trackPointer}
+      className={cn('group surface surface-hover flex flex-col p-6 sm:p-7', className)}
     >
-      <Icon aria-hidden="true" className="h-5 w-5 text-primary" />
+      <span className="grid h-11 w-11 place-items-center rounded-lg border border-primary/25 bg-accent transition-transform duration-500 ease-out-expo group-hover:-rotate-6 group-hover:scale-110">
+        <Icon aria-hidden="true" className="h-5 w-5 text-primary" />
+      </span>
       <h3 className="mt-4 text-[1.4rem] font-extrabold uppercase leading-none">{title}</h3>
       <p className="mt-3 max-w-lg text-[14.5px] leading-relaxed text-muted-foreground">
         {children}
@@ -248,7 +293,7 @@ function HighlightDemo() {
   ];
   let k = 0;
   return (
-    <figure className="rounded-md border border-foreground/10 bg-background p-4">
+    <figure className="rounded-lg border border-border bg-background p-4">
       <figcaption className="mb-2 text-[11.5px] uppercase tracking-[0.12em] text-muted-foreground">
         Illustration
       </figcaption>
@@ -319,7 +364,7 @@ function Principles() {
         eyebrow="Principles"
         title={
           <>
-            Explains the <span className="marker">why</span>, not just the verdict.
+            Explains the <span className="accent-word">why</span>, not just the verdict.
           </>
         }
         lede="Externally verified findings are always kept apart from model predictions, so you know how much to trust each one."
@@ -388,7 +433,7 @@ function RecentInsights() {
               <span className="font-medium">{categoryLabel(cat)}</span>
               <span className="font-mono tabular-nums text-muted-foreground">{n}</span>
             </div>
-            <div className="mt-2 h-1.5 rounded-full bg-foreground/[0.07]">
+            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-secondary">
               <motion.div
                 className={cn('h-full rounded-full', i === 0 ? 'bg-primary' : 'bg-foreground/60')}
                 initial={{ width: 0 }}
@@ -442,9 +487,12 @@ function MoreTools() {
           <StaggerItem key={to}>
             <Link
               to={to}
-              className="group flex h-full items-start gap-4 rounded-lg border border-foreground/15 bg-card p-5 transition-colors duration-300 hover:border-foreground/50"
+              onPointerMove={trackPointer}
+              className="group surface surface-hover flex h-full items-start gap-4 p-5 hover:-translate-y-1"
             >
-              <Icon aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-primary/25 bg-accent transition-transform duration-500 ease-out-expo group-hover:scale-110">
+                <Icon aria-hidden="true" className="h-5 w-5 text-primary" />
+              </span>
               <span className="min-w-0">
                 <span className="flex items-center gap-1.5 text-[15.5px] font-semibold">
                   {title}
@@ -469,16 +517,13 @@ function MoreTools() {
 
 function FinalCta() {
   return (
-    <Reveal className="flex flex-col gap-6 rounded-xl bg-foreground p-8 text-background sm:p-12 lg:flex-row lg:items-end lg:justify-between">
+    <Reveal className="relative isolate flex flex-col gap-6 overflow-hidden rounded-xl border border-primary/20 bg-deep p-8 text-white sm:p-12 lg:flex-row lg:items-end lg:justify-between">
       <div>
         <h2 className="display text-[clamp(2.2rem,4.6vw,4rem)] font-black uppercase leading-[0.9]">
-          Got a message you’re{' '}
-          <span className="font-serif font-light italic text-[hsl(var(--signal-on-ink))]">
-            unsure
-          </span>{' '}
+          Got a message you’re <span className="text-[hsl(var(--signal-on-ink))]">unsure</span>{' '}
           about?
         </h2>
-        <p className="mt-4 max-w-md text-[15px] text-background/70">
+        <p className="mt-4 max-w-md text-[15px] text-white/70">
           It takes a few seconds and no account. If you have already lost money, call 1930 right
           away.
         </p>
@@ -486,7 +531,7 @@ function FinalCta() {
       <a
         href="#hero-title"
         onClick={() => setTimeout(() => document.getElementById('scan-text')?.focus(), 500)}
-        className="group/btn inline-flex h-12 shrink-0 items-center gap-2 rounded-[var(--radius)] bg-background px-6 font-medium text-foreground transition-transform duration-300 hover:-translate-y-0.5"
+        className="group/btn inline-flex h-12 shrink-0 items-center gap-2 relative rounded-[var(--radius)] bg-[hsl(var(--signal-on-ink))] px-7 font-semibold text-[#03140d] transition-[transform,filter] hover:brightness-110 duration-300 hover:-translate-y-0.5 active:scale-95"
       >
         Start a check
         <ArrowRight

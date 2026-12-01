@@ -47,10 +47,7 @@ export function DocSection({
   children: ReactNode;
 }) {
   return (
-    <Reveal
-      as="section"
-      className="spotlight group rounded-lg border bg-card p-7 transition-colors duration-500 hover:border-primary/25"
-    >
+    <Reveal as="section" className="spotlight surface surface-hover group p-7">
       <div className="flex items-center gap-3">
         <span className="grid h-10 w-10 place-items-center rounded-lg border bg-background text-primary transition-transform duration-500 ease-spring group-hover:-rotate-6 group-hover:scale-110">
           <Icon aria-hidden="true" className="h-[18px] w-[18px]" />

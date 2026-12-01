@@ -614,7 +614,7 @@ export function Admin() {
           eyebrow="Staff only"
           title={
             <>
-              Detecto <span className="font-serif font-normal italic text-gradient">Command</span>
+              Detecto <span className="accent-word">Command</span>
             </>
           }
           description="The analyst and admin console. Sign in with a staff account."
@@ -630,10 +630,7 @@ export function Admin() {
   const available = MODULES.filter((m) => auth.user.role === 'admin' || m.role === 'analyst');
   return (
     <section className="grid gap-8 lg:grid-cols-[240px_1fr]">
-      <nav
-        aria-label="Admin modules"
-        className="h-fit space-y-1 rounded-lg border bg-card p-3 lg:sticky lg:top-28"
-      >
+      <nav aria-label="Admin modules" className="surface h-fit space-y-1 p-3 lg:sticky lg:top-28">
         <p className="mb-2 text-xs text-muted-foreground">
           {auth.user.email} · <Badge>{auth.user.role}</Badge>
         </p>

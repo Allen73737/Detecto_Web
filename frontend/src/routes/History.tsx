@@ -65,7 +65,7 @@ export function History() {
                   initial={{ opacity: 0, y: 14 }}
                   animate={{ opacity: 1, y: 0, transition: { delay: i * 0.04 } }}
                   exit={{ opacity: 0, scale: 0.96, x: -20 }}
-                  className="spotlight group relative flex items-center gap-4 rounded-lg border bg-card p-4 transition-colors duration-300 hover:border-primary/30"
+                  className="spotlight surface surface-hover group relative flex items-center gap-4 p-4"
                 >
                   <span
                     className="grid h-12 w-12 shrink-0 place-items-center rounded-lg border font-mono text-sm font-semibold"

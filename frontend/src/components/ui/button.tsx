@@ -4,14 +4,15 @@ import * as React from 'react';
 import { cn } from '@/lib/utils';
 
 const buttonVariants = cva(
-  'group/btn relative inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-[var(--radius)] text-sm font-medium tracking-[-0.005em] transition-[transform,background-color,box-shadow,color,border-color] duration-300 ease-out-expo active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-45 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:transition-transform [&_svg]:duration-300',
+  'group/btn relative inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-[var(--radius)] text-sm font-medium tracking-[-0.005em] transition-[transform,background-color,box-shadow,color,border-color] duration-300 ease-out-expo active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-45 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:transition-transform [&_svg]:duration-300',
   {
     variants: {
       variant: {
-        default: 'sheen bg-foreground text-background hover:text-primary-foreground',
+        default: 'bg-primary text-primary-foreground hover:-translate-y-px hover:brightness-110',
         secondary:
-          'border border-foreground/15 bg-secondary text-secondary-foreground hover:border-foreground/40',
-        outline: 'border border-foreground/25 bg-card text-foreground hover:border-foreground/60',
+          'border border-foreground/10 bg-secondary text-secondary-foreground hover:-translate-y-px hover:border-primary/40',
+        outline:
+          'border border-border bg-card text-foreground hover:-translate-y-px hover:border-primary/50 hover:bg-accent',
         ghost: 'text-muted-foreground hover:bg-secondary hover:text-foreground',
         link: 'link-underline rounded-none px-0 text-primary',
       },

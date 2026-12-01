@@ -81,11 +81,7 @@ function SkeletonReport() {
     <div className="space-y-6" aria-busy="true">
       <p className="sr-only">Loading report…</p>
       {[220, 140, 300].map((h, i) => (
-        <div
-          key={i}
-          className="relative overflow-hidden rounded-lg border bg-card"
-          style={{ height: h }}
-        >
+        <div key={i} className="surface relative overflow-hidden" style={{ height: h }}>
           <span className="absolute inset-y-0 left-0 w-1/3 animate-shimmer bg-gradient-to-r from-transparent via-foreground/[0.05] to-transparent" />
         </div>
       ))}
@@ -160,7 +156,7 @@ export function Report() {
       </aside>
 
       <div className="min-w-0 space-y-6">
-        <header className="flex flex-col gap-5 border-b-2 border-foreground pb-8 lg:flex-row lg:items-end lg:justify-between">
+        <header className="flex flex-col gap-5 border-b border-border pb-8 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <motion.p
               initial={{ opacity: 0, y: 10 }}
@@ -199,7 +195,7 @@ export function Report() {
 
         <Reveal as="section" id="overview" aria-label="Overview">
           <div
-            className="relative grid gap-6 overflow-hidden rounded-xl border border-foreground/15 bg-card p-6 pt-8 shadow-[0_1px_0_hsl(var(--foreground)/0.04),0_12px_40px_-18px_hsl(var(--foreground)/0.25)] lg:grid-cols-[1fr_300px] lg:p-8 lg:pt-10"
+            className="relative grid gap-6 overflow-hidden surface p-6 pt-8 lg:grid-cols-[1fr_300px] lg:p-8 lg:pt-10"
             style={{ ['--tone' as string]: tone.stroke }}
           >
             <span

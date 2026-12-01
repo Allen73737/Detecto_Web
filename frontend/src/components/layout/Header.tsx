@@ -65,8 +65,8 @@ export function Header() {
   return (
     <header
       className={cn(
-        'sticky top-0 z-50 border-b bg-background/90 backdrop-blur-md transition-[border-color,background-color] duration-300',
-        scrolled ? 'border-foreground/25' : 'border-transparent',
+        'sticky top-0 z-50 border-b border-border bg-background transition-shadow duration-500',
+        scrolled ? 'shadow-[0_10px_30px_-20px_rgb(0_0_0/0.6)]' : 'shadow-none',
       )}
     >
       <div
@@ -76,7 +76,7 @@ export function Header() {
         )}
       >
         <Link to="/" className="group flex shrink-0 items-center gap-2.5" aria-label="Detecto home">
-          <LogoMark idle />
+          <LogoMark idle className="h-9 w-9" />
           <Wordmark />
         </Link>
 
@@ -92,10 +92,10 @@ export function Header() {
               end={to === '/'}
               className={({ isActive }) =>
                 cn(
-                  'relative rounded-[var(--radius)] px-3.5 py-2 text-[15px] font-medium tracking-[-0.01em] transition-colors duration-200',
+                  'relative rounded-lg px-4 py-2 text-[15px] font-medium tracking-[-0.01em] transition-[color,background-color,transform] duration-200 active:scale-95',
                   isActive
-                    ? 'text-background'
-                    : 'text-foreground/70 hover:bg-foreground/[0.06] hover:text-foreground',
+                    ? 'text-foreground'
+                    : 'text-foreground/65 hover:bg-secondary hover:text-foreground',
                 )
               }
             >
@@ -105,17 +105,11 @@ export function Header() {
                     <motion.span
                       layoutId="nav-active"
                       aria-hidden="true"
-                      className="absolute inset-0 rounded-[var(--radius)] bg-foreground"
+                      className="absolute inset-0 rounded-lg border border-primary/35 bg-accent"
                       transition={{ type: 'spring', stiffness: 500, damping: 40 }}
                     />
                   )}
                   <span className="relative">{label}</span>
-                  {isActive && (
-                    <span
-                      aria-hidden="true"
-                      className="absolute bottom-1 left-1/2 h-[3px] w-3 -translate-x-1/2 bg-primary"
-                    />
-                  )}
                 </>
               )}
             </NavLink>
@@ -127,7 +121,7 @@ export function Header() {
             type="button"
             onClick={openPalette}
             aria-label="Search pages and actions"
-            className="group flex h-10 items-center gap-2 rounded-[var(--radius)] border border-foreground/15 bg-card px-3 text-[14px] text-muted-foreground transition-all duration-300 hover:border-foreground/60 hover:text-foreground"
+            className="group flex h-10 items-center gap-2 rounded-lg border border-border bg-card px-3.5 text-[14px] text-muted-foreground transition-all duration-300 hover:border-primary/40 hover:text-foreground active:scale-95"
           >
             <Search
               aria-hidden="true"
@@ -140,7 +134,7 @@ export function Header() {
             <StatusIndicator />
           </span>
           <ThemeToggle />
-          <Button onClick={startCheck} className="hidden h-10 px-4 text-[14px] sm:inline-flex">
+          <Button onClick={startCheck} className="hidden h-10 px-5 text-[14px] sm:inline-flex">
             New check
             <ArrowRight aria-hidden="true" className="group-hover/btn:translate-x-0.5" />
           </Button>
@@ -167,7 +161,7 @@ export function Header() {
             animate={{ clipPath: 'inset(0 0 0% 0)' }}
             exit={{ clipPath: 'inset(0 0 100% 0)' }}
             transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-            className="absolute inset-x-0 top-full max-h-[calc(100dvh-60px)] overflow-y-auto border-b-2 border-foreground bg-background xl:hidden"
+            className="absolute inset-x-0 top-full max-h-[calc(100dvh-60px)] overflow-y-auto border-b border-border bg-background xl:hidden"
           >
             <ul className="container grid gap-x-8 py-2 sm:grid-cols-2">
               {NAV.map(({ to, label, Icon, hint }, i) => (

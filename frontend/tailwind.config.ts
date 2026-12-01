@@ -29,6 +29,7 @@ export default {
           foreground: 'hsl(var(--destructive-foreground))',
         },
         warning: 'hsl(var(--warning))',
+        deep: 'hsl(var(--deep))',
         cyan: 'hsl(var(--glow-cyan))',
         iris: 'hsl(var(--glow-iris))',
         card: { DEFAULT: 'hsl(var(--card))', foreground: 'hsl(var(--card-foreground))' },

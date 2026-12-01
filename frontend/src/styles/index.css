@@ -3,67 +3,71 @@
 @tailwind utilities;
 
 /*
- * Detecto "Dossier" design language.
- * Paper and ink, one emerald signal colour, condensed display type, hairline rules,
- * registration marks and rubber stamps. No glass, no glows, no gradient text.
+ * Detecto design language: deep emerald on a green-black night (default) or a mint-white day.
+ * One signal colour, condensed display type, soft depth, quiet motion.
  */
 
 @layer base {
-  /* Paper (default) */
+  /* Day */
   :root {
-    --background: 42 24% 94%;
-    --foreground: 30 14% 8%;
-    --card: 42 32% 97.5%;
-    --card-foreground: 30 14% 8%;
-    --primary: 161 94% 26%;
+    --background: 150 22% 96.5%;
+    --foreground: 165 30% 8%;
+    --card: 0 0% 100%;
+    --card-foreground: 165 30% 8%;
+    --primary: 160 88% 22%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 40 16% 88.5%;
-    --secondary-foreground: 30 14% 10%;
-    --muted: 40 16% 90%;
-    --muted-foreground: 30 7% 36%;
-    --accent: 152 60% 91%;
-    --accent-foreground: 163 94% 20%;
-    --destructive: 4 76% 45%;
+    --primary-glow: 154 72% 36%;
+    --secondary: 150 16% 91%;
+    --secondary-foreground: 165 30% 10%;
+    --muted: 150 16% 92%;
+    --muted-foreground: 165 8% 34%;
+    --accent: 152 48% 90%;
+    --accent-foreground: 162 88% 18%;
+    --destructive: 356 74% 44%;
     --destructive-foreground: 0 0% 100%;
-    --warning: 30 92% 36%;
-    --border: 36 12% 79%;
-    --input: 36 12% 72%;
-    --ring: 161 94% 26%;
+    /* Caution is orange, never yellow: yellow fails contrast on both themes. */
+    --warning: 20 88% 40%;
+    --border: 155 14% 84%;
+    --input: 155 12% 76%;
+    --ring: 160 88% 22%;
+    /* Deep emerald surface (footer, call-to-action) and the signal colour that reads on it */
+    --deep: 163 72% 9%;
+    --signal-on-ink: 152 68% 55%;
     /* Legacy names kept so older classes stay on-palette */
-    --glow-cyan: 161 94% 26%;
-    /* Signal green with contrast on an ink (foreground-coloured) surface, e.g. the logo tile */
-    --signal-on-ink: 152 68% 52%;
-    --glow-iris: 30 14% 8%;
-    --radius: 0.5rem;
-    --grid-line: 30 14% 8% / 0.055;
-    --paper-grain: 0.06;
+    --glow-cyan: 160 88% 22%;
+    --glow-iris: 165 30% 8%;
+    --radius: 0.625rem;
+    --grid-line: 165 30% 8% / 0.05;
+    --paper-grain: 0.035;
   }
 
-  /* Carbon */
+  /* Night (default): dark green fading to black */
   .dark {
-    --background: 40 6% 6.5%;
-    --foreground: 42 26% 91%;
-    --card: 40 6% 9%;
-    --card-foreground: 42 26% 91%;
-    --primary: 156 66% 52%;
-    --primary-foreground: 160 45% 6%;
-    --secondary: 40 5% 14%;
-    --secondary-foreground: 42 26% 91%;
-    --muted: 40 5% 12%;
-    --muted-foreground: 40 8% 62%;
-    --accent: 160 40% 13%;
-    --accent-foreground: 156 70% 74%;
-    --destructive: 4 86% 63%;
+    --background: 162 48% 4%;
+    --foreground: 150 22% 94%;
+    --card: 160 18% 9.5%;
+    --card-foreground: 150 22% 94%;
+    --primary: 157 72% 40%;
+    --primary-foreground: 162 70% 5%;
+    --primary-glow: 150 70% 58%;
+    --secondary: 160 14% 13%;
+    --secondary-foreground: 150 22% 94%;
+    --muted: 160 14% 12.5%;
+    --muted-foreground: 150 10% 67%;
+    --accent: 158 34% 15%;
+    --accent-foreground: 152 62% 72%;
+    --destructive: 356 86% 64%;
     --destructive-foreground: 0 0% 100%;
-    --warning: 36 95% 58%;
-    --border: 40 5% 18%;
-    --input: 40 5% 24%;
-    --ring: 156 66% 52%;
-    --glow-cyan: 156 66% 52%;
-    --signal-on-ink: 161 94% 26%;
-    --glow-iris: 42 26% 91%;
-    --grid-line: 42 26% 91% / 0.04;
-    --paper-grain: 0.035;
+    --warning: 24 95% 62%;
+    --border: 160 12% 19%;
+    --input: 160 10% 25%;
+    --ring: 157 72% 40%;
+    --deep: 162 60% 5.5%;
+    --signal-on-ink: 152 68% 55%;
+    --glow-cyan: 157 72% 40%;
+    --glow-iris: 150 22% 94%;
+    --grid-line: 150 40% 80% / 0.035;
+    --paper-grain: 0.03;
   }
 
   * {
@@ -79,6 +83,18 @@
     @apply bg-background font-sans text-foreground antialiased;
     font-feature-settings: 'ss01', 'cv11';
     text-rendering: optimizeLegibility;
+  }
+  /* Night: a plain dark-green-to-black gradient. Always darker than any card, so cards read as
+     solid raised sheets, never as tinted glass. */
+  .dark body {
+    background-color: hsl(160 20% 2%);
+    background-image: linear-gradient(
+      180deg,
+      hsl(161 45% 6.5%) 0%,
+      hsl(162 38% 4%) 45%,
+      hsl(160 20% 2%) 100%
+    );
+    background-attachment: fixed;
   }
 
   ::selection {
@@ -187,29 +203,158 @@
     );
   }
 
-  /* Solid surfaces (the old "glass" name now means an opaque sheet) */
+  /*
+   * One surface for every card, panel and dialog: solid fill (no transparency, no backdrop blur),
+   * hairline border, one corner radius, one shadow. .surface-hover adds the shared hover.
+   */
+  .surface,
   .glass {
-    @apply border bg-background/95 backdrop-blur-[3px];
+    background-color: hsl(var(--card));
+    border: 1px solid hsl(var(--border));
+    border-radius: calc(var(--radius) + 4px);
+    box-shadow:
+      0 1px 2px rgb(0 0 0 / 0.25),
+      0 10px 24px -16px rgb(0 0 0 / 0.45);
+  }
+  .surface-hover {
+    transition:
+      border-color 0.4s ease,
+      transform 0.5s cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 0.5s ease;
+  }
+  .surface-hover:hover {
+    border-color: hsl(var(--primary) / 0.55);
   }
 
-  /* Emphasis: solid signal ink, never gradient-filled text */
   .text-gradient {
     color: hsl(var(--primary));
   }
-  .text-fade {
-    color: hsl(var(--foreground));
+  /* Accent word in headlines: same typeface as the headline, filled with a slow emerald sheen. */
+  .accent-word {
+    font-style: normal;
+    color: hsl(var(--primary));
+    background-image: linear-gradient(
+      100deg,
+      hsl(var(--primary)) 0%,
+      hsl(var(--primary-glow)) 40%,
+      hsl(var(--primary)) 80%
+    );
+    background-size: 220% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: accent-sheen 7s ease-in-out infinite;
+    padding-right: 0.03em;
   }
-  /* Highlighter swipe behind a word */
-  .marker {
-    background-image: linear-gradient(hsl(var(--primary) / 0.22), hsl(var(--primary) / 0.22));
-    background-repeat: no-repeat;
-    background-size: 100% 0.42em;
-    background-position: 0 88%;
-    padding-inline: 0.06em;
+  @keyframes accent-sheen {
+    0%,
+    100% {
+      background-position: 0% 50%;
+    }
+    50% {
+      background-position: 100% 50%;
+    }
+  }
+
+  /* Live dot with a soft expanding ring */
+  .live-dot {
+    position: relative;
+    display: inline-flex;
+    height: 0.5rem;
+    width: 0.5rem;
+    border-radius: 9999px;
+    background: hsl(var(--primary));
+  }
+  .live-dot::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: inherit;
+    animation: pulse-ring 2.4s cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
+  }
+
+  /*
+   * Logo: emerald shield whose rim draws itself, a check that is written in, and a light that
+   * scans across. Every animation ends on the fully drawn mark, so it can never render blank.
+   */
+  .logo-mark .logo-shield {
+    transform-box: fill-box;
+    transform-origin: 50% 50%;
+    animation: logo-pop 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+  .logo-mark .logo-rim {
+    stroke-dasharray: 1;
+    animation: logo-draw 1s cubic-bezier(0.65, 0, 0.35, 1) 0.1s both;
+  }
+  .logo-mark .logo-check {
+    stroke-dasharray: 1;
+    animation: logo-draw 0.45s cubic-bezier(0.65, 0, 0.35, 1) 0.5s both;
+  }
+  .logo-mark .logo-scan {
+    animation: logo-scan 1s cubic-bezier(0.65, 0, 0.35, 1) 0.35s both;
+  }
+  .logo-mark.logo-idle .logo-scan {
+    animation:
+      logo-scan 1s cubic-bezier(0.65, 0, 0.35, 1) 0.35s both,
+      logo-scan-idle 7s cubic-bezier(0.65, 0, 0.35, 1) 3s infinite;
+  }
+  .group:hover .logo-mark .logo-shield {
+    transform: rotate(-6deg) scale(1.06);
+    transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  @keyframes logo-pop {
+    from {
+      transform: scale(0.55) rotate(-12deg);
+      opacity: 0;
+    }
+    to {
+      transform: none;
+      opacity: 1;
+    }
+  }
+  @keyframes logo-draw {
+    from {
+      stroke-dashoffset: 1;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+  @keyframes logo-scan {
+    from {
+      transform: translateX(-16px);
+    }
+    to {
+      transform: translateX(40px);
+    }
+  }
+  @keyframes logo-scan-idle {
+    0% {
+      transform: translateX(-16px);
+    }
+    16%,
+    100% {
+      transform: translateX(40px);
+    }
+  }
+  @keyframes pulse-ring {
+    0% {
+      transform: scale(1);
+      opacity: 0.6;
+    }
+    100% {
+      transform: scale(2.8);
+      opacity: 0;
+    }
   }
 
   .eyebrow {
-    @apply inline-flex items-center gap-2 font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground;
+    @apply inline-flex items-center gap-2 font-mono text-[11.5px] font-medium uppercase tracking-[0.16em] text-muted-foreground;
+  }
+  /* Eyebrow as a soft pill (hero) */
+  .eyebrow-pill {
+    @apply inline-flex items-center gap-2.5 rounded-full border border-border bg-accent px-3.5 py-1.5 font-mono text-[11.5px] font-medium uppercase tracking-[0.14em] text-foreground/85;
   }
 
   /* Case-file meta label, e.g. "§ 02" */
@@ -217,8 +362,7 @@
     @apply inline-flex items-center gap-1.5 border border-foreground/80 px-1.5 py-px font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-foreground;
   }
 
-  /* Kept as no-op hooks: older markup still carries these class names. */
-  .spotlight,
+  /* Kept as a no-op hook: older markup still carries this class name. */
   .border-beam {
     position: relative;
   }

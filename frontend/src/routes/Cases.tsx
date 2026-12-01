@@ -51,7 +51,7 @@ export function Cases() {
         description="Group evidence about one incident, see shared entities, and run the investigation assistant. Cases belong to this browser session and are deleted after 30 days."
       />
       {attach && (
-        <p role="status" className="rounded-lg border border-primary/50 bg-primary/10 p-4 text-sm">
+        <p role="status" className="rounded-lg border border-primary/50 bg-accent p-4 text-sm">
           Choose a case below, or create a new one, to attach the report.
         </p>
       )}
@@ -104,7 +104,7 @@ export function Cases() {
           <StaggerItem
             as="li"
             key={c.id}
-            className="spotlight group flex flex-wrap items-center gap-3 rounded-lg border bg-card p-4 transition-all duration-300 hover:-translate-y-0.5 hover:border-primary/40"
+            className="spotlight surface surface-hover group flex flex-wrap items-center gap-3 p-4 hover:-translate-y-1"
           >
             <span className="grid h-10 w-10 place-items-center rounded-lg border bg-background text-primary transition-transform duration-500 ease-spring group-hover:-rotate-6">
               <FolderOpen aria-hidden="true" className="h-5 w-5" />

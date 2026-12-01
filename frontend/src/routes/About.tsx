@@ -8,7 +8,7 @@ export function About() {
       eyebrow="About"
       title={
         <>
-          About <span className="font-serif font-normal italic text-gradient">Detecto</span>
+          About <span className="accent-word">Detecto</span>
         </>
       }
       intro={

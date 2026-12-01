@@ -80,11 +80,15 @@ Benchmarks, a 50-concurrent load test, poll-retry resilience, status-poll rate l
 Render/Vercel/Cloudflare configs, demo script and samples. Numbers: `docs/testing.md`.
 
 ### Dossier redesign and two former "Planned" items
-- **New visual identity** ("Dossier"): paper/carbon themes, one emerald signal colour, full-width layout, condensed
-  Archivo display type (OFL, self-hosted), hairline rules, registration-mark hovers, rubber-stamp
-  verdicts, redaction-bar headline reveals, a flatbed-scan progress visual and an inverted footer.
-  Light (paper) is now the default theme. Replaces the earlier dark glass/glow look. The home
-  scanner sits beside the headline and can be expanded to full screen (Esc closes it).
+- **Visual identity**: a dark green-to-black night theme (default; a mint-white day theme is one
+  click away), a deep emerald signal colour, orange (not yellow) for caution, full-width layout and
+  condensed Archivo display type (OFL, self-hosted). The logo is an emerald shield with a check,
+  used in the header, footer, favicon, PDF report and extension; its rim draws, the check is
+  written and a light scans across, all in CSS so it always ends fully drawn. The home hero fills
+  the first screen, with the scanner running its full height (expandable to full screen, Esc
+  closes it). No glassmorphism: every card, panel and dialog uses one solid `.surface` (solid fill,
+  hairline border, one radius, one shadow); clickable cards lift on hover, static panels only light
+  their border. Buttons and chips have press feedback.
 - **Scanned PDFs**: when a PDF has almost no text layer and no readable embedded images, page 1 is
   rendered with pypdfium2 (≤ 150 DPI, ≤ 2 MP) and read with OCR. Measured here: ≈ 18 s with a warm
   OCR engine, ≈ 55 s cold. Unit tests mock OCR; one real end-to-end run read the test page correctly.

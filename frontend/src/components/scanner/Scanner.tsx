@@ -74,11 +74,13 @@ export function Scanner({
   placeholder,
   caseId,
   size = 'default',
+  className,
 }: {
   placeholder?: string;
   caseId?: string;
   /** `hero` gives the home-page scanner a taller writing area. */
   size?: 'default' | 'hero';
+  className?: string;
 }) {
   const [text, setText] = useState('');
   const [files, setFiles] = useState<File[]>([]);
@@ -92,6 +94,8 @@ export function Scanner({
   const tooBig = files.some((f) => f.size > MAX_FILE_MB * 1024 * 1024);
   const empty = !text.trim() && files.length === 0;
   const large = expanded || size === 'hero';
+  // The hero scanner stretches to the height of the hero section.
+  const fill = expanded || size === 'hero';
 
   const mutation = useMutation({
     mutationFn: () => api.analyze(text, files),
@@ -144,17 +148,16 @@ export function Scanner({
       {...getRootProps({
         role: undefined,
         className: cn(
-          'relative flex flex-col overflow-hidden rounded-[calc(var(--radius)+6px)] border bg-card transition-[border-color,box-shadow] duration-300',
-          'border-foreground/15 shadow-[0_1px_0_hsl(var(--foreground)/0.04),0_12px_40px_-18px_hsl(var(--foreground)/0.25)]',
-          'focus-within:border-foreground/50 focus-within:shadow-[0_0_0_4px_hsl(var(--primary)/0.14),0_12px_40px_-18px_hsl(var(--foreground)/0.3)]',
-          expanded && 'h-full',
+          'surface relative flex flex-col overflow-hidden transition-[border-color,box-shadow] duration-300',
+          'focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/30',
+          fill && 'h-full min-h-0 flex-1',
         ),
       })}
     >
       <input {...getInputProps()} data-testid="file-input" />
 
       <div className="flex items-center gap-3 border-b border-foreground/10 py-2 pl-5 pr-2 sm:pl-6">
-        <span className="flex h-2 w-2 bg-primary" aria-hidden="true" />
+        <span className="live-dot" aria-hidden="true" />
         <span className="text-[14px] font-semibold">New check</span>
         <span className="hidden truncate text-[13px] text-muted-foreground md:inline">
           Text, links, screenshots, QR codes, PDF, Word, email
@@ -164,18 +167,30 @@ export function Scanner({
           onClick={toggleExpanded}
           aria-label={expanded ? 'Exit full screen' : 'Expand scanner to full screen'}
           title={expanded ? 'Exit full screen (Esc)' : 'Full screen'}
-          className="ml-auto flex h-8 items-center gap-1.5 rounded-[var(--radius)] px-2.5 text-[13px] text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
+          className="group/fs ml-auto flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] text-muted-foreground transition-all hover:bg-secondary hover:text-foreground active:scale-95"
         >
           {expanded ? (
-            <Minimize2 aria-hidden="true" className="h-4 w-4" />
+            <Minimize2
+              aria-hidden="true"
+              className="h-4 w-4 transition-transform duration-300 group-hover/fs:scale-90"
+            />
           ) : (
-            <Maximize2 aria-hidden="true" className="h-4 w-4" />
+            <Maximize2
+              aria-hidden="true"
+              className="h-4 w-4 transition-transform duration-300 group-hover/fs:scale-110"
+            />
           )}
           <span className="hidden sm:inline">{expanded ? 'Exit' : 'Full screen'}</span>
         </button>
       </div>
 
-      <div className={cn('relative', expanded && 'min-h-0 flex-1')}>
+      <div
+        className={cn(
+          'relative',
+          fill && 'min-h-[260px] flex-1',
+          size === 'hero' && !expanded && 'lg:min-h-[320px]',
+        )}
+      >
         <label htmlFor="scan-text" className="sr-only">
           Text or link to check
         </label>
@@ -196,11 +211,7 @@ export function Scanner({
           className={cn(
             'block w-full bg-transparent px-5 pb-3 pt-4 outline-none placeholder:text-muted-foreground/70 sm:px-6',
             large ? 'text-[19px] leading-[30px]' : 'text-[17px] leading-[28px]',
-            expanded
-              ? 'h-full resize-none'
-              : size === 'hero'
-                ? 'min-h-[240px] resize-y lg:min-h-[300px]'
-                : 'min-h-[180px] resize-y',
+            fill ? 'absolute inset-0 h-full resize-none pb-16' : 'min-h-[180px] resize-y',
           )}
         />
         {!placeholder && !text && <RotatingPrompt large={large} />}
@@ -211,8 +222,11 @@ export function Scanner({
               <button
                 key={ex.label}
                 type="button"
-                onClick={() => setText(ex.text)}
-                className="rounded-full border border-foreground/15 px-3 py-1 text-[12.5px] text-foreground/80 transition-colors hover:border-foreground/50 hover:bg-foreground/[0.04]"
+                onClick={() => {
+                  setText(ex.text);
+                  textRef.current?.focus({ preventScroll: true });
+                }}
+                className="rounded-full border border-foreground/12 bg-secondary px-3 py-1 text-[12.5px] text-foreground/80 transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/50 hover:bg-accent hover:text-foreground active:scale-95"
               >
                 {ex.label}
               </button>
@@ -231,7 +245,7 @@ export function Scanner({
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-2 border-t border-foreground/10 bg-secondary/40 px-3 py-2.5 sm:px-4">
+      <div className="flex flex-wrap items-center gap-2 border-t border-border bg-secondary px-3 py-2.5 sm:px-4">
         <Button
           type="button"
           variant="ghost"
@@ -273,7 +287,7 @@ export function Scanner({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="pointer-events-none absolute inset-2 z-20 grid place-items-center rounded-[calc(var(--radius)+2px)] border-2 border-dashed border-primary bg-card/95"
+            className="pointer-events-none absolute inset-2 z-20 grid place-items-center rounded-xl border-2 border-dashed border-primary bg-card"
           >
             <span className="flex flex-col items-center gap-2 text-center">
               <Upload aria-hidden="true" className="h-7 w-7 text-primary" />
@@ -289,12 +303,16 @@ export function Scanner({
   );
 
   return (
-    <div ref={holderRef} style={expanded ? { height: holdHeight } : undefined}>
+    <div
+      ref={holderRef}
+      style={expanded ? { height: holdHeight } : undefined}
+      className={cn(size === 'hero' && 'flex min-h-0 flex-1 flex-col', className)}
+    >
       {expanded ? (
         <>
           <div
             aria-hidden="true"
-            className="grid h-full place-items-center rounded-[calc(var(--radius)+6px)] border border-dashed border-foreground/25 text-[13px] text-muted-foreground"
+            className="grid h-full place-items-center rounded-xl border border-dashed border-foreground/25 text-[13px] text-muted-foreground"
           >
             Scanner open in full screen
           </div>
@@ -305,7 +323,7 @@ export function Scanner({
               aria-label="Scanner, full screen"
               initial={reduce ? false : { opacity: 0 }}
               animate={{ opacity: 1 }}
-              className="fixed inset-0 z-[90] bg-background/85 p-3 backdrop-blur-md sm:p-6 lg:p-12"
+              className="fixed inset-0 z-[90] bg-background p-3 sm:p-6 lg:p-12"
             >
               <div className="mx-auto h-full max-w-6xl">{form}</div>
             </motion.div>,

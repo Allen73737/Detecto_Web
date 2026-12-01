@@ -11,10 +11,7 @@ export function Card({ className, onPointerMove, ...props }: React.HTMLAttribute
         trackPointer(e);
         onPointerMove?.(e);
       }}
-      className={cn(
-        'spotlight rounded-[var(--radius)] border border-foreground/15 bg-card text-card-foreground transition-[border-color,transform,box-shadow] duration-500 ease-out-expo',
-        className,
-      )}
+      className={cn('spotlight surface surface-hover text-card-foreground', className)}
       {...props}
     />
   );
@@ -41,7 +38,7 @@ export function Badge({ className, ...props }: React.HTMLAttributes<HTMLSpanElem
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 rounded-sm border border-foreground/25 bg-transparent px-2 py-0.5 font-mono text-[10.5px] font-medium uppercase tracking-[0.08em] transition-colors',
+        'inline-flex items-center gap-1 rounded-full border border-foreground/20 bg-transparent px-2 py-0.5 font-mono text-[10.5px] font-medium uppercase tracking-[0.08em] transition-colors',
         className,
       )}
       {...props}
@@ -50,7 +47,7 @@ export function Badge({ className, ...props }: React.HTMLAttributes<HTMLSpanElem
 }
 
 const field =
-  'w-full rounded-[var(--radius)] border border-input bg-card text-sm transition-[border-color,box-shadow,background-color] duration-300 placeholder:text-muted-foreground/70 hover:border-foreground/50 focus-visible:border-foreground/60 focus-visible:outline-none focus-visible:ring-0 focus-visible:shadow-[0_0_0_4px_hsl(var(--primary)/0.14)] focus-visible:ring-offset-0';
+  'w-full rounded-[var(--radius)] border border-input bg-card text-sm transition-[border-color,box-shadow,background-color] duration-300 placeholder:text-muted-foreground/70 hover:border-foreground/35 focus-visible:border-primary/70 focus-visible:outline-none focus-visible:ring-0 focus-visible:shadow-[0_0_0_4px_hsl(var(--primary)/0.14)] focus-visible:ring-offset-0';
 
 export const Input = React.forwardRef<
   HTMLInputElement,

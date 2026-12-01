@@ -19,7 +19,7 @@ function Radar({ progress, failed }: { progress: number; failed: boolean }) {
   const lines = [92, 78, 85, 60, 88, 72, 40, 83, 66, 90, 54];
   return (
     <div aria-hidden="true" className="relative mx-auto w-full max-w-[420px]">
-      <div className="relative aspect-[1/1.25] overflow-hidden rounded-xl border border-foreground/15 bg-card shadow-[0_1px_0_hsl(var(--foreground)/0.04),0_12px_40px_-18px_hsl(var(--foreground)/0.25)]">
+      <div className="relative aspect-[1/1.25] overflow-hidden surface">
         <div className="flex items-center justify-between border-b border-foreground/20 px-5 py-3 font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
           <span>Specimen</span>
           <span>{failed ? 'Halted' : 'Under analysis'}</span>
@@ -38,12 +38,12 @@ function Radar({ progress, failed }: { progress: number; failed: boolean }) {
         </div>
         {!failed && (
           <motion.span
-            className="absolute inset-x-0 top-0 h-16 border-b-2 border-primary bg-primary/10"
+            className="absolute inset-x-0 top-0 h-16 border-b-2 border-primary bg-accent"
             animate={{ y: ['-100%', '640%'] }}
             transition={{ duration: 2.6, repeat: Infinity, ease: [0.65, 0, 0.35, 1] }}
           />
         )}
-        <div className="absolute inset-x-0 bottom-0 flex items-end justify-between border-t-2 border-foreground bg-card px-5 py-4">
+        <div className="absolute inset-x-0 bottom-0 flex items-end justify-between border-t border-border bg-card px-5 py-4">
           <motion.p
             key={pct}
             initial={{ y: 10, opacity: 0 }}

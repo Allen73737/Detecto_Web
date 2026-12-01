@@ -30,7 +30,7 @@ export function PageHeader({
   return (
     <header
       className={cn(
-        'relative flex flex-col gap-5 border-b-2 border-foreground pb-6 lg:flex-row lg:items-end lg:justify-between',
+        'relative flex flex-col gap-5 border-b border-border pb-6 lg:flex-row lg:items-end lg:justify-between',
         className,
       )}
     >

@@ -99,7 +99,7 @@ export function CommandPalette() {
             animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
             exit={{ opacity: 0, y: -10, scale: 0.97, filter: 'blur(4px)' }}
             transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
-            className="glass relative w-full max-w-xl overflow-hidden rounded-lg shadow-lift"
+            className="surface relative w-full max-w-xl overflow-hidden shadow-2xl"
             onKeyDown={(e) => {
               if (e.key === 'Escape') setOpen(false);
               else if (e.key === 'ArrowDown') {
