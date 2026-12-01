@@ -1,14 +1,15 @@
 import { useMutation } from '@tanstack/react-query';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { ArrowRight, Loader2, ScanSearch, Sparkles } from 'lucide-react';
+import { ArrowRight, Loader2, Maximize2, Minimize2, Paperclip, Upload } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useDropzone } from 'react-dropzone';
 import { useNavigate } from 'react-router-dom';
-import { Magnetic } from '@/components/motion';
 import { Button } from '@/components/ui/button';
 import { ErrorNote } from '@/components/ui/primitives';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
-import { DropZone, MAX_FILE_MB, MAX_FILES } from './DropZone';
+import { MAX_FILE_MB, MAX_FILES } from './DropZone';
 import { FileList } from './FileList';
 
 export const MAX_TEXT = 10_000;
@@ -36,30 +37,7 @@ const EXAMPLES = [
   },
 ];
 
-function CountRing({ value, max }: { value: number; max: number }) {
-  const pct = Math.min(1, value / max);
-  const r = 7;
-  const c = 2 * Math.PI * r;
-  return (
-    <svg viewBox="0 0 18 18" aria-hidden="true" className="h-4 w-4 -rotate-90">
-      <circle cx="9" cy="9" r={r} fill="none" stroke="hsl(var(--border))" strokeWidth="2" />
-      <motion.circle
-        cx="9"
-        cy="9"
-        r={r}
-        fill="none"
-        stroke={value > max ? 'hsl(var(--destructive))' : 'hsl(var(--primary))'}
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeDasharray={c}
-        animate={{ strokeDashoffset: c * (1 - pct) }}
-        transition={{ type: 'spring', stiffness: 200, damping: 30 }}
-      />
-    </svg>
-  );
-}
-
-function RotatingPrompt() {
+function RotatingPrompt({ large }: { large: boolean }) {
   const [i, setI] = useState(0);
   const reduce = useReducedMotion();
   useEffect(() => {
@@ -70,35 +48,50 @@ function RotatingPrompt() {
   return (
     <span
       aria-hidden="true"
-      className="pointer-events-none absolute left-5 top-5 text-[17px] text-muted-foreground/70"
+      className={cn(
+        'pointer-events-none absolute left-5 top-4 text-muted-foreground/70 sm:left-6',
+        large ? 'text-[19px] leading-[30px]' : 'text-[17px] leading-[28px]',
+      )}
     >
       <AnimatePresence mode="wait">
         <motion.span
           key={i}
           className="inline-block"
-          initial={{ opacity: 0, y: 10, filter: 'blur(4px)' }}
-          animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-          exit={{ opacity: 0, y: -10, filter: 'blur(4px)' }}
-          transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -6 }}
+          transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
         >
           {PROMPTS[i]}
         </motion.span>
       </AnimatePresence>
-      <span className="ml-0.5 inline-block h-[1.1em] w-px translate-y-[3px] animate-blink bg-primary" />
     </span>
   );
 }
 
 /** The universal scanner: paste anything and/or drop files. No type selection. */
-export function Scanner({ placeholder, caseId }: { placeholder?: string; caseId?: string }) {
+export function Scanner({
+  placeholder,
+  caseId,
+  size = 'default',
+}: {
+  placeholder?: string;
+  caseId?: string;
+  /** `hero` gives the home-page scanner a taller writing area. */
+  size?: 'default' | 'hero';
+}) {
   const [text, setText] = useState('');
   const [files, setFiles] = useState<File[]>([]);
-  const [focused, setFocused] = useState(false);
-  const formRef = useRef<HTMLFormElement>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [holdHeight, setHoldHeight] = useState<number>();
+  const holderRef = useRef<HTMLDivElement>(null);
+  const textRef = useRef<HTMLTextAreaElement>(null);
+  const reduce = useReducedMotion();
   const navigate = useNavigate();
   const tooLong = text.length > MAX_TEXT;
   const tooBig = files.some((f) => f.size > MAX_FILE_MB * 1024 * 1024);
   const empty = !text.trim() && files.length === 0;
+  const large = expanded || size === 'hero';
 
   const mutation = useMutation({
     mutationFn: () => api.analyze(text, files),
@@ -106,118 +99,222 @@ export function Scanner({ placeholder, caseId }: { placeholder?: string; caseId?
   });
   const canSubmit = !empty && !tooLong && !tooBig && !mutation.isPending;
 
-  return (
-    <form
-      ref={formRef}
+  // The whole card is a drop target; "Attach files" opens the picker.
+  const { getRootProps, getInputProps, isDragActive, open } = useDropzone({
+    onDrop: (added) => setFiles((prev) => [...prev, ...added].slice(0, MAX_FILES)),
+    multiple: true,
+    maxFiles: MAX_FILES,
+    noClick: true,
+    noKeyboard: true,
+    disabled: mutation.isPending,
+  });
+
+  const toggleExpanded = () => {
+    if (!expanded) setHoldHeight(holderRef.current?.offsetHeight);
+    setExpanded((v) => !v);
+  };
+
+  // Full screen: lock page scroll, close on Escape, keep the cursor in the text box.
+  useEffect(() => {
+    if (holdHeight === undefined) return; // never toggled yet: don't steal focus on load
+    textRef.current?.focus({ preventScroll: true });
+    if (!expanded) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setExpanded(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [expanded, holdHeight]);
+
+  const form = (
+    <motion.form
+      key={expanded ? 'full' : 'inline'}
+      initial={reduce || holdHeight === undefined ? false : { opacity: 0, scale: 0.985 }}
+      animate={{ opacity: 1, scale: 1 }}
+      transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
       onSubmit={(e) => {
         e.preventDefault();
         if (canSubmit) mutation.mutate();
       }}
-      className={cn(
-        'border-beam relative rounded-[28px] border bg-card/80 shadow-lift backdrop-blur-xl transition-shadow duration-500',
-        focused && 'shadow-glow',
-      )}
+      {...getRootProps({
+        role: undefined,
+        className: cn(
+          'relative flex flex-col overflow-hidden rounded-[calc(var(--radius)+6px)] border bg-card transition-[border-color,box-shadow] duration-300',
+          'border-foreground/15 shadow-[0_1px_0_hsl(var(--foreground)/0.04),0_12px_40px_-18px_hsl(var(--foreground)/0.25)]',
+          'focus-within:border-foreground/50 focus-within:shadow-[0_0_0_4px_hsl(var(--primary)/0.14),0_12px_40px_-18px_hsl(var(--foreground)/0.3)]',
+          expanded && 'h-full',
+        ),
+      })}
     >
-      <div className="flex items-center gap-2 border-b px-5 py-3">
-        <span className="flex gap-1.5" aria-hidden="true">
-          <span className="h-2.5 w-2.5 rounded-full bg-destructive/70" />
-          <span className="h-2.5 w-2.5 rounded-full bg-warning/70" />
-          <span className="h-2.5 w-2.5 rounded-full bg-primary/70" />
+      <input {...getInputProps()} data-testid="file-input" />
+
+      <div className="flex items-center gap-3 border-b border-foreground/10 py-2 pl-5 pr-2 sm:pl-6">
+        <span className="flex h-2 w-2 bg-primary" aria-hidden="true" />
+        <span className="text-[14px] font-semibold">New check</span>
+        <span className="hidden truncate text-[13px] text-muted-foreground md:inline">
+          Text, links, screenshots, QR codes, PDF, Word, email
         </span>
-        <span className="ml-2 font-mono text-[11px] uppercase tracking-[0.16em] text-muted-foreground">
-          New check
-        </span>
-        <span className="ml-auto hidden items-center gap-1 text-[11px] text-muted-foreground sm:flex">
-          <span className="kbd">Ctrl</span>
-          <span className="kbd">↵</span>
-          to analyze
-        </span>
+        <button
+          type="button"
+          onClick={toggleExpanded}
+          aria-label={expanded ? 'Exit full screen' : 'Expand scanner to full screen'}
+          title={expanded ? 'Exit full screen (Esc)' : 'Full screen'}
+          className="ml-auto flex h-8 items-center gap-1.5 rounded-[var(--radius)] px-2.5 text-[13px] text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
+        >
+          {expanded ? (
+            <Minimize2 aria-hidden="true" className="h-4 w-4" />
+          ) : (
+            <Maximize2 aria-hidden="true" className="h-4 w-4" />
+          )}
+          <span className="hidden sm:inline">{expanded ? 'Exit' : 'Full screen'}</span>
+        </button>
       </div>
 
-      <div className="relative">
+      <div className={cn('relative', expanded && 'min-h-0 flex-1')}>
         <label htmlFor="scan-text" className="sr-only">
           Text or link to check
         </label>
         <textarea
+          ref={textRef}
           id="scan-text"
           rows={6}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
               e.preventDefault();
-              formRef.current?.requestSubmit();
+              e.currentTarget.form?.requestSubmit();
             }
           }}
           placeholder={placeholder}
           aria-describedby="scan-text-count"
-          className="block min-h-[180px] w-full resize-y bg-transparent px-5 pt-5 text-[17px] leading-relaxed outline-none placeholder:text-muted-foreground/70"
+          className={cn(
+            'block w-full bg-transparent px-5 pb-3 pt-4 outline-none placeholder:text-muted-foreground/70 sm:px-6',
+            large ? 'text-[19px] leading-[30px]' : 'text-[17px] leading-[28px]',
+            expanded
+              ? 'h-full resize-none'
+              : size === 'hero'
+                ? 'min-h-[240px] resize-y lg:min-h-[300px]'
+                : 'min-h-[180px] resize-y',
+          )}
         />
-        {!placeholder && !text && <RotatingPrompt />}
+        {!placeholder && !text && <RotatingPrompt large={large} />}
+        {!text && (
+          <div className="absolute bottom-3 left-5 flex flex-wrap items-center gap-1.5 sm:left-6">
+            <span className="mr-1 text-[12.5px] text-muted-foreground">Try an example:</span>
+            {EXAMPLES.map((ex) => (
+              <button
+                key={ex.label}
+                type="button"
+                onClick={() => setText(ex.text)}
+                className="rounded-full border border-foreground/15 px-3 py-1 text-[12.5px] text-foreground/80 transition-colors hover:border-foreground/50 hover:bg-foreground/[0.04]"
+              >
+                {ex.label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 px-5 pb-4">
-        <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
-          <Sparkles aria-hidden="true" className="h-3 w-3 text-primary" />
-          Try an example:
+      {(files.length > 0 || mutation.error) && (
+        <div className="space-y-3 px-5 pb-3 sm:px-6">
+          <FileList
+            files={files}
+            onRemove={(i) => setFiles((prev) => prev.filter((_, j) => j !== i))}
+          />
+          <ErrorNote error={mutation.error} />
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center gap-2 border-t border-foreground/10 bg-secondary/40 px-3 py-2.5 sm:px-4">
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={open}
+          disabled={mutation.isPending || files.length >= MAX_FILES}
+          aria-label="Add files: screenshots, QR codes, PDFs, Word documents, emails or ZIP archives"
+          className="text-muted-foreground hover:text-foreground"
+        >
+          <Paperclip aria-hidden="true" />
+          Attach files
+        </Button>
+        <span className="hidden text-[12px] text-muted-foreground lg:inline">
+          or drop them here · up to {MAX_FILES}, {MAX_FILE_MB} MB each
         </span>
-        {EXAMPLES.map((ex) => (
-          <motion.button
-            key={ex.label}
-            type="button"
-            whileHover={{ y: -2 }}
-            whileTap={{ scale: 0.95 }}
-            onClick={() => setText(ex.text)}
-            className="rounded-full border bg-background/50 px-3 py-1 text-[12px] text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground"
-          >
-            {ex.label}
-          </motion.button>
-        ))}
         <p
           id="scan-text-count"
           className={cn(
-            'ml-auto flex items-center gap-2 font-mono text-[11px] tabular-nums',
+            'ml-auto font-mono text-[11.5px] tabular-nums',
             tooLong ? 'text-destructive' : 'text-muted-foreground',
           )}
         >
-          <CountRing value={text.length} max={MAX_TEXT} />
-          {text.length.toLocaleString()} / {MAX_TEXT.toLocaleString()} characters
+          {text.length.toLocaleString()} / {MAX_TEXT.toLocaleString()}
+          <span className="sr-only"> characters</span>
           {tooLong && ' — too long'}
         </p>
+        <Button type="submit" size="lg" className="w-full sm:w-auto" disabled={!canSubmit}>
+          {mutation.isPending && <Loader2 aria-hidden="true" className="animate-spin" />}
+          {mutation.isPending ? 'Uploading…' : 'Analyze Now'}
+          {!mutation.isPending && (
+            <ArrowRight aria-hidden="true" className="group-hover/btn:translate-x-1" />
+          )}
+        </Button>
       </div>
 
-      <div className="space-y-3 border-t p-4">
-        <DropZone
-          disabled={mutation.isPending}
-          onFiles={(added) => setFiles((prev) => [...prev, ...added].slice(0, MAX_FILES))}
-        />
-        <FileList
-          files={files}
-          onRemove={(i) => setFiles((prev) => prev.filter((_, j) => j !== i))}
-        />
-        <ErrorNote error={mutation.error} />
-      </div>
+      <AnimatePresence>
+        {isDragActive && (
+          <motion.div
+            aria-hidden="true"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="pointer-events-none absolute inset-2 z-20 grid place-items-center rounded-[calc(var(--radius)+2px)] border-2 border-dashed border-primary bg-card/95"
+          >
+            <span className="flex flex-col items-center gap-2 text-center">
+              <Upload aria-hidden="true" className="h-7 w-7 text-primary" />
+              <span className="text-[15px] font-semibold">Drop to attach</span>
+              <span className="text-[12.5px] text-muted-foreground">
+                Screenshots, QR codes, PDF, DOCX, .eml, ZIP
+              </span>
+            </span>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </motion.form>
+  );
 
-      <div className="flex flex-col gap-3 border-t px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-[12px] leading-snug text-muted-foreground">
-          No login. Uploads are deleted right after analysis.
-        </p>
-        <Magnetic strength={0.18} className="w-full sm:w-auto">
-          <Button type="submit" size="lg" className="w-full sm:w-auto" disabled={!canSubmit}>
-            {mutation.isPending ? (
-              <Loader2 aria-hidden="true" className="animate-spin" />
-            ) : (
-              <ScanSearch aria-hidden="true" />
-            )}
-            {mutation.isPending ? 'Uploading…' : 'Analyze Now'}
-            {!mutation.isPending && (
-              <ArrowRight aria-hidden="true" className="group-hover/btn:translate-x-1" />
-            )}
-          </Button>
-        </Magnetic>
-      </div>
-    </form>
+  return (
+    <div ref={holderRef} style={expanded ? { height: holdHeight } : undefined}>
+      {expanded ? (
+        <>
+          <div
+            aria-hidden="true"
+            className="grid h-full place-items-center rounded-[calc(var(--radius)+6px)] border border-dashed border-foreground/25 text-[13px] text-muted-foreground"
+          >
+            Scanner open in full screen
+          </div>
+          {createPortal(
+            <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Scanner, full screen"
+              initial={reduce ? false : { opacity: 0 }}
+              animate={{ opacity: 1 }}
+              className="fixed inset-0 z-[90] bg-background/85 p-3 backdrop-blur-md sm:p-6 lg:p-12"
+            >
+              <div className="mx-auto h-full max-w-6xl">{form}</div>
+            </motion.div>,
+            document.body,
+          )}
+        </>
+      ) : (
+        form
+      )}
+    </div>
   );
 }

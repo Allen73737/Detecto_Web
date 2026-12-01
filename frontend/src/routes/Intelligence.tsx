@@ -330,7 +330,7 @@ function Report() {
 export function Intelligence() {
   const [tab, setTab] = useState('overview');
   return (
-    <section aria-labelledby="intel-title" className="space-y-8">
+    <section aria-labelledby="intel-title" className="space-y-6">
       <PageHeader
         id="intel-title"
         eyebrow="Threat research"

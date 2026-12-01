@@ -87,7 +87,7 @@ export function CommandPalette() {
           transition={{ duration: 0.2 }}
         >
           <div
-            className="absolute inset-0 bg-background/60 backdrop-blur-md"
+            className="absolute inset-0 bg-background"
             onClick={() => setOpen(false)}
             aria-hidden="true"
           />
@@ -99,7 +99,7 @@ export function CommandPalette() {
             animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
             exit={{ opacity: 0, y: -10, scale: 0.97, filter: 'blur(4px)' }}
             transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
-            className="glass relative w-full max-w-xl overflow-hidden rounded-3xl shadow-lift"
+            className="glass relative w-full max-w-xl overflow-hidden rounded-lg shadow-lift"
             onKeyDown={(e) => {
               if (e.key === 'Escape') setOpen(false);
               else if (e.key === 'ArrowDown') {
@@ -135,18 +135,18 @@ export function CommandPalette() {
                   onPointerEnter={() => setActive(i)}
                   onClick={() => run(c)}
                   className={cn(
-                    'relative flex cursor-pointer items-center gap-3 rounded-2xl px-3 py-2.5 text-sm',
+                    'relative flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-sm',
                     i === active ? 'text-foreground' : 'text-muted-foreground',
                   )}
                 >
                   {i === active && (
                     <motion.span
                       layoutId="palette-active"
-                      className="absolute inset-0 rounded-2xl bg-secondary"
+                      className="absolute inset-0 rounded-lg bg-secondary"
                       transition={{ type: 'spring', stiffness: 520, damping: 40 }}
                     />
                   )}
-                  <span className="relative grid h-8 w-8 place-items-center rounded-xl border bg-background/60">
+                  <span className="relative grid h-8 w-8 place-items-center rounded-lg border bg-background">
                     <c.Icon aria-hidden="true" className="h-4 w-4 text-primary" />
                   </span>
                   <span className="relative font-medium">{c.label}</span>

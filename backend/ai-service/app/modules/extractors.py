@@ -122,6 +122,47 @@ _PDF_MARKERS = {
 }
 
 
+# OCR time grows with pixel count; ~2 MP keeps one rendered A4 page (150 DPI) inside the parse
+# timeout on a slow 2-core CPU.
+RENDER_MAX_PIXELS = 2_000_000
+
+
+def render_pdf_pages(data: bytes, pages: int, max_pixels: int) -> list[dict[str, Any]]:
+    """Rasterise the first few pages of an image-only (scanned) PDF and OCR them.
+
+    Uses pypdfium2 (Apache-2.0/BSD) when installed. Each page is rendered at up to 150 DPI but
+    never above ``RENDER_MAX_PIXELS`` (or ``max_pixels``); nothing in the PDF is executed. Returns an empty list if the
+    renderer is unavailable or the document cannot be opened.
+    """
+    try:
+        import pypdfium2 as pdfium
+    except ImportError:
+        return []
+    results: list[dict[str, Any]] = []
+    try:
+        doc = pdfium.PdfDocument(data)
+    except Exception:  # noqa: BLE001 - malformed or encrypted documents
+        return []
+    try:
+        for i in range(min(pages, len(doc))):
+            try:
+                w, h = doc[i].get_size()  # PDF points (1/72 inch)
+                budget = min(max_pixels, RENDER_MAX_PIXELS)
+                scale = min(150 / 72, (budget / max(w * h, 1.0)) ** 0.5)
+                pil = doc[i].render(scale=max(scale, 0.5)).to_pil()
+                buf = io.BytesIO()
+                pil.convert("RGB").save(buf, format="PNG")
+                res = extract_image(buf.getvalue(), max_pixels)
+                if res.get("ok"):
+                    res["source"] = f"rendered page {i + 1}"
+                    results.append(res)
+            except Exception:  # noqa: BLE001, S112 - skip pages PDFium cannot render
+                continue
+    finally:
+        doc.close()
+    return results
+
+
 def extract_pdf(data: bytes, max_pages: int, max_pixels: int) -> dict[str, Any]:
     from pypdf import PdfReader
     from pypdf.errors import PdfReadError
@@ -172,14 +213,21 @@ def extract_pdf(data: bytes, max_pages: int, max_pixels: int) -> dict[str, Any]:
                     continue
         out["text"] = "\n".join(texts)[:200_000]
         out["truncated_pages"] = len(reader.pages) > max_pages
+        has_ocr_text = any((r.get("ocr") or {}).get("text", "").strip() for r in images_ocr)
+        if len(out["text"].strip()) < 40 and not has_ocr_text:
+            rendered = render_pdf_pages(data, min(1, len(reader.pages)), max_pixels)
+            out["rendered_pages"] = len(rendered)
+            images_ocr.extend(rendered)
         out["image_ocr"] = [
             {
                 "text": r["ocr"]["text"],
                 "meanConfidence": r["ocr"]["meanConfidence"],
                 "engine": r["ocr"]["engine"],
                 "qr": r["qr"],
+                "source": r.get("source", "embedded image"),
             }
             for r in images_ocr
+            if r.get("ocr")
         ]
         out["ok"] = True
     except (PdfReadError, ValueError, KeyError, TypeError, OSError) as exc:

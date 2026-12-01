@@ -17,8 +17,11 @@ import { Link, useParams } from 'react-router-dom';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Reveal, Stagger, StaggerItem, Tilt } from '@/components/motion';
 import { Scanner } from '@/components/scanner/Scanner';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, Input } from '@/components/ui/primitives';
+import { pwnedCount } from '@/lib/pwned';
 import { readHistory } from '@/lib/session';
+import { cn } from '@/lib/utils';
 import { NotFound } from './NotFound';
 
 interface Center {
@@ -96,7 +99,7 @@ const CENTERS: Center[] = [
       'Mask your Aadhaar (use the masked e-Aadhaar) when you must share it.',
       'Lock your Aadhaar biometrics in the mAadhaar app when not needed.',
       'Check your credit report regularly for loans you did not take.',
-      'Breach checking (has my email leaked?) is planned and not yet built in Detecto.',
+      'Email breach lookup is not built into Detecto (it needs a paid key): search your email yourself at haveibeenpwned.com. Passwords can be checked privately under Account security.',
     ],
   },
   {
@@ -179,14 +182,14 @@ function SecurityMonitor() {
       <CardContent>
         <div className="mb-4 h-2 overflow-hidden rounded-full bg-secondary" aria-hidden="true">
           <div
-            className="h-2 rounded-full bg-gradient-to-r from-primary to-cyan transition-[width] duration-700 ease-out-expo"
+            className="h-2 rounded-full bg-primary transition-[width] duration-700 ease-out-expo"
             style={{ width: `${(done.length / CHECKLIST.length) * 100}%` }}
           />
         </div>
         <ul className="space-y-2 text-sm">
           {CHECKLIST.map((c) => (
             <li key={c}>
-              <label className="group flex cursor-pointer items-start gap-3 rounded-xl p-2 transition-colors hover:bg-secondary/50">
+              <label className="group flex cursor-pointer items-start gap-3 rounded-lg p-2 transition-colors hover:bg-secondary/50">
                 <input
                   type="checkbox"
                   checked={done.includes(c)}
@@ -235,18 +238,39 @@ export function estimatePassword(pw: string): { score: number; label: string; no
   return { score, label: ['Very weak', 'Weak', 'Fair', 'Strong', 'Very strong'][score]!, notes };
 }
 
+type Breach =
+  | { state: 'idle' }
+  | { state: 'checking' }
+  | { state: 'found'; count: number }
+  | { state: 'not-found' }
+  | { state: 'error'; message: string };
+
 function PasswordCheck() {
   const [pw, setPw] = useState('');
+  const [breach, setBreach] = useState<Breach>({ state: 'idle' });
   const r = useMemo(() => estimatePassword(pw), [pw]);
+  const check = async () => {
+    setBreach({ state: 'checking' });
+    try {
+      const count = await pwnedCount(pw);
+      setBreach(count > 0 ? { state: 'found', count } : { state: 'not-found' });
+    } catch (e) {
+      setBreach({
+        state: 'error',
+        message: e instanceof Error ? e.message : 'The breach check could not be completed.',
+      });
+    }
+  };
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Password strength (local only)</CardTitle>
+        <CardTitle>Password check</CardTitle>
         <p className="text-xs text-muted-foreground">
-          Checked in your browser. Nothing is sent anywhere.
+          Strength is estimated in your browser. The optional breach check sends only the first 5
+          characters of a SHA-1 hash of the password — never the password itself.
         </p>
       </CardHeader>
-      <CardContent className="space-y-2">
+      <CardContent className="space-y-3">
         <label htmlFor="pw" className="sr-only">
           Password to check
         </label>
@@ -255,17 +279,65 @@ function PasswordCheck() {
           type="password"
           autoComplete="off"
           value={pw}
-          onChange={(e) => setPw(e.target.value)}
+          onChange={(e) => {
+            setPw(e.target.value);
+            setBreach({ state: 'idle' });
+          }}
           placeholder="Type a password to test"
         />
         {pw && (
-          <div role="status">
-            <p className="text-sm font-medium">{r.label}</p>
-            <ul className="list-disc pl-5 text-xs text-muted-foreground">
-              {r.notes.map((n) => (
-                <li key={n}>{n}</li>
-              ))}
-            </ul>
+          <div role="status" className="space-y-3">
+            <div>
+              <div className="flex items-center gap-3">
+                <p className="text-sm font-medium">{r.label}</p>
+                <span aria-hidden="true" className="flex flex-1 gap-1">
+                  {[0, 1, 2, 3, 4].map((i) => (
+                    <span
+                      key={i}
+                      className={cn(
+                        'h-1.5 flex-1 transition-colors duration-300',
+                        i <= r.score
+                          ? r.score < 2
+                            ? 'bg-destructive'
+                            : r.score < 3
+                              ? 'bg-warning'
+                              : 'bg-primary'
+                          : 'bg-foreground/10',
+                      )}
+                    />
+                  ))}
+                </span>
+              </div>
+              <ul className="mt-1 list-disc pl-5 text-xs text-muted-foreground">
+                {r.notes.map((n) => (
+                  <li key={n}>{n}</li>
+                ))}
+              </ul>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 border-t border-dashed pt-3">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={breach.state === 'checking'}
+                onClick={() => void check()}
+              >
+                {breach.state === 'checking' ? 'Checking…' : 'Check known breaches'}
+              </Button>
+              {breach.state === 'found' && (
+                <p className="text-sm font-medium text-destructive">
+                  Found in known breaches {breach.count.toLocaleString()} times. Do not use it.
+                </p>
+              )}
+              {breach.state === 'not-found' && (
+                <p className="text-sm text-muted-foreground">
+                  Not in the Have I Been Pwned password list. That does not make it strong or safe.
+                </p>
+              )}
+              {breach.state === 'error' && (
+                <p className="text-sm text-warning">Could not check: {breach.message}</p>
+              )}
+            </div>
           </div>
         )}
       </CardContent>
@@ -324,10 +396,10 @@ function CenterCard({
       <Tilt max={4} className="h-full">
         <Link
           to={to}
-          className="spotlight group flex h-full flex-col rounded-3xl border bg-card/60 p-6 backdrop-blur transition-[border-color,box-shadow] duration-500 hover:border-primary/40 hover:shadow-lift"
+          className="spotlight group flex h-full flex-col rounded-lg border bg-card p-6 transition-[border-color,box-shadow] duration-500 hover:border-primary/40 hover:shadow-lift"
         >
           <div className="flex items-start justify-between">
-            <span className="grid h-11 w-11 place-items-center rounded-xl border bg-background/70 text-primary transition-transform duration-500 ease-spring group-hover:-rotate-6 group-hover:scale-110">
+            <span className="grid h-11 w-11 place-items-center rounded-lg border bg-background text-primary transition-transform duration-500 ease-spring group-hover:-rotate-6 group-hover:scale-110">
               <Icon aria-hidden="true" className="h-5 w-5" />
             </span>
             <ArrowUpRight
@@ -345,14 +417,14 @@ function CenterCard({
 
 export function SafetyHub() {
   return (
-    <section aria-labelledby="safety-title" className="space-y-10">
+    <section aria-labelledby="safety-title" className="space-y-6">
       <PageHeader
         id="safety-title"
         eyebrow="Safety suite"
         title={<>Digital safety suite</>}
         description="Practical checks and guidance. Every center uses the same Detecto analysis engine."
       />
-      <Stagger as="ul" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <Stagger as="ul" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {CENTERS.map((c) => (
           <CenterCard
             key={c.id}
@@ -381,7 +453,7 @@ export function SafetyCenter() {
   const { center = '' } = useParams();
   if (center === 'activity')
     return (
-      <section aria-labelledby="activity-title" className="space-y-8">
+      <section aria-labelledby="activity-title" className="space-y-6">
         <PageHeader
           id="activity-title"
           eyebrow={
@@ -400,7 +472,7 @@ export function SafetyCenter() {
   const c = CENTERS.find((x) => x.id === center);
   if (!c) return <NotFound />;
   return (
-    <section aria-labelledby="center-title" className="space-y-10">
+    <section aria-labelledby="center-title" className="space-y-6">
       <PageHeader
         id="center-title"
         eyebrow={
@@ -413,7 +485,7 @@ export function SafetyCenter() {
         }
         title={
           <span className="flex items-center gap-4">
-            <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl border bg-card text-primary">
+            <span className="grid h-14 w-14 shrink-0 place-items-center rounded-lg border bg-card text-primary">
               <c.Icon aria-hidden="true" className="h-7 w-7" />
             </span>
             {c.title}
@@ -423,7 +495,7 @@ export function SafetyCenter() {
       />
       <div
         className={
-          c.scanner || c.id === 'account' ? 'grid items-start gap-8 lg:grid-cols-[1.4fr_1fr]' : ''
+          c.scanner || c.id === 'account' ? 'grid items-start gap-6 lg:grid-cols-[1.4fr_1fr]' : ''
         }
       >
         {(c.scanner || c.id === 'account') && (

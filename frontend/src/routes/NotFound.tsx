@@ -1,6 +1,7 @@
 import { motion } from 'framer-motion';
 import { ArrowLeft } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { LogoMark } from '@/components/layout/Logo';
 import { Button } from '@/components/ui/button';
 
 export function NotFound() {
@@ -8,7 +9,7 @@ export function NotFound() {
     <section className="grid min-h-[50vh] items-center gap-10 lg:grid-cols-2">
       <div>
         <p className="eyebrow mb-4">Error 404</p>
-        <h1 className="text-[clamp(2.4rem,5vw,4rem)] font-semibold leading-none tracking-tightest">
+        <h1 className="display text-[clamp(2.6rem,5vw,4.6rem)] font-extrabold uppercase leading-[0.92]">
           Page not found
         </h1>
         <p className="mt-4 max-w-md text-muted-foreground">
@@ -21,15 +22,19 @@ export function NotFound() {
           </Link>
         </Button>
       </div>
-      <motion.p
-        aria-hidden="true"
-        initial={{ opacity: 0, scale: 0.9, rotate: -4 }}
-        animate={{ opacity: 1, scale: 1, rotate: 0 }}
-        transition={{ duration: 1, ease: [0.16, 1, 0.3, 1] }}
-        className="text-gradient select-none text-[clamp(8rem,22vw,18rem)] font-semibold leading-none tracking-tightest opacity-80"
-      >
-        404
-      </motion.p>
+      <div aria-hidden="true" className="flex items-center gap-6 lg:justify-self-end">
+        <motion.span
+          initial={{ opacity: 0, x: -20 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
+          className="display select-none text-[clamp(7rem,18vw,15rem)] font-black leading-none text-transparent [-webkit-text-stroke:2px_hsl(var(--foreground))]"
+        >
+          404
+        </motion.span>
+        <span className="group hidden sm:block">
+          <LogoMark idle className="h-24 w-24 lg:h-32 lg:w-32" />
+        </span>
+      </div>
     </section>
   );
 }

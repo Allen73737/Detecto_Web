@@ -35,7 +35,7 @@ export function StatusIndicator() {
       aria-live="polite"
       title={detail}
       className={cn(
-        'group flex h-9 items-center gap-2 rounded-full border bg-card/50 px-3 text-xs font-medium transition-colors duration-500',
+        'group flex h-9 items-center gap-2 rounded-[var(--radius)] border border-foreground/20 bg-card px-3 font-mono text-[10.5px] font-medium uppercase tracking-[0.08em] transition-colors duration-500',
         text,
       )}
     >

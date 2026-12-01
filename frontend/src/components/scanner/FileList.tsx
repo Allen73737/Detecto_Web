@@ -34,7 +34,7 @@ export function FileList({
               exit={{ opacity: 0, x: 24, scale: 0.96, transition: { duration: 0.2 } }}
               transition={{ type: 'spring', stiffness: 380, damping: 30 }}
               className={cn(
-                'group flex items-center gap-3 rounded-xl border bg-background/50 px-3 py-2 text-sm',
+                'group flex items-center gap-3 rounded-lg border bg-background px-3 py-2 text-sm',
                 tooBig && 'border-destructive/50',
               )}
             >

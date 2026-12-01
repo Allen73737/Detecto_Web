@@ -171,7 +171,7 @@ export function CaseDetail() {
             </Link>{' '}
             / Case {c.id.slice(0, 8)}
           </p>
-          <h1 className="mt-3 text-[clamp(2rem,4.2vw,3.2rem)] font-semibold leading-[1.02] tracking-tightest">
+          <h1 className="mt-3 text-[clamp(2rem,4.2vw,3.2rem)] font-semibold leading-[1.02] tracking-[-0.01em]">
             {c.title}
           </h1>
           <p className="text-xs text-muted-foreground">

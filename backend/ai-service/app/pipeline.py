@@ -370,14 +370,19 @@ def _extract(ctx: AnalysisContext, item: Item) -> list[tuple[str, bytes]]:
                 item.qr.extend(o.get("qr") or [])
             if ocr_texts:
                 item.modalities.append("ocr_text")
+                how = (
+                    f"the first {res['rendered_pages']} page(s) were rendered as images"
+                    if res.get("rendered_pages")
+                    else "embedded images were read"
+                )
                 ctx.limit(
-                    f"'{item.name}' had little embedded text; text was read from embedded "
-                    "images with OCR and may contain errors."
+                    f"'{item.name}' had little embedded text, so {how} and read with OCR; "
+                    "the text may contain errors."
                 )
             elif len(item.text.strip()) < 20:
                 ctx.limit(
                     f"'{item.name}' contains almost no extractable text (it may be a scanned "
-                    "image). Rendering scanned pages for OCR is not supported yet."
+                    "image) and OCR of its first pages found no readable text."
                 )
                 item.status = "partial"
             if item.text.strip():

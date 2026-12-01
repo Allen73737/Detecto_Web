@@ -26,6 +26,20 @@ describe('Scanner', () => {
     expect(new Headers((init as RequestInit).headers).get('X-Detecto-Session')).toBeTruthy();
   });
 
+  it('expands to full screen keeping the text, and Escape closes it', async () => {
+    renderWithProviders(<Scanner />);
+    await userEvent.type(screen.getByLabelText('Text or link to check'), 'pay the fee');
+    await userEvent.click(screen.getByRole('button', { name: 'Expand scanner to full screen' }));
+    const dialog = screen.getByRole('dialog', { name: 'Scanner, full screen' });
+    expect(dialog).toContainElement(screen.getByLabelText('Text or link to check'));
+    expect(screen.getByLabelText('Text or link to check')).toHaveValue('pay the fee');
+    expect(document.body.style.overflow).toBe('hidden');
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.getByLabelText('Text or link to check')).toHaveValue('pay the fee');
+    expect(document.body.style.overflow).toBe('');
+  });
+
   it('blocks text over 10,000 characters', () => {
     renderWithProviders(<Scanner />);
     fireEvent.change(screen.getByLabelText('Text or link to check'), {

@@ -33,7 +33,7 @@ export function ProgressStages({ stage, progress }: { stage: ScanStage; progress
         <motion.div
           className={cn(
             'relative h-full overflow-hidden rounded-full',
-            failed ? 'bg-destructive' : 'bg-gradient-to-r from-primary via-cyan to-primary',
+            failed ? 'bg-destructive' : 'bg-primary',
           )}
           initial={false}
           animate={{ width: `${pct}%` }}
@@ -66,7 +66,7 @@ export function ProgressStages({ stage, progress }: { stage: ScanStage; progress
                   className="absolute left-[15px] top-9 h-[calc(100%-28px)] w-px bg-border"
                 >
                   <motion.span
-                    className="block w-px origin-top bg-gradient-to-b from-primary to-cyan"
+                    className="block w-px origin-top bg-primary"
                     initial={false}
                     animate={{ height: state === 'done' ? '100%' : '0%' }}
                     transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
@@ -76,7 +76,7 @@ export function ProgressStages({ stage, progress }: { stage: ScanStage; progress
               <span
                 aria-hidden="true"
                 className={cn(
-                  'relative grid h-8 w-8 shrink-0 place-items-center rounded-full border text-xs font-semibold transition-all duration-500',
+                  'relative grid h-8 w-8 shrink-0 place-items-center rounded-sm border text-xs font-semibold transition-all duration-500',
                   state === 'done' && 'border-primary bg-primary text-primary-foreground',
                   state === 'active' && 'border-primary text-primary shadow-glow',
                   state === 'failed' && 'border-destructive bg-destructive text-white',
@@ -84,7 +84,7 @@ export function ProgressStages({ stage, progress }: { stage: ScanStage; progress
                 )}
               >
                 {state === 'active' && (
-                  <span className="absolute inset-0 animate-pulse-ring rounded-full border border-primary" />
+                  <span className="absolute inset-0 animate-pulse-ring rounded-sm border border-primary" />
                 )}
                 <AnimatePresence mode="wait" initial={false}>
                   <motion.span

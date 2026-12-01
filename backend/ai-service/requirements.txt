@@ -18,3 +18,4 @@ pytesseract==0.3.13
 networkx==3.4.2
 yara-python==4.5.1
 wordninja==2.0.0
+pypdfium2==4.30.0

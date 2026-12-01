@@ -3,13 +3,10 @@ import animate from 'tailwindcss-animate';
 
 export default {
   darkMode: 'class',
+  // `.container` is defined in index.css: full-bleed, capped only on ultra-wide screens.
+  corePlugins: { container: false },
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   theme: {
-    container: {
-      center: true,
-      padding: { DEFAULT: '1.25rem', sm: '1.5rem', lg: '2.5rem' },
-      screens: { '2xl': '1400px' },
-    },
     extend: {
       colors: {
         border: 'hsl(var(--border))',
@@ -45,15 +42,17 @@ export default {
       },
       fontFamily: {
         sans: ['"Geist Variable"', 'ui-sans-serif', 'system-ui', 'Segoe UI', 'sans-serif'],
-        display: ['"Geist Variable"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-        serif: ['"Instrument Serif"', 'ui-serif', 'Georgia', 'serif'],
+        display: ['"Archivo Variable"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        serif: ['"Archivo Variable"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
         mono: ['"JetBrains Mono Variable"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
       },
-      letterSpacing: { tightest: '-0.055em' },
+      letterSpacing: { tightest: '-0.035em' },
       boxShadow: {
-        glow: '0 0 0 1px hsl(var(--primary) / 0.35), 0 8px 40px -8px hsl(var(--primary) / 0.55)',
-        card: '0 1px 0 0 hsl(0 0% 100% / 0.04) inset, 0 20px 60px -30px rgb(0 0 0 / 0.6)',
-        lift: '0 30px 80px -30px rgb(0 0 0 / 0.7)',
+        glow: '0 0 0 1px hsl(var(--primary))',
+        card: '0 1px 0 0 hsl(var(--foreground) / 0.04)',
+        lift: '5px 5px 0 0 hsl(var(--foreground))',
+        stamp:
+          '0 0 0 1px currentColor inset, 0 0 0 4px hsl(var(--card)) inset, 0 0 0 5px currentColor inset',
       },
       keyframes: {
         marquee: { from: { transform: 'translateX(0)' }, to: { transform: 'translateX(-50%)' } },

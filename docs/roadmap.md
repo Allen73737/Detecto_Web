@@ -79,6 +79,21 @@ portal with playground, HMAC-signed webhooks through an SSRF guard, Python and J
 Benchmarks, a 50-concurrent load test, poll-retry resilience, status-poll rate limiting, OCR tuning,
 Render/Vercel/Cloudflare configs, demo script and samples. Numbers: `docs/testing.md`.
 
+### Dossier redesign and two former "Planned" items
+- **New visual identity** ("Dossier"): paper/carbon themes, one emerald signal colour, full-width layout, condensed
+  Archivo display type (OFL, self-hosted), hairline rules, registration-mark hovers, rubber-stamp
+  verdicts, redaction-bar headline reveals, a flatbed-scan progress visual and an inverted footer.
+  Light (paper) is now the default theme. Replaces the earlier dark glass/glow look. The home
+  scanner sits beside the headline and can be expanded to full screen (Esc closes it).
+- **Scanned PDFs**: when a PDF has almost no text layer and no readable embedded images, page 1 is
+  rendered with pypdfium2 (≤ 150 DPI, ≤ 2 MP) and read with OCR. Measured here: ≈ 18 s with a warm
+  OCR engine, ≈ 55 s cold. Unit tests mock OCR; one real end-to-end run read the test page correctly.
+- **Breached-password check** (Safety → Accounts): k-anonymity against the free, keyless Have I Been
+  Pwned range API. The browser hashes the password (SHA-1) and sends only the first 5 hex characters
+  to the gateway (POST, so it is not in URLs/logs), which proxies the request. Flag
+  `PWNED_PASSWORDS_ENABLED` (default on). Gateway tests mock the upstream; the live range API was
+  reached from this machine and returned the expected format.
+
 ## Not verified on this machine (honest gaps)
 - **Playwright end-to-end suite** (`frontend/e2e/`): written, but every browser (installed Chrome,
   Edge, and Playwright's bundled Chromium) timed out at launch in this environment. Run it on your
@@ -100,8 +115,9 @@ Render/Vercel/Cloudflare configs, demo script and samples. Numbers: `docs/testin
 
 ## Planned (not built)
 Fine-tuned DistilBERT text model; calibrated fraud-probability model (needs labelled fraud
-outcomes); rendering scanned PDF pages for OCR; organisations/multi-tenancy; breach checking;
-Safari extension; Redis-backed shared rate limits for multi-instance deployments; ClamAV.
+outcomes); OCR of scanned PDF pages beyond page 1; organisations/multi-tenancy; email-address
+breach lookup (HIBP's email API needs a paid key); Safari extension; Redis-backed shared rate
+limits for multi-instance deployments; ClamAV.
 
 ## Out of scope (will not be built)
 Deepfake detection, voice-scam detection, language detection, phishing simulator, security quiz.

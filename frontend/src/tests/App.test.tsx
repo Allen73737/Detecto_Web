@@ -24,7 +24,7 @@ describe('App', () => {
 
   it('labels planned features honestly in the safety suite', () => {
     renderWithProviders(<App />, { route: '/safety/identity' });
-    expect(screen.getByText(/planned and not yet built/)).toBeInTheDocument();
+    expect(screen.getByText(/not built into Detecto/)).toBeInTheDocument();
   });
 
   it('shows a not-found page for unknown routes', () => {

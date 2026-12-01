@@ -18,6 +18,7 @@ import { buttonVariants } from '@/components/ui/button';
 import { reportPdfUrl } from '@/lib/api';
 import { categoryLabel, EVIDENCE_KIND_LABEL, formatDate } from '@/lib/format';
 import type { Report } from '@/lib/types';
+import { Stamp } from '@/components/ui/Stamp';
 import { cn } from '@/lib/utils';
 import { SeverityBadge, SEVERITY_TONE, VERDICT_TONE } from './severity';
 
@@ -27,42 +28,19 @@ export function VerdictBanner({ report }: { report: Report }) {
     <div
       role="status"
       style={{ ['--tone' as string]: tone.stroke }}
-      className={cn(
-        'relative flex items-start gap-4 overflow-hidden rounded-2xl border p-5',
-        tone.className,
-      )}
+      className={cn('relative border-l-[6px] py-1 pl-5', tone.className)}
     >
-      <span
-        aria-hidden="true"
-        className="absolute inset-0 -z-0 opacity-100"
-        style={{
-          background:
-            'radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--tone) 22%, transparent), transparent 60%)',
-        }}
-      />
-      <motion.span
-        initial={{ scale: 0.5, rotate: -20, opacity: 0 }}
-        animate={{ scale: 1, rotate: 0, opacity: 1 }}
-        transition={{ type: 'spring', stiffness: 260, damping: 14, delay: 0.15 }}
-        className="relative grid h-12 w-12 shrink-0 place-items-center rounded-2xl border"
-        style={{
-          background: 'color-mix(in srgb, var(--tone) 14%, transparent)',
-          borderColor: 'color-mix(in srgb, var(--tone) 35%, transparent)',
-        }}
-      >
-        <span className="absolute inset-0 animate-pulse-ring rounded-2xl border border-current opacity-40" />
-        <tone.Icon aria-hidden="true" className="h-6 w-6" />
-      </motion.span>
-      <div className="relative">
-        <p className="text-2xl font-semibold tracking-tight">{tone.label}</p>
-        <p className="mt-1 text-[15px] text-foreground/90">
-          {report.verdict === 'inconclusive'
-            ? 'Detecto could not analyse this reliably. This is not a sign that it is safe.'
-            : report.verdict === 'low'
-              ? 'No strong scam indicators were found. This is not a guarantee of safety.'
-              : `Most likely: ${categoryLabel(report.category.primary)}`}
-        </p>
-      </div>
+      <Stamp rotate={-4} delay={0.25} className="text-[clamp(1.3rem,2.6vw,1.9rem)]">
+        <tone.Icon aria-hidden="true" className="h-[0.9em] w-[0.9em]" />
+        {tone.label}
+      </Stamp>
+      <p className="mt-4 text-[15px] text-foreground/90">
+        {report.verdict === 'inconclusive'
+          ? 'Detecto could not analyse this reliably. This is not a sign that it is safe.'
+          : report.verdict === 'low'
+            ? 'No strong scam indicators were found. This is not a guarantee of safety.'
+            : `Most likely: ${categoryLabel(report.category.primary)}`}
+      </p>
     </div>
   );
 }
@@ -109,7 +87,7 @@ export function QuantitiesPanel({ report }: { report: Report }) {
           viewport={{ once: true }}
           transition={{ delay: k * 0.07, duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
           whileHover={{ y: -3 }}
-          className="group rounded-2xl border bg-background/50 p-4 transition-colors duration-300 hover:border-primary/40"
+          className="group rounded-lg border bg-background p-4 transition-colors duration-300 hover:border-primary/40"
         >
           <dt className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
             <i.Icon
@@ -138,7 +116,7 @@ export function FindingsList({ report }: { report: Report }) {
             as="li"
             key={f.id}
             className={cn(
-              'group relative overflow-hidden rounded-2xl border bg-background/40 p-4 pl-5 transition-all duration-300 hover:translate-x-1 hover:bg-background/70',
+              'group relative overflow-hidden rounded-lg border bg-background p-4 pl-5 transition-all duration-300 hover:translate-x-1 hover:bg-background',
             )}
           >
             <span
@@ -253,7 +231,7 @@ export function HighlightedText({
     else segments.push({ text: text[i]!, w: weight[i]!, label: labels[i]! });
   }
   return (
-    <p className="whitespace-pre-wrap break-words rounded-2xl border bg-background/60 p-4 font-mono text-[13.5px] leading-[1.9]">
+    <p className="whitespace-pre-wrap break-words rounded-lg border bg-background p-4 font-mono text-[13.5px] leading-[1.9]">
       {segments.map((s, i) =>
         s.w > 0 ? (
           <mark
@@ -354,7 +332,7 @@ export function FeatureContributions({
                 'block h-2 rounded-full',
                 i.contribution > 0
                   ? 'bg-gradient-to-r from-destructive/60 to-destructive'
-                  : 'bg-gradient-to-r from-primary/60 to-primary',
+                  : 'bg-primary',
               )}
               initial={{ width: 0 }}
               whileInView={{ width: `${(Math.abs(i.contribution) / max) * 100}%` }}
@@ -378,7 +356,7 @@ export function ActionsList({ report }: { report: Report }) {
         <StaggerItem
           as="li"
           key={i}
-          className="group flex gap-4 rounded-2xl border bg-background/40 p-4 transition-all duration-300 hover:border-primary/30 hover:bg-background/70"
+          className="group flex gap-4 rounded-lg border bg-background p-4 transition-all duration-300 hover:border-primary/30 hover:bg-background"
         >
           <span
             aria-hidden="true"
@@ -434,7 +412,7 @@ export function LimitationsPanel({ report }: { report: Report }) {
         ) : (
           <p className="text-sm text-muted-foreground">None recorded.</p>
         )}
-        <p className="mt-4 rounded-xl border bg-background/40 p-3 text-xs text-muted-foreground">
+        <p className="mt-4 rounded-lg border bg-background p-3 text-xs text-muted-foreground">
           Findings are automated assessments. Only items marked “Verified (external)” come from
           independent sources; nothing here proves a crime occurred.
         </p>
@@ -449,7 +427,7 @@ export function TransmissionsPanel({ report }: { report: Report }) {
       {report.externalTransmissions.length ? (
         <ul className="space-y-2">
           {report.externalTransmissions.map((t, i) => (
-            <li key={i} className="flex items-start gap-3 rounded-xl border bg-background/40 p-3">
+            <li key={i} className="flex items-start gap-3 rounded-lg border bg-background p-3">
               <Send aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
               <span>
                 <strong>{t.service}</strong>: {t.what}
@@ -470,7 +448,7 @@ export function TransmissionsPanel({ report }: { report: Report }) {
 export function TechnicalAccordion({ report }: { report: Report }) {
   const [open, setOpen] = useState(false);
   return (
-    <div id="technical" className="rounded-2xl border bg-card/60 backdrop-blur">
+    <div id="technical" className="rounded-lg border bg-card">
       <button
         type="button"
         aria-expanded={open}
@@ -482,7 +460,7 @@ export function TechnicalAccordion({ report }: { report: Report }) {
           <Sigma aria-hidden="true" className="h-4 w-4 text-primary" />
           Technical details
         </span>
-        <span className="grid h-8 w-8 place-items-center rounded-full border transition-all duration-500 group-hover:border-primary/50">
+        <span className="grid h-8 w-8 place-items-center rounded-sm border transition-all duration-500 group-hover:border-primary/50">
           <ChevronDown
             aria-hidden="true"
             className={cn(
@@ -525,13 +503,13 @@ export function TechnicalAccordion({ report }: { report: Report }) {
               </div>
               <div>
                 <h3 className="eyebrow mb-2">Fusion details</h3>
-                <pre className="max-h-64 overflow-auto rounded-xl border bg-background/70 p-3 text-xs">
+                <pre className="max-h-64 overflow-auto rounded-lg border bg-background p-3 text-xs">
                   {JSON.stringify(report.technical.fusionDetails, null, 2)}
                 </pre>
               </div>
               <div>
                 <h3 className="eyebrow mb-2">Module outputs</h3>
-                <pre className="max-h-64 overflow-auto rounded-xl border bg-background/70 p-3 text-xs">
+                <pre className="max-h-64 overflow-auto rounded-lg border bg-background p-3 text-xs">
                   {JSON.stringify(report.technical.moduleOutputs, null, 2)}
                 </pre>
               </div>
@@ -580,7 +558,7 @@ export function InputsList({ report }: { report: Report }) {
       {report.inputs.map((i) => (
         <li
           key={i.id}
-          className="flex flex-wrap items-center gap-2 rounded-xl border bg-background/40 px-3 py-2"
+          className="flex flex-wrap items-center gap-2 rounded-lg border bg-background px-3 py-2"
         >
           <span className="font-mono text-xs text-muted-foreground">{i.id}</span>
           <span className="font-medium">{i.name ?? i.kind}</span>

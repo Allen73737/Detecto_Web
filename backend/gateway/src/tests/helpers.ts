@@ -47,7 +47,13 @@ export function fakeAi(
             status: 'done',
             stage: 'done',
             progress: 1,
-            report: { ...fixtureReport, id: randomUUID(), createdAt: new Date().toISOString() },
+            // Fresh timestamps: the captured fixture's own expiresAt is in the past.
+            report: {
+              ...fixtureReport,
+              id: randomUUID(),
+              createdAt: new Date().toISOString(),
+              expiresAt: new Date(Date.now() + 24 * 3600_000).toISOString(),
+            },
           };
     },
     deleteJob: async () => undefined,

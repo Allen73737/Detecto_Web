@@ -632,7 +632,7 @@ export function Admin() {
     <section className="grid gap-8 lg:grid-cols-[240px_1fr]">
       <nav
         aria-label="Admin modules"
-        className="h-fit space-y-1 rounded-3xl border bg-card/60 p-3 backdrop-blur lg:sticky lg:top-28"
+        className="h-fit space-y-1 rounded-lg border bg-card p-3 lg:sticky lg:top-28"
       >
         <p className="mb-2 text-xs text-muted-foreground">
           {auth.user.email} · <Badge>{auth.user.role}</Badge>
@@ -643,7 +643,7 @@ export function Admin() {
             onClick={() => setMod(m.id)}
             aria-current={mod === m.id ? 'page' : undefined}
             className={cn(
-              'relative block w-full rounded-xl px-3 py-2 text-left text-sm transition-colors duration-300',
+              'relative block w-full rounded-lg px-3 py-2 text-left text-sm transition-colors duration-300',
               mod === m.id
                 ? 'text-accent-foreground'
                 : 'text-muted-foreground hover:text-foreground',
@@ -652,7 +652,7 @@ export function Admin() {
             {mod === m.id && (
               <motion.span
                 layoutId="admin-active"
-                className="absolute inset-0 rounded-xl bg-accent"
+                className="absolute inset-0 rounded-lg bg-accent"
                 transition={{ type: 'spring', stiffness: 420, damping: 34 }}
               />
             )}
@@ -665,7 +665,7 @@ export function Admin() {
         </Button>
       </nav>
       <div>
-        <h1 className="mb-6 text-[clamp(1.8rem,3.4vw,2.6rem)] font-semibold tracking-tightest">
+        <h1 className="mb-6 text-[clamp(1.8rem,3.4vw,2.6rem)] font-semibold tracking-[-0.01em]">
           {MODULES.find((m) => m.id === mod)?.label}
         </h1>
         <motion.div

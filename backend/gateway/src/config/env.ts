@@ -4,6 +4,10 @@ const bool = z
   .enum(['true', 'false', '1', '0', ''])
   .default('false')
   .transform((v) => v === 'true' || v === '1');
+const boolOn = z
+  .enum(['true', 'false', '1', '0', ''])
+  .default('true')
+  .transform((v) => v !== 'false' && v !== '0');
 
 const EnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -34,6 +38,9 @@ const EnvSchema = z.object({
   ADMIN_PASSWORD: z.string().default(''),
   ALLOW_REGISTRATION: bool,
   WEBHOOKS_ENABLED: bool,
+  // Free, keyless k-anonymity API; only a 5-character hash prefix is ever sent.
+  PWNED_PASSWORDS_ENABLED: boolOn,
+  PWNED_PASSWORDS_URL: z.string().url().default('https://api.pwnedpasswords.com'),
 });
 
 export type Env = z.infer<typeof EnvSchema> & { corsOrigins: string[] };

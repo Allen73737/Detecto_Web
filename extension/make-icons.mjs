@@ -1,4 +1,6 @@
-// Generates the extension's PNG icons (solid emerald shield-like square) without dependencies.
+// Generates the extension's PNG icons from the Detecto mark (same geometry as
+// frontend/public/favicon.svg) without dependencies: each pixel is supersampled against the
+// mark's shapes (rounded tile, "D" lens with handle, check).
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 
@@ -17,17 +19,58 @@ function chunk(type, data) {
   const crc = Buffer.alloc(4); crc.writeUInt32BE(crc32(td));
   return Buffer.concat([len, td, crc]);
 }
+
+const INK = [23, 20, 17];
+const PAPER = [243, 240, 234];
+const SIGNAL = [52, 211, 153];
+
+// Distance from point to segment.
+function seg(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay;
+  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)));
+  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+}
+// Distance from point to the right half of a circle (the D's bowl).
+function halfRing(px, py, cx, cy, r) {
+  if (px >= cx) return Math.abs(Math.hypot(px - cx, py - cy) - r);
+  return Math.min(Math.hypot(px - cx, py - (cy - r)), Math.hypot(px - cx, py - (cy + r)));
+}
+function inTile(x, y) {
+  const r = 7, cx = Math.min(Math.max(x, r), 32 - r), cy = Math.min(Math.max(y, r), 32 - r);
+  return x >= 0 && y >= 0 && x <= 32 && y <= 32 && Math.hypot(x - cx, y - cy) <= r;
+}
+function colourAt(x, y) {
+  if (!inTile(x, y)) return null;
+  const check = Math.min(seg(x, y, 12.1, 15.3, 14.3, 17.5), seg(x, y, 14.3, 17.5, 18.4, 12.9));
+  if (check <= 1.3) return SIGNAL;
+  const d = Math.min(
+    seg(x, y, 8.8, 7.5, 8.8, 22.5),
+    seg(x, y, 8.8, 22.5, 14.3, 22.5),
+    seg(x, y, 8.8, 7.5, 14.3, 7.5),
+    halfRing(x, y, 14.3, 15, 7.5),
+    seg(x, y, 19.7, 20.4, 23.6, 24.3),
+  );
+  return d <= 1.5 ? PAPER : INK;
+}
+
 function png(size) {
+  const N = 4; // supersampling per axis
   const raw = Buffer.alloc((size * 4 + 1) * size);
   for (let y = 0; y < size; y++) {
     raw[y * (size * 4 + 1)] = 0;
     for (let x = 0; x < size; x++) {
+      let r = 0, g = 0, b = 0, a = 0;
+      for (let sy = 0; sy < N; sy++)
+        for (let sx = 0; sx < N; sx++) {
+          const c = colourAt(((x + (sx + 0.5) / N) * 32) / size, ((y + (sy + 0.5) / N) * 32) / size);
+          if (!c) continue;
+          r += c[0]; g += c[1]; b += c[2]; a += 1;
+        }
       const i = y * (size * 4 + 1) + 1 + x * 4;
-      const cx = x - size / 2 + 0.5, cy = y - size / 2 + 0.5;
-      const inShield = Math.abs(cx) < size * 0.4 && cy < size * 0.4 - Math.abs(cx) * 0.35 && cy > -size * 0.42;
-      const check = Math.abs(cy - (cx * 0.0 + size * 0.05) + Math.abs(cx + size * 0.08) * -0.9) < size * 0.07 && Math.abs(cx) < size * 0.22;
-      const [r, g, b, a] = !inShield ? [0, 0, 0, 0] : check ? [11, 12, 14, 255] : [16, 185, 129, 255];
-      raw[i] = r; raw[i + 1] = g; raw[i + 2] = b; raw[i + 3] = a;
+      raw[i] = a ? Math.round(r / a) : 0;
+      raw[i + 1] = a ? Math.round(g / a) : 0;
+      raw[i + 2] = a ? Math.round(b / a) : 0;
+      raw[i + 3] = Math.round((a / (N * N)) * 255);
     }
   }
   const ihdr = Buffer.alloc(13);

@@ -33,7 +33,24 @@ export function renderReportPdf(report: Report): Promise<Buffer> {
       doc.moveDown(0.8).font('Helvetica-Bold').fontSize(13).text(t).moveDown(0.3);
     const p = (t: string, size = 10) => doc.font('Helvetica').fontSize(size).text(pdfSafe(t));
 
-    doc.font('Helvetica-Bold').fontSize(20).text('Detecto analysis report');
+    // Detecto mark (same geometry as frontend/public/favicon.svg), drawn as vectors.
+    const top = doc.y;
+    doc.save().translate(doc.page.margins.left, top).scale(30 / 32);
+    doc.roundedRect(0, 0, 32, 32, 7).fill('#171411');
+    doc
+      .path('M8.8 7.5V22.5H14.3A7.5 7.5 0 0 0 14.3 7.5ZM19.7 20.4 23.6 24.3')
+      .lineWidth(3)
+      .lineCap('square')
+      .stroke('#f3f0ea');
+    doc.path('M12.1 15.3 14.3 17.5 18.4 12.9').lineWidth(2.6).stroke('#34d399');
+    doc.restore();
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(20)
+      .fillColor('black')
+      .text('Detecto analysis report', doc.page.margins.left + 40, top + 6);
+    doc.x = doc.page.margins.left;
+    doc.moveDown(0.4);
     doc
       .font('Helvetica')
       .fontSize(9)

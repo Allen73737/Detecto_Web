@@ -15,13 +15,13 @@ export function DocLayout({
   children: ReactNode;
 }) {
   return (
-    <article className="grid gap-12 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20">
-      <Reveal className="lg:sticky lg:top-28 lg:self-start">
+    <article className="grid gap-8 lg:grid-cols-[0.75fr_1.25fr] lg:gap-14">
+      <Reveal className="lg:sticky lg:top-24 lg:self-start">
         <p className="eyebrow mb-4">
           <span className="h-px w-6 bg-primary" />
           {eyebrow}
         </p>
-        <h1 className="text-[clamp(2.4rem,5vw,4.2rem)] font-semibold leading-[0.98] tracking-tightest">
+        <h1 className="display text-[clamp(2.6rem,5vw,4.6rem)] font-extrabold uppercase leading-[0.92] tracking-[-0.01em]">
           {title}
         </h1>
         {intro && (
@@ -49,10 +49,10 @@ export function DocSection({
   return (
     <Reveal
       as="section"
-      className="spotlight group rounded-3xl border bg-card/60 p-7 backdrop-blur transition-colors duration-500 hover:border-primary/25"
+      className="spotlight group rounded-lg border bg-card p-7 transition-colors duration-500 hover:border-primary/25"
     >
       <div className="flex items-center gap-3">
-        <span className="grid h-10 w-10 place-items-center rounded-xl border bg-background/70 text-primary transition-transform duration-500 ease-spring group-hover:-rotate-6 group-hover:scale-110">
+        <span className="grid h-10 w-10 place-items-center rounded-lg border bg-background text-primary transition-transform duration-500 ease-spring group-hover:-rotate-6 group-hover:scale-110">
           <Icon aria-hidden="true" className="h-[18px] w-[18px]" />
         </span>
         <span className="font-mono text-xs text-muted-foreground">

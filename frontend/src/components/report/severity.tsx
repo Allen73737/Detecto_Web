@@ -23,8 +23,8 @@ export const VERDICT_TONE: Record<string, Tone> = {
   limited: {
     label: 'Limited risk',
     Icon: Info,
-    className: 'text-sky-400 border-sky-400/50',
-    stroke: '#38bdf8',
+    className: 'text-sky-700 border-sky-700/50 dark:text-sky-400 dark:border-sky-400/50',
+    stroke: '#0284c7',
   },
   moderate: {
     label: 'Moderate risk',
@@ -35,8 +35,9 @@ export const VERDICT_TONE: Record<string, Tone> = {
   high: {
     label: 'High risk',
     Icon: ShieldAlert,
-    className: 'text-orange-500 border-orange-500/50',
-    stroke: '#f97316',
+    className:
+      'text-orange-600 border-orange-600/50 dark:text-orange-500 dark:border-orange-500/50',
+    stroke: '#ea580c',
   },
   critical: {
     label: 'Critical risk',
@@ -54,7 +55,12 @@ export const VERDICT_TONE: Record<string, Tone> = {
 
 export const SEVERITY_TONE: Record<string, Tone> = {
   info: { label: 'Info', Icon: Info, className: 'text-muted-foreground border-border', stroke: '' },
-  low: { label: 'Low', Icon: Info, className: 'text-sky-400 border-sky-400/40', stroke: '' },
+  low: {
+    label: 'Low',
+    Icon: Info,
+    className: 'text-sky-700 border-sky-700/40 dark:text-sky-400 dark:border-sky-400/40',
+    stroke: '',
+  },
   medium: {
     label: 'Medium',
     Icon: AlertTriangle,
@@ -64,7 +70,8 @@ export const SEVERITY_TONE: Record<string, Tone> = {
   high: {
     label: 'High',
     Icon: ShieldAlert,
-    className: 'text-orange-500 border-orange-500/40',
+    className:
+      'text-orange-600 border-orange-600/40 dark:text-orange-500 dark:border-orange-500/40',
     stroke: '',
   },
   critical: {

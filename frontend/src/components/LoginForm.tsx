@@ -1,5 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
+import { LogoMark } from '@/components/layout/Logo';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -32,7 +33,8 @@ export function LoginForm({
   });
   return (
     <Card className="w-full max-w-md lg:justify-self-end">
-      <CardHeader>
+      <CardHeader className="flex-row items-center gap-3 space-y-0">
+        <LogoMark className="h-9 w-9" />
         <CardTitle>{mode === 'login' ? title : 'Create a developer account'}</CardTitle>
       </CardHeader>
       <CardContent>

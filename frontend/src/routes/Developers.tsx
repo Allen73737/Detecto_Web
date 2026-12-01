@@ -318,7 +318,7 @@ function Playground() {
 export function Developers() {
   const auth = useAuth();
   return (
-    <section aria-labelledby="dev-title" className="space-y-8">
+    <section aria-labelledby="dev-title" className="space-y-6">
       <PageHeader
         id="dev-title"
         eyebrow="Developers"

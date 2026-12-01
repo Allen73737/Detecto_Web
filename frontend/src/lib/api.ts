@@ -132,6 +132,11 @@ export const api = {
       { url },
     ),
   openapi: () => request<OpenApiDoc>('/api/v1/openapi.json'),
+  pwnedRange: (prefix: string) =>
+    post<{ prefix: string; source: string; entries: [string, number][] }>(
+      '/api/v1/safety/pwned-range',
+      { prefix },
+    ),
 
   // Admin (Detecto Command)
   admin: {

@@ -15,7 +15,7 @@ export function History() {
   const [items, setItems] = useState(readHistory);
 
   return (
-    <section aria-labelledby="history-title" className="space-y-8">
+    <section aria-labelledby="history-title" className="space-y-6">
       <PageHeader
         id="history-title"
         eyebrow="This browser only"
@@ -40,9 +40,9 @@ export function History() {
         <motion.div
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
-          className="flex flex-col items-start gap-5 rounded-3xl border border-dashed p-10"
+          className="flex flex-col items-start gap-5 rounded-lg border border-dashed p-10"
         >
-          <span className="grid h-14 w-14 animate-float place-items-center rounded-2xl border bg-card text-primary">
+          <span className="grid h-14 w-14 animate-float place-items-center rounded-lg border bg-card text-primary">
             <ScanSearch aria-hidden="true" className="h-6 w-6" />
           </span>
           <p className="text-muted-foreground">
@@ -65,10 +65,10 @@ export function History() {
                   initial={{ opacity: 0, y: 14 }}
                   animate={{ opacity: 1, y: 0, transition: { delay: i * 0.04 } }}
                   exit={{ opacity: 0, scale: 0.96, x: -20 }}
-                  className="spotlight group relative flex items-center gap-4 rounded-2xl border bg-card/60 p-4 backdrop-blur transition-colors duration-300 hover:border-primary/30"
+                  className="spotlight group relative flex items-center gap-4 rounded-lg border bg-card p-4 transition-colors duration-300 hover:border-primary/30"
                 >
                   <span
-                    className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border font-mono text-sm font-semibold"
+                    className="grid h-12 w-12 shrink-0 place-items-center rounded-lg border font-mono text-sm font-semibold"
                     style={{ color: tone.stroke }}
                   >
                     {h.riskScore === null ? '—' : Math.round(h.riskScore)}

@@ -83,7 +83,7 @@ function SkeletonReport() {
       {[220, 140, 300].map((h, i) => (
         <div
           key={i}
-          className="relative overflow-hidden rounded-2xl border bg-card/60"
+          className="relative overflow-hidden rounded-lg border bg-card"
           style={{ height: h }}
         >
           <span className="absolute inset-y-0 left-0 w-1/3 animate-shimmer bg-gradient-to-r from-transparent via-foreground/[0.05] to-transparent" />
@@ -122,7 +122,7 @@ export function Report() {
   if (error || !report)
     return (
       <div className="max-w-xl space-y-4">
-        <h1 className="text-4xl font-semibold tracking-tightest">Report unavailable</h1>
+        <h1 className="text-4xl font-semibold tracking-[-0.01em]">Report unavailable</h1>
         <ErrorNote error={error ?? 'Not found'} />
         <p className="text-sm text-muted-foreground">
           Reports are deleted automatically after 24 hours.
@@ -149,7 +149,7 @@ export function Report() {
               {active === tid && (
                 <motion.span
                   layoutId="toc-active"
-                  className="absolute inset-y-1 left-0 w-[2px] rounded-full bg-primary shadow-[0_0_10px_hsl(var(--primary))]"
+                  className="absolute inset-y-1 left-0 w-[3px] bg-primary"
                   transition={{ type: 'spring', stiffness: 400, damping: 34 }}
                 />
               )}
@@ -160,22 +160,22 @@ export function Report() {
       </aside>
 
       <div className="min-w-0 space-y-6">
-        <header className="flex flex-col gap-5 border-b pb-8 lg:flex-row lg:items-end lg:justify-between">
+        <header className="flex flex-col gap-5 border-b-2 border-foreground pb-8 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <motion.p
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               className="eyebrow mb-4"
             >
-              <span className="h-1.5 w-1.5 rounded-full" style={{ background: tone.stroke }} />
+              <span className="h-2 w-2" style={{ background: tone.stroke }} />
               Report {report.id.slice(0, 8)}
             </motion.p>
             <motion.h1
               id="report-title"
-              initial={{ opacity: 0, y: 16, filter: 'blur(6px)' }}
-              animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.7, ease: EASE }}
-              className="text-[clamp(2.2rem,4.6vw,3.6rem)] font-semibold leading-none tracking-tightest"
+              className="display text-[clamp(2.6rem,6vw,4.6rem)] font-extrabold uppercase leading-[0.9]"
             >
               Analysis report
             </motion.h1>
@@ -199,13 +199,13 @@ export function Report() {
 
         <Reveal as="section" id="overview" aria-label="Overview">
           <div
-            className="relative grid gap-6 overflow-hidden rounded-3xl border bg-card/70 p-6 shadow-card backdrop-blur lg:grid-cols-[1fr_300px] lg:p-8"
+            className="relative grid gap-6 overflow-hidden rounded-xl border border-foreground/15 bg-card p-6 pt-8 shadow-[0_1px_0_hsl(var(--foreground)/0.04),0_12px_40px_-18px_hsl(var(--foreground)/0.25)] lg:grid-cols-[1fr_300px] lg:p-8 lg:pt-10"
             style={{ ['--tone' as string]: tone.stroke }}
           >
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full blur-[90px]"
-              style={{ background: 'color-mix(in srgb, var(--tone) 30%, transparent)' }}
+              className="pointer-events-none absolute inset-x-0 top-0 h-1"
+              style={{ backgroundColor: 'var(--tone)' }}
             />
             <div className="relative space-y-5">
               <VerdictBanner report={report} />
@@ -219,7 +219,7 @@ export function Report() {
                 </p>
               </div>
             </div>
-            <div className="relative grid place-items-center rounded-2xl border bg-background/40 p-5">
+            <div className="relative grid place-items-center rounded-lg border bg-background p-5">
               <RiskGauge score={report.riskScore} verdict={report.verdict} />
             </div>
           </div>

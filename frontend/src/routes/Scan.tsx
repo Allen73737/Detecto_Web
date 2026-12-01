@@ -10,60 +10,50 @@ import { Card, CardContent, ErrorNote } from '@/components/ui/primitives';
 import { api } from '@/lib/api';
 import { addHistory } from '@/lib/session';
 
-/** Decorative radar sweep; the number in the middle is the real server-reported progress. */
+/**
+ * Decorative flatbed scan: a document sheet passes under a scan head. The large number is the
+ * real server-reported progress; the ruled "text" lines are placeholders, not your content.
+ */
 function Radar({ progress, failed }: { progress: number; failed: boolean }) {
+  const pct = Math.round(progress * 100);
+  const lines = [92, 78, 85, 60, 88, 72, 40, 83, 66, 90, 54];
   return (
-    <div aria-hidden="true" className="relative mx-auto aspect-square w-full max-w-[420px]">
-      {[1, 0.78, 0.56, 0.34].map((s, i) => (
-        <motion.span
-          key={s}
-          className="absolute inset-0 m-auto rounded-full border border-primary/20"
-          style={{ width: `${s * 100}%`, height: `${s * 100}%` }}
-          initial={{ opacity: 0, scale: 0.8 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ delay: i * 0.1, duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
-        />
-      ))}
-      <span className="absolute inset-0 m-auto h-px w-full bg-gradient-to-r from-transparent via-primary/20 to-transparent" />
-      <span className="absolute inset-0 m-auto h-full w-px bg-gradient-to-b from-transparent via-primary/20 to-transparent" />
-      {!failed && (
-        <span
-          className="absolute inset-0 animate-spin-slow rounded-full"
-          style={{
-            background:
-              'conic-gradient(from 0deg, transparent 0deg, transparent 290deg, hsl(var(--primary) / 0.35) 350deg, hsl(var(--primary) / 0.6) 360deg)',
-            maskImage: 'radial-gradient(circle, #000 69%, transparent 70%)',
-          }}
-        />
-      )}
-      {[
-        [22, 30],
-        [70, 24],
-        [62, 72],
-        [30, 66],
-      ].map(([x, y], i) => (
-        <motion.span
-          key={i}
-          className="absolute h-2 w-2 rounded-full bg-primary shadow-[0_0_14px_hsl(var(--primary))]"
-          style={{ left: `${x}%`, top: `${y}%` }}
-          animate={{ opacity: [0, 1, 0], scale: [0.4, 1, 0.4] }}
-          transition={{ duration: 2.4, repeat: Infinity, delay: i * 0.6 }}
-        />
-      ))}
-      <div className="absolute inset-0 grid place-items-center">
-        <div className="grid h-36 w-36 place-items-center rounded-full border bg-card/80 shadow-glow backdrop-blur">
-          <div className="text-center">
-            <motion.p
-              key={Math.round(progress * 100)}
-              initial={{ y: 8, opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              className="text-4xl font-semibold tabular-nums tracking-tight"
-            >
-              {Math.round(progress * 100)}
-              <span className="text-lg text-muted-foreground">%</span>
-            </motion.p>
-            <p className="eyebrow mt-1 justify-center">{failed ? 'Failed' : 'Scanning'}</p>
-          </div>
+    <div aria-hidden="true" className="relative mx-auto w-full max-w-[420px]">
+      <div className="relative aspect-[1/1.25] overflow-hidden rounded-xl border border-foreground/15 bg-card shadow-[0_1px_0_hsl(var(--foreground)/0.04),0_12px_40px_-18px_hsl(var(--foreground)/0.25)]">
+        <div className="flex items-center justify-between border-b border-foreground/20 px-5 py-3 font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
+          <span>Specimen</span>
+          <span>{failed ? 'Halted' : 'Under analysis'}</span>
+        </div>
+        <div className="space-y-3 p-5">
+          {lines.map((w, i) => (
+            <motion.span
+              key={i}
+              className="block h-2.5 origin-left bg-foreground/15"
+              style={{ width: `${w}%` }}
+              initial={{ scaleX: 0 }}
+              animate={{ scaleX: 1, opacity: i / lines.length < progress ? 1 : 0.45 }}
+              transition={{ delay: 0.05 * i, duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+            />
+          ))}
+        </div>
+        {!failed && (
+          <motion.span
+            className="absolute inset-x-0 top-0 h-16 border-b-2 border-primary bg-primary/10"
+            animate={{ y: ['-100%', '640%'] }}
+            transition={{ duration: 2.6, repeat: Infinity, ease: [0.65, 0, 0.35, 1] }}
+          />
+        )}
+        <div className="absolute inset-x-0 bottom-0 flex items-end justify-between border-t-2 border-foreground bg-card px-5 py-4">
+          <motion.p
+            key={pct}
+            initial={{ y: 10, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            className="display text-6xl font-black leading-none tabular-nums"
+          >
+            {pct}
+            <span className="text-2xl text-muted-foreground">%</span>
+          </motion.p>
+          <p className="eyebrow">{failed ? 'Failed' : 'Scanning'}</p>
         </div>
       </div>
     </div>
@@ -116,14 +106,14 @@ export function Scan() {
   const failed = data?.status === 'failed';
 
   return (
-    <section aria-labelledby="scan-title" className="space-y-10">
+    <section aria-labelledby="scan-title" className="space-y-6">
       <PageHeader
         id="scan-title"
         eyebrow={`Scan ${id.slice(0, 8)}`}
         title="Analysing your submission"
         description="Every stage below is reported live by the analysis engine. Image text recognition can take a little longer on the free tier."
       />
-      <div className="grid items-center gap-10 lg:grid-cols-[1fr_1.1fr]">
+      <div className="grid items-center gap-6 lg:grid-cols-[1fr_1.1fr] xl:gap-10">
         <Radar progress={data?.progress ?? 0} failed={failed} />
         <Card>
           <CardContent className="pt-6">
