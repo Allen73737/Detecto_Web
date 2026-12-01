@@ -7,7 +7,7 @@ import { ErrorNote, Label, Textarea } from '@/components/ui/primitives';
 import { api } from '@/lib/api';
 
 const schema = z.object({
-  rating: z.enum(['correct', 'incorrect', 'unsure'], { required_error: 'Choose an option.' }),
+  rating: z.enum(['correct', 'incorrect', 'unsure'], { error: 'Choose an option.' }),
   comment: z.string().max(1000, 'At most 1000 characters.').optional(),
 });
 type Values = z.infer<typeof schema>;

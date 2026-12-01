@@ -35,7 +35,10 @@ export function renderReportPdf(report: Report): Promise<Buffer> {
 
     // Detecto mark (same geometry as frontend/public/favicon.svg), drawn as vectors.
     const top = doc.y;
-    doc.save().translate(doc.page.margins.left, top).scale(30 / 32);
+    doc
+      .save()
+      .translate(doc.page.margins.left, top)
+      .scale(30 / 32);
     doc.roundedRect(0, 0, 32, 32, 7).fill('#171411');
     doc
       .path('M8.8 7.5V22.5H14.3A7.5 7.5 0 0 0 14.3 7.5ZM19.7 20.4 23.6 24.3')
