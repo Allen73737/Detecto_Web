@@ -7,6 +7,7 @@ import { History } from '@/routes/History';
 import { Home } from '@/routes/Home';
 import { NotFound } from '@/routes/NotFound';
 import { Privacy } from '@/routes/Privacy';
+import { Share } from '@/routes/Share';
 import { Terms } from '@/routes/Terms';
 
 // Heavy routes load on demand so the scanner-first home page ships a small bundle.
@@ -61,6 +62,7 @@ export function App() {
         <Route path="privacy" element={<Privacy />} />
         <Route path="terms" element={<Terms />} />
         <Route path="faq" element={<Faq />} />
+        <Route path="share" element={<Share />} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>

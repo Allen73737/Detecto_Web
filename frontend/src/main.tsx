@@ -12,6 +12,15 @@ import './styles/index.css';
 
 const queryClient = new QueryClient();
 
+// Installable app + "Share to Detecto" (production only, so dev reloads are never stale).
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {
+      /* the site works without it */
+    });
+  });
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>

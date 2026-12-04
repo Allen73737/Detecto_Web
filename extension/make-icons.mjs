@@ -61,7 +61,8 @@ function colourAt(x, y) {
   return TILE;
 }
 
-function png(size) {
+// maskable: full-bleed tile with the mark shrunk into Android's 80% safe zone.
+function png(size, maskable = false) {
   const N = 4; // supersampling per axis
   const raw = Buffer.alloc((size * 4 + 1) * size);
   for (let y = 0; y < size; y++) {
@@ -70,7 +71,8 @@ function png(size) {
       let r = 0, g = 0, b = 0, a = 0;
       for (let sy = 0; sy < N; sy++)
         for (let sx = 0; sx < N; sx++) {
-          const c = colourAt(((x + (sx + 0.5) / N) * 32) / size, ((y + (sy + 0.5) / N) * 32) / size);
+          const u = ((x + (sx + 0.5) / N) * 32) / size, v = ((y + (sy + 0.5) / N) * 32) / size;
+          const c = maskable ? colourAt(16 + (u - 16) / 0.8, 16 + (v - 16) / 0.8) ?? TILE : colourAt(u, v);
           if (!c) continue;
           r += c[0]; g += c[1]; b += c[2]; a += 1;
         }
@@ -88,4 +90,10 @@ function png(size) {
 }
 mkdirSync(new URL('./icons/', import.meta.url), { recursive: true });
 for (const s of [16, 48, 128]) writeFileSync(new URL(`./icons/icon${s}.png`, import.meta.url), png(s));
+// Installable web app (PWA) icons for the frontend.
+const web = new URL('../frontend/public/icons/', import.meta.url);
+mkdirSync(web, { recursive: true });
+for (const s of [192, 512]) writeFileSync(new URL(`icon-${s}.png`, web), png(s));
+writeFileSync(new URL('maskable-512.png', web), png(512, true));
+writeFileSync(new URL('apple-touch-icon.png', web), png(180, true));
 console.log('icons written');

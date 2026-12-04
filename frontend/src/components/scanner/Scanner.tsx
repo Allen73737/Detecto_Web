@@ -75,15 +75,20 @@ export function Scanner({
   caseId,
   size = 'default',
   className,
+  initialText = '',
+  initialFiles = [],
 }: {
   placeholder?: string;
+  /** Pre-filled content, e.g. something shared into the installed app. */
+  initialText?: string;
+  initialFiles?: File[];
   caseId?: string;
   /** `hero` gives the home-page scanner a taller writing area. */
   size?: 'default' | 'hero';
   className?: string;
 }) {
-  const [text, setText] = useState('');
-  const [files, setFiles] = useState<File[]>([]);
+  const [text, setText] = useState(initialText);
+  const [files, setFiles] = useState<File[]>(() => initialFiles.slice(0, MAX_FILES));
   const [expanded, setExpanded] = useState(false);
   const [holdHeight, setHoldHeight] = useState<number>();
   const holderRef = useRef<HTMLDivElement>(null);

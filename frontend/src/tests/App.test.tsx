@@ -35,7 +35,7 @@ describe('App', () => {
     expect(await screen.findByText('Sign in to manage API keys', {}, LAZY)).toBeInTheDocument();
     expect(screen.getByText(/curl -X POST/)).toBeInTheDocument();
     screen.getByRole('tab', { name: 'Python' }).click();
-    expect(await screen.findByText(/from detecto import Detecto/)).toBeInTheDocument();
+    expect(await screen.findByText(/from detecto import Detecto/, {}, LAZY)).toBeInTheDocument();
   });
 
   it('serves an FAQ that never equates low risk with safe', () => {

@@ -1,8 +1,9 @@
 import { AnimatePresence, motion, useMotionValueEvent, useScroll } from 'framer-motion';
-import { ArrowRight, Menu, Moon, PhoneCall, Search, Sun, X } from 'lucide-react';
+import { ArrowRight, Download, Menu, Moon, PhoneCall, Search, Sun, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
+import { useInstallPrompt } from '@/hooks/useInstallPrompt';
 import { toggleTheme, useTheme } from '@/hooks/useTheme';
 import { cn } from '@/lib/utils';
 import { openPalette } from './CommandPalette';
@@ -33,6 +34,23 @@ function ThemeToggle() {
           {dark ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
         </motion.span>
       </AnimatePresence>
+    </Button>
+  );
+}
+
+/** Shown only when the browser offers to install Detecto as an app. */
+function InstallButton() {
+  const install = useInstallPrompt();
+  if (!install) return null;
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      aria-label="Install the Detecto app"
+      title="Install app: share messages and screenshots straight to Detecto"
+      onClick={install}
+    >
+      <Download aria-hidden="true" />
     </Button>
   );
 }
@@ -142,6 +160,7 @@ export function Header() {
           <span className="hidden md:block">
             <StatusIndicator />
           </span>
+          <InstallButton />
           <ThemeToggle />
           <Button onClick={startCheck} className="hidden h-10 px-5 text-[14px] sm:inline-flex">
             New check
