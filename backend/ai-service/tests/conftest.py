@@ -22,3 +22,10 @@ def samples() -> Path:
     if not SAMPLES.exists():
         pytest.skip("docs/samples not generated")
     return SAMPLES
+
+
+@pytest.fixture(autouse=True)
+def _fresh_result_cache() -> None:
+    from app.jobs import jobs
+
+    jobs.cache.clear()

@@ -25,6 +25,12 @@ export function Privacy() {
             card, bank account, Aadhaar and PAN numbers.
           </li>
           <li>
+            <strong>Repeat checks</strong>: for 30 minutes the analysis service remembers a
+            fingerprint (a one-way hash) of what was checked, together with its finished, masked
+            report, so the same scam submitted again is answered instantly. The report says when a
+            result was reused. The submitted content itself is not kept.
+          </li>
+          <li>
             <strong>Investigation cases</strong> you create keep a copy of attached reports for 30
             days.
           </li>

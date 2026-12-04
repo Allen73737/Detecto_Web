@@ -59,6 +59,8 @@ class Settings(BaseSettings):
     # parse, stopping once the total OCR time passes the budget.
     max_ocr_pages: int = 3
     ocr_total_budget_s: float = 90.0
+    # Identical submissions within this window reuse the earlier report (0 disables).
+    result_cache_ttl_s: float = 1800.0
 
     models_dir: Path = SERVICE_ROOT / "models"
 
