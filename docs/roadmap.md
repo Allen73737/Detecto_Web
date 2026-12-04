@@ -142,6 +142,9 @@ Render/Vercel/Cloudflare configs, demo script and samples. Numbers: `docs/testin
   "Reading page 2 of 3 with OCR", "Checking 3 link(s)"), announced politely to screen readers. Notes
   use generic labels, never file names or content. The gateway now persists every progress change,
   not only stage changes, so the bar moves within long stages.
+- **Warn family**: each report has a short plain-language message (verdict, up to three reasons,
+  one action, the 1930 helpline) with Send on WhatsApp, native Share and Copy. It contains no
+  report link, none of the checked text and no score, and never calls content "safe".
 
 ## Not verified on this machine (honest gaps)
 - **Playwright end-to-end suite** (`frontend/e2e/`): written, but every browser (installed Chrome,

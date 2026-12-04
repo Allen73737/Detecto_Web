@@ -4,6 +4,7 @@ import { Clock, FolderPlus } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { FeedbackForm } from '@/components/report/FeedbackForm';
+import { FamilyMessage } from '@/components/report/FamilyMessage';
 import {
   ActionsList,
   EntitiesList,
@@ -103,6 +104,7 @@ export function Report() {
     ['scores', 'Scores'],
     ['findings', 'Findings'],
     ['actions', 'Next steps'],
+    ['warn', 'Warn family'],
     ...(textInputs.length ? [['highlights', 'Highlights']] : []),
     ['evidence', 'Evidence'],
     ['signals', 'Signal sources'],
@@ -237,6 +239,14 @@ export function Report() {
             <ActionsList report={report} />
           </Section>
         </div>
+
+        <Section
+          id="warn"
+          title="Warn family and friends"
+          subtitle="A short, plain message you can forward. It has no link to this report and none of the text you checked."
+        >
+          <FamilyMessage report={report} />
+        </Section>
 
         {textInputs.length > 0 && (
           <Section
