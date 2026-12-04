@@ -69,6 +69,20 @@ function RotatingPrompt({ large }: { large: boolean }) {
   );
 }
 
+/** Files on the clipboard (a copied screenshot), named so the file list reads clearly. */
+export function clipboardFiles(data: DataTransfer | null): File[] {
+  if (!data) return [];
+  const stamp = new Date().toISOString().slice(11, 19).replace(/:/g, '');
+  return Array.from(data.files).map((f, i) => {
+    const generic = !f.name || /^image\.(png|jpe?g|gif|webp)$/i.test(f.name);
+    if (!generic) return f;
+    const ext = (f.type.split('/')[1] ?? 'png').replace('jpeg', 'jpg');
+    return new File([f], `pasted-screenshot-${stamp}${i ? `-${i + 1}` : ''}.${ext}`, {
+      type: f.type,
+    });
+  });
+}
+
 /** The universal scanner: paste anything and/or drop files. No type selection. */
 export function Scanner({
   placeholder,
@@ -149,6 +163,13 @@ export function Scanner({
       onSubmit={(e) => {
         e.preventDefault();
         if (canSubmit) mutation.mutate();
+      }}
+      onPaste={(e) => {
+        // Ctrl+V of a copied screenshot attaches it; pasted text behaves as usual.
+        const pasted = clipboardFiles(e.clipboardData);
+        if (!pasted.length || mutation.isPending) return;
+        e.preventDefault();
+        setFiles((prev) => [...prev, ...pasted].slice(0, MAX_FILES));
       }}
       {...getRootProps({
         role: undefined,
@@ -263,7 +284,7 @@ export function Scanner({
           Attach files
         </Button>
         <span className="hidden text-[12px] text-muted-foreground lg:inline">
-          or drop them here · up to {MAX_FILES}, {MAX_FILE_MB} MB each
+          drop or paste (Ctrl+V) screenshots · up to {MAX_FILES}, {MAX_FILE_MB} MB each
         </span>
         <p
           id="scan-text-count"

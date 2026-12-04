@@ -120,6 +120,21 @@ Render/Vercel/Cloudflare configs, demo script and samples. Numbers: `docs/testin
   demand; the initial JavaScript bundle fell from 1,604 KB to 527 KB (171 KB gzipped), with charts
   and the fraud graph only fetched on pages that use them.
 
+### Speed and everyday use
+- **Installable app + "Share to Detecto"**: web manifest, generated icons (incl. maskable) and a
+  hand-written service worker. On Android, installing the app adds Detecto to the share sheet: shared
+  text, links and screenshots open `/share`, prefilled in the scanner (nothing is sent until the user
+  presses Analyze; shares older than 10 minutes are discarded). The worker caches hashed assets and
+  the app shell for instant repeat loads and offline start; `/api` is never cached. An install button
+  appears when the browser offers installation. Unit-tested with a fake Cache Storage; **not yet
+  installed on a real phone** (iOS does not support share targets).
+- **Paste screenshots**: Ctrl+V of a copied image in the scanner attaches it as
+  `pasted-screenshot-HHMMSS.png`; pasted text is unaffected.
+- **Instant repeat checks**: the AI service keeps a SHA-256 fingerprint of each submission with its
+  finished (redacted) report for 30 minutes (`DETECTO_RESULT_CACHE_TTL_S`, 0 = off, max 500). An
+  identical submission returns at once with a new report id, and the report states the reuse.
+  Inconclusive results are never cached.
+
 ## Not verified on this machine (honest gaps)
 - **Playwright end-to-end suite** (`frontend/e2e/`): written, but every browser (installed Chrome,
   Edge, and Playwright's bundled Chromium) timed out at launch in this environment. Run it on your

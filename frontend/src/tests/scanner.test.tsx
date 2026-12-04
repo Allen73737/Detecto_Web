@@ -2,10 +2,28 @@ import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { ProgressStages } from '@/components/scanner/ProgressStages';
-import { Scanner } from '@/components/scanner/Scanner';
+import { clipboardFiles, Scanner } from '@/components/scanner/Scanner';
 import { renderWithProviders } from './render';
 
 describe('Scanner', () => {
+  it('attaches a pasted screenshot (Ctrl+V) and names it clearly', async () => {
+    renderWithProviders(<Scanner />);
+    const box = screen.getByLabelText('Text or link to check');
+    const shot = new File([new Uint8Array([137, 80, 78, 71])], 'image.png', { type: 'image/png' });
+    fireEvent.paste(box, { clipboardData: { files: [shot], getData: () => '' } });
+    expect(await screen.findByText(/^pasted-screenshot-\d{6}\.png$/)).toBeInTheDocument();
+    expect(box).toHaveValue('');
+    expect(screen.getByRole('button', { name: /Analyze Now/ })).toBeEnabled();
+  });
+
+  it('keeps real file names and ignores text-only pastes', () => {
+    const named = new File(['x'], 'offer-letter.pdf', { type: 'application/pdf' });
+    const dt = { files: [named] } as unknown as DataTransfer;
+    expect(clipboardFiles(dt)[0]?.name).toBe('offer-letter.pdf');
+    expect(clipboardFiles({ files: [] } as unknown as DataTransfer)).toEqual([]);
+    expect(clipboardFiles(null)).toEqual([]);
+  });
+
   it('is disabled until something is entered, then submits text to the gateway', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(JSON.stringify({ scanId: 'abc' }), {
