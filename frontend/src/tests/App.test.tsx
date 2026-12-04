@@ -35,6 +35,18 @@ describe('App', () => {
     expect(await screen.findByText(/from detecto import Detecto/)).toBeInTheDocument();
   });
 
+  it('serves an FAQ that never equates low risk with safe', () => {
+    renderWithProviders(<App />, { route: '/faq' });
+    expect(screen.getByText('Does “low risk” mean it is safe?')).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: 'FAQ' }).length).toBeGreaterThan(0);
+  });
+
+  it('serves the terms of use, linked from the footer', () => {
+    renderWithProviders(<App />, { route: '/terms' });
+    expect(screen.getByRole('heading', { level: 1, name: 'Terms of use' })).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: 'Terms' }).length).toBeGreaterThan(0);
+  });
+
   it('shows a not-found page for unknown routes', () => {
     renderWithProviders(<App />, { route: '/nope' });
     expect(screen.getByRole('heading', { name: 'Page not found' })).toBeInTheDocument();

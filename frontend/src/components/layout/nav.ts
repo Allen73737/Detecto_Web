@@ -1,5 +1,7 @@
 import {
   BookOpen,
+  CircleHelp,
+  FileText,
   Code2,
   FolderSearch,
   History,
@@ -29,6 +31,8 @@ export const NAV: NavItem[] = [
 ];
 
 export const EXTRA_NAV: NavItem[] = [
+  { to: '/faq', label: 'FAQ', Icon: CircleHelp, hint: 'Common questions answered' },
   { to: '/privacy', label: 'Privacy', Icon: Lock, hint: 'What is stored and for how long' },
+  { to: '/terms', label: 'Terms', Icon: FileText, hint: 'Terms of use' },
   { to: '/admin', label: 'Staff console', Icon: UserCog, hint: 'Analyst and admin sign-in' },
 ];

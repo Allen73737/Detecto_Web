@@ -111,6 +111,12 @@ Render/Vercel/Cloudflare configs, demo script and samples. Numbers: `docs/testin
   `PWNED_PASSWORDS_ENABLED` (default on). Gateway tests mock the upstream; the live range API was
   reached from this machine and returned the expected format.
 
+### Site completeness
+- **FAQ** (`/faq`): collapsible answers on using Detecto, reading a report (risk score is not a
+  probability, low risk is not "safe") and privacy. **Terms of use** (`/terms`): what Detecto is and
+  is not, your content, acceptable use, no warranty. Both are linked from the footer and the command
+  palette; app tests render both.
+
 ## Not verified on this machine (honest gaps)
 - **Playwright end-to-end suite** (`frontend/e2e/`): written, but every browser (installed Chrome,
   Edge, and Playwright's bundled Chromium) timed out at launch in this environment. Run it on your
