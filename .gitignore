@@ -30,6 +30,8 @@ backend/ai-service/models/*
 !backend/ai-service/models/README.md
 backend/ai-service/data/*
 !backend/ai-service/data/README.md
+# Brand icon reference hashes (generated config, not a dataset): scripts/build_favicon_refs.py
+!backend/ai-service/data/favicon_refs.json
 
 # Runtime uploads (must never be committed)
 uploads/

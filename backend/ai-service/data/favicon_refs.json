@@ -1,0 +1,135 @@
+{
+  "builtAt": "2026-12-04T07:47:54+00:00",
+  "method": "dHash 9x8 of the official site icon (bitmap only)",
+  "brands": {
+    "airtel": {
+      "hashes": [
+        "78fec3c38ae449c2"
+      ]
+    },
+    "amazon": {
+      "hashes": [
+        "c4a28c71078cb2d4"
+      ]
+    },
+    "apple": {
+      "hashes": [
+        "e49a7961617982e0",
+        "451b79fcfefc7c02"
+      ]
+    },
+    "axis": {
+      "hashes": [
+        "10b2b262e4cc8c8e"
+      ]
+    },
+    "facebook": {
+      "hashes": [
+        "f0c68ecc968eccc8"
+      ]
+    },
+    "flipkart": {
+      "hashes": [
+        "70c0ac98f8f0f0f0"
+      ]
+    },
+    "google": {
+      "hashes": [
+        "1070c9989ccc7112"
+      ]
+    },
+    "hdfc": {
+      "hashes": [
+        "cc8e333333330fcc"
+      ]
+    },
+    "icici": {
+      "hashes": [
+        "48b464ccccc9ca44"
+      ]
+    },
+    "incometax": {
+      "hashes": [
+        "68d49292f4aab231"
+      ]
+    },
+    "indiapost": {
+      "hashes": [
+        "c2d0f0e5d9d9c918"
+      ]
+    },
+    "instagram": {
+      "hashes": [
+        "86334955554d3b9e"
+      ]
+    },
+    "jio": {
+      "hashes": [
+        "f0cc8a9b2daad4f0"
+      ]
+    },
+    "kotak": {
+      "hashes": [
+        "31e8b6ae8a92e031"
+      ]
+    },
+    "linkedin": {
+      "hashes": [
+        "c2bab6a2aababac4"
+      ]
+    },
+    "microsoft": {
+      "hashes": [
+        "71f8b6ec70606ccc",
+        "0c0c0c0c2c2c2c2c",
+        "d2d0e4ceccde743c"
+      ]
+    },
+    "netflix": {
+      "hashes": [
+        "ccecece8e8c8c8cc"
+      ]
+    },
+    "npci": {
+      "hashes": [
+        "b8b8b96c6871e4e8"
+      ]
+    },
+    "paypal": {
+      "hashes": [
+        "0061686048c0e020",
+        "30686860e8c0e230"
+      ]
+    },
+    "paytm": {
+      "hashes": [
+        "8e0f034565030f8e"
+      ]
+    },
+    "phonepe": {
+      "hashes": [
+        "f0d88e969486e4f1",
+        "f0cc8e96d686c4f0"
+      ]
+    },
+    "sbi": {
+      "hashes": [
+        "f0cca2ccccaacce8",
+        "f0ccb2cccc8ecce8"
+      ]
+    },
+    "whatsapp": {
+      "hashes": [
+        "e88e6b4369390e28"
+      ]
+    }
+  },
+  "skipped": {
+    "binance.com": "no bitmap icon found",
+    "dhl.com": "ReadTimeout",
+    "fedex.com": "no bitmap icon found",
+    "irctc.co.in": "no bitmap icon found",
+    "naukri.com": "no bitmap icon found",
+    "sbi.co.in": "no bitmap icon found"
+  }
+}
