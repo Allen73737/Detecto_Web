@@ -42,12 +42,18 @@ Detecto reports it only as `modelConfidence` and a model-inference signal; `frau
 `null`.
 
 ## Rule layer
-28 hand-written rules (`app/modules/rules.py`, version `rules-1.0.0`) covering urgency, account
+39 hand-written rules (`app/modules/rules.py`, version `rules-1.1.0`) covering urgency, account
 threats, KYC, OTP/PIN/CVV requests (with negation guards for "do not share your OTP"), UPI-PIN-to-
 receive, prizes, advance fees, job/training fees, task scams, investment returns, crypto, loans,
 payment redirection, gift cards, authority/"digital arrest" threats, tech support, romance,
 marketplace, delivery, utility disconnection, refunds, secrecy, ID-document requests. Weights are
 documented heuristics, not learned values.
+Version 1.1.0 adds 11 India-specific rules: "illegal items in your parcel" courier calls, `.apk`
+install requests, expiring reward points, e-challan / FASTag notices, SIM "5G upgrade" / swap,
+"sent to you by mistake" refunds, sextortion, bank-account / SIM rental (money mules), insurance
+bonus fees, and Hinglish account threats and OTP requests (Hinglish negations such as "mat batao"
+suppress the OTP rule). Each has a positive and, where a look-alike exists, a benign test
+(`tests/test_rules_india.py`). Weights are hand-set, not learned.
 
 ## OCR
 Tesseract (containers) or RapidOCR 1.3.24 ONNX models (pip-only; Windows dev). RapidOCR drops spaces

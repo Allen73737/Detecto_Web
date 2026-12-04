@@ -134,6 +134,10 @@ Render/Vercel/Cloudflare configs, demo script and samples. Numbers: `docs/testin
   finished (redacted) report for 30 minutes (`DETECTO_RESULT_CACHE_TTL_S`, 0 = off, max 500). An
   identical submission returns at once with a new report id, and the report states the reuse.
   Inconclusive results are never cached.
+- **India-specific rules (rules-1.1.0)**: 11 new rules (courier contraband, APK installs, reward
+  points, e-challan/FASTag, SIM swap, wrong-transfer refunds, sextortion, money mules, insurance
+  bonus fees, Hinglish threats and OTP requests) and two new categories (sextortion, money mule)
+  with specific advice. 24 tests, including benign look-alikes.
 
 ## Not verified on this machine (honest gaps)
 - **Playwright end-to-end suite** (`frontend/e2e/`): written, but every browser (installed Chrome,

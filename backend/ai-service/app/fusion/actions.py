@@ -118,6 +118,22 @@ CATEGORY_ACTIONS: dict[str, list[tuple[str, str, str]]] = {
             "Paying a fee to release a prize always means a scam.",
         )
     ],
+    "other.extortion": [
+        (
+            "immediate",
+            "Do not pay and stop replying. Paying only leads to more demands.",
+            "Save screenshots, the profile link and payment details, report at cybercrime.gov.in "
+            "or 1930, and use the platform's report button. You are not at fault.",
+        )
+    ],
+    "financial.money_mule": [
+        (
+            "immediate",
+            "Never let anyone use your bank account, UPI ID or SIM for money.",
+            "Money passed through 'rented' accounts is fraud proceeds; the account holder's "
+            "account is frozen and they can face criminal charges.",
+        )
+    ],
     "other.malicious_qr": [
         (
             "recommended",
@@ -133,6 +149,7 @@ FINANCIAL = (
     "communication.credential_theft",
     "communication.bec",
     "other.impersonation",
+    "other.extortion",
 )
 
 

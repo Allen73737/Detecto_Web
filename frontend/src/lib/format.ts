@@ -17,6 +17,7 @@ export const CATEGORY_LABEL: Record<string, string> = {
   'financial.loan': 'Loan fraud',
   'financial.lottery': 'Lottery / prize scam',
   'financial.advance_fee': 'Advance-fee scam',
+  'financial.money_mule': 'Money-mule / account rental',
   'recruitment.job_offer': 'Fake job offer',
   'recruitment.task_scam': 'Task / part-time job scam',
   'recruitment.training_fee': 'Job registration or training-fee scam',
@@ -33,6 +34,7 @@ export const CATEGORY_LABEL: Record<string, string> = {
   'other.delivery': 'Fake delivery scam',
   'other.utility': 'Fake utility notice',
   'other.malware': 'Malicious file',
+  'other.extortion': 'Sextortion / blackmail',
   unknown: 'No specific category',
 };
 

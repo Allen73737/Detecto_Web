@@ -8,10 +8,13 @@ Weights are hand-set, documented heuristics, not learned probabilities.
 import re
 from dataclasses import dataclass, field
 
-RULESET_VERSION = "rules-1.0.0"
+RULESET_VERSION = "rules-1.1.0"
 _F = re.IGNORECASE | re.UNICODE | re.DOTALL  # windows are bounded by {0,N}
 
-NEGATION_INSIDE = re.compile(r"\b(do not|don't|dont|never|not to|no one)\b", _F)
+# Includes Hinglish "mat" / "kabhi" / "nahi(n)" ("OTP kisi ko mat batao" = never share the OTP).
+NEGATION_INSIDE = re.compile(
+    r"\b(do not|don't|dont|never|not to|no one|mat|kabhi|nahi|nahin)\b", _F
+)
 NEGATION = re.compile(
     r"\b(do not|don't|dont|never|not to|will never|won't|no one)\b[^.!?\n]{0,25}$", _F
 )
@@ -379,6 +382,148 @@ RULES: list[Rule] = [
         0.12,
         {},
         severity="low",
+    ),
+    # ------------------------------------------------------------ India-specific (rules-1.1.0)
+    Rule(
+        "courier_contraband",
+        "'Illegal items in your parcel' courier call",
+        "Callers posing as FedEx/DHL or customs claim a parcel in your name holds drugs or fake "
+        "passports, then hand you to fake police. Couriers and police never do this.",
+        _r(
+            r"\b(parcel|package|courier|consignment|shipment|fedex|dhl|blue ?dart)\b.{0,80}\b(drugs|"
+            r"narcotics|mdma|ganja|contraband|fake passports?|illegal (items|goods|substances))\b"
+        ),
+        0.5,
+        {"other.impersonation": 1.0},
+        severity="high",
+    ),
+    Rule(
+        "apk_install",
+        "Request to install an app file (.apk)",
+        "Banks, utilities and the government never send app files over SMS or WhatsApp. Fake "
+        "'reward', 'KYC' or 'challan' APKs steal OTPs and banking details.",
+        _r(
+            r"\b[\w-]{2,40}\.apk\b|\b(download|install)\b.{0,30}\bapk\b|\binstall\b.{0,25}\b(app|"
+            r"application)\b.{0,30}\b(from|via|using) (the |this )?(link|file|attachment)\b"
+        ),
+        0.5,
+        {"other.malware": 1.0},
+        severity="high",
+    ),
+    Rule(
+        "reward_points",
+        "Expiring reward points to 'redeem'",
+        "Messages about credit-card or bank reward points expiring today lead to phishing pages "
+        "or malicious apps.",
+        _r(
+            r"\b(reward|bonus|credit card|loyalty)\s+points?\b.{0,60}\b(expir\w*|redeem\w*|worth|"
+            r"lapse)\b"
+        ),
+        0.35,
+        {"financial.banking": 1.0},
+    ),
+    Rule(
+        "challan_fastag",
+        "Unpaid e-challan or FASTag KYC notice",
+        "Fake traffic-challan and FASTag messages link to lookalike payment sites. Check challans "
+        "only on echallan.parivahan.gov.in and FASTag through your bank's app.",
+        _r(
+            r"\b(e-?challan|traffic challan|challan)\b.{0,60}\b(pending|unpaid|due|overdue|pay|"
+            r"penalty)\b|\bfastag\b.{0,50}\b(kyc|blocked|deactivat\w*|suspend\w*|expire\w*|update)\b"
+        ),
+        0.35,
+        {"other.impersonation": 1.0},
+    ),
+    Rule(
+        "sim_swap",
+        "SIM upgrade, swap or eSIM request",
+        "'Upgrade your SIM to 5G' or eSIM activation messages are used to take over your number "
+        "and receive your OTPs.",
+        _r(
+            r"\b(sim|e-?sim)\b.{0,40}\b(upgrade|5g|swap|replacement|activation code|will be "
+            r"(blocked|deactivated))\b|\b4g to 5g\b"
+        ),
+        0.38,
+        {"communication.credential_theft": 1.0},
+    ),
+    Rule(
+        "wrong_transfer",
+        "'Sent money to you by mistake' refund request",
+        "A stranger claims to have paid you by mistake and asks for it back. The 'payment' is "
+        "often a fake screenshot or a collect request. Check your bank balance, not the message.",
+        _r(
+            r"\b(sent|transferred|paid|credited)\b.{0,40}\b(by mistake|mistakenly|wrongly|"
+            r"accidentally)\b|\b(return|refund|send back)\b.{0,30}\b(money|amount|payment)\b.{0,30}"
+            r"\b(mistake|wrong(ly)?)\b"
+        ),
+        0.35,
+        {"financial.upi": 1.0},
+    ),
+    Rule(
+        "sextortion",
+        "Threat to leak private photos or videos",
+        "Blackmail with intimate video calls or morphed photos. Do not pay; save evidence and "
+        "report at cybercrime.gov.in or 1930. Paying leads to more demands.",
+        _r(
+            r"\b(video|photos?|pictures?|recording|clip)\b.{0,50}\b(viral|leak\w*|upload\w*|"
+            r"send (it )?to (your )?(family|friends|contacts|relatives))\b|\b(nude|obscene|"
+            r"intimate|morphed)\s+(video|photos?|pictures?|call)\b"
+        ),
+        0.55,
+        {"other.extortion": 1.0},
+        severity="critical",
+    ),
+    Rule(
+        "money_mule",
+        "Offer to rent your bank account or SIM",
+        "Lending your bank account, UPI ID or SIM for a commission makes you a money mule. "
+        "Accounts used this way are frozen and the holder can face criminal charges.",
+        _r(
+            r"\b(rent|sell|lend|give|provide)\b.{0,25}\b(your )?(bank account|savings account|"
+            r"current account|upi id|sim card|atm card)\b.{0,50}\b(earn|commission|per month|"
+            r"monthly|₹|rs\.?|income)\b|\baccount (on|for) rent\b"
+        ),
+        0.5,
+        {"financial.money_mule": 1.0},
+        severity="high",
+    ),
+    Rule(
+        "insurance_bonus",
+        "Insurance bonus or lapsed-policy fee",
+        "Callers claiming a policy bonus or refund is waiting ask for a 'processing' or 'GST' "
+        "payment first. Insurers pay bonuses without upfront fees.",
+        _r(
+            r"\b(policy|lic|insurance)\b.{0,50}\b(bonus|maturity|lapsed|refund)\b.{0,50}\b(pay|"
+            r"fee|charges?|deposit|gst)\b"
+        ),
+        0.35,
+        {"financial.advance_fee": 1.0},
+    ),
+    Rule(
+        "hinglish_threat",
+        "Account, SIM or power 'will be closed' (Hinglish)",
+        "Threats such as 'aapka account band ho jayega' are the same block-or-suspend lure in "
+        "Hinglish.",
+        _r(
+            r"\b(account|khata|sim|card|bijli|light|connection|number)\b.{0,40}\b(band|block|bandh|"
+            r"cut|kat)\b\s*(ho\s*|kar\s*)?(jayega|jaega|jayegi|diya jayega|di jayegi|denge|dege)\b"
+        ),
+        0.32,
+        {"financial.banking": 0.6, "other.utility": 0.4},
+    ),
+    Rule(
+        "hinglish_otp",
+        "OTP or PIN requested (Hinglish)",
+        "'OTP bata dijiye' or 'PIN bhejo' is a request for your one-time password or PIN. Never "
+        "share it.",
+        _r(
+            r"\b(otp|pin|cvv|password)\b.{0,25}\b(bata\s?(o|iye|dijiye|de|dein|do)|bhej\s?(o|iye|"
+            r"dijiye|de|do)|share kar\s?(o|iye|dijiye|de|do)|de do)\b"
+        ),
+        0.45,
+        {"communication.credential_theft": 1.0},
+        negatable=True,
+        severity="high",
     ),
 ]
 
