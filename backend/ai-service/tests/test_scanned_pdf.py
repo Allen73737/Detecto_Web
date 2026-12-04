@@ -61,3 +61,44 @@ def test_extract_pdf_reports_rendered_pages(monkeypatch: pytest.MonkeyPatch) -> 
     assert res["rendered_pages"] == 1
     assert res["image_ocr"][0]["source"] == "rendered page 1"
     assert "registration" in res["image_ocr"][0]["text"]
+
+
+def _multi_page_pdf(n: int) -> bytes:
+    pages = [Image.new("RGB", (620, 877), "white") for _ in range(n)]
+    buf = io.BytesIO()
+    pages[0].save(buf, format="PDF", resolution=75, save_all=True, append_images=pages[1:])
+    return buf.getvalue()
+
+
+def _fake_ocr(text: str) -> Any:
+    def fake(data: bytes, max_pixels: int) -> dict[str, Any]:
+        return {"ok": True, "ocr": {"text": text, "meanConfidence": 0.9, "engine": "t"}, "qr": []}
+
+    return fake
+
+
+def test_render_pdf_page_reads_a_later_page(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(extractors, "extract_image", _fake_ocr("page text"))
+    page = extractors.render_pdf_page(_multi_page_pdf(3), 2, 1_000_000)
+    assert page is not None
+    assert page["source"] == "rendered page 3"
+    assert page["text"] == "page text"
+    assert extractors.render_pdf_page(_multi_page_pdf(3), 7, 1_000_000) is None
+
+
+def test_pipeline_ocrs_extra_scanned_pages_up_to_cap(
+    monkeypatch: pytest.MonkeyPatch, settings: Any
+) -> None:
+    from app.pipeline import run_pipeline
+
+    ocr = _fake_ocr("Pay the registration fee now")
+
+    def rendered_only(data: bytes, max_pixels: int) -> dict[str, Any]:
+        # Embedded page images (JPEG) are unreadable here, so only the renderer (PNG) helps.
+        return ocr(data, max_pixels) if data.startswith(b"\x89PNG") else {"ok": False}
+
+    monkeypatch.setattr(extractors, "extract_image", rendered_only)
+    settings.max_ocr_pages = 3
+    rep = run_pipeline(settings, None, [("scan.pdf", _multi_page_pdf(5))])
+    assert rep.technical.module_outputs["pdf.ocr_pages:in-1"] == {"read": 3, "total": 5}
+    assert any("only the first 3" in lim for lim in rep.limitations)

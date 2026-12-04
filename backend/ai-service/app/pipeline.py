@@ -363,6 +363,8 @@ def _extract(ctx: AnalysisContext, item: Item) -> list[tuple[str, bytes]]:
                 item.status = "unreadable" if not res.get("markers") else "partial"
                 ctx.limit(f"'{item.name}': {res.get('error', 'PDF unreadable')}.")
                 return []
+            if res.get("rendered_pages"):
+                _ocr_more_pages(ctx, item, res)
             ocr_texts = [o["text"] for o in res.get("image_ocr", []) if o.get("text")]
             item.text = res.get("text", "") + ("\n" + "\n".join(ocr_texts) if ocr_texts else "")
             item.urls = list(dict.fromkeys(res.get("links", [])))
@@ -473,6 +475,37 @@ def _extract(ctx: AnalysisContext, item: Item) -> list[tuple[str, bytes]]:
         item.status = "unreadable"
         ctx.limit(f"'{item.name}' could not be analysed: {exc}.")
     return []
+
+
+def _ocr_more_pages(ctx: AnalysisContext, item: Item, res: dict[str, Any]) -> None:
+    """Scanned PDF: OCR pages 2..max_ocr_pages, one isolated parse per page, within a budget."""
+    s = ctx.settings
+    assert item.data is not None  # noqa: S101 - guarded by caller
+    total = int(res.get("pages") or 0)
+    wanted = min(total, max(1, s.max_ocr_pages))
+    started = time.perf_counter()
+    done = int(res["rendered_pages"])
+    runner = get_runner()
+    for index in range(1, wanted):
+        if time.perf_counter() - started > s.ocr_total_budget_s:
+            break
+        try:
+            page = runner.run(
+                ex.render_pdf_page, item.data, index, s.max_image_pixels, timeout=s.parse_timeout_s
+            )
+        except (ParseTimeout, ParseCrashed):
+            ctx.limit(f"'{item.name}': OCR of page {index + 1} did not finish in time.")
+            break
+        done = index + 1
+        if page is not None:
+            res["image_ocr"].append(page)
+    res["rendered_pages"] = done
+    ctx.output("pdf.ocr_pages", item.id, {"read": done, "total": total})
+    if total > done:
+        ctx.limit(
+            f"'{item.name}' is a scanned document with {total} pages; only the first {done} "
+            "were read with OCR. The rest were not analysed."
+        )
 
 
 def _correlate(ctx: AnalysisContext, items: list[Item]) -> None:

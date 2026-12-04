@@ -145,22 +145,62 @@ def render_pdf_pages(data: bytes, pages: int, max_pixels: int) -> list[dict[str,
         return []
     try:
         for i in range(min(pages, len(doc))):
-            try:
-                w, h = doc[i].get_size()  # PDF points (1/72 inch)
-                budget = min(max_pixels, RENDER_MAX_PIXELS)
-                scale = min(150 / 72, (budget / max(w * h, 1.0)) ** 0.5)
-                pil = doc[i].render(scale=max(scale, 0.5)).to_pil()
-                buf = io.BytesIO()
-                pil.convert("RGB").save(buf, format="PNG")
-                res = extract_image(buf.getvalue(), max_pixels)
-                if res.get("ok"):
-                    res["source"] = f"rendered page {i + 1}"
-                    results.append(res)
-            except Exception:  # noqa: BLE001, S112 - skip pages PDFium cannot render
-                continue
+            res = _render_one(doc, i, max_pixels)
+            if res is not None:
+                results.append(res)
     finally:
         doc.close()
     return results
+
+
+def _render_one(doc: Any, index: int, max_pixels: int) -> dict[str, Any] | None:
+    try:
+        w, h = doc[index].get_size()  # PDF points (1/72 inch)
+        budget = min(max_pixels, RENDER_MAX_PIXELS)
+        scale = min(150 / 72, (budget / max(w * h, 1.0)) ** 0.5)
+        pil = doc[index].render(scale=max(scale, 0.5)).to_pil()
+        buf = io.BytesIO()
+        pil.convert("RGB").save(buf, format="PNG")
+        res = extract_image(buf.getvalue(), max_pixels)
+    except Exception:  # noqa: BLE001 - skip pages PDFium cannot render
+        return None
+    if not res.get("ok"):
+        return None
+    res["source"] = f"rendered page {index + 1}"
+    return res
+
+
+def render_pdf_page(data: bytes, index: int, max_pixels: int) -> dict[str, Any] | None:
+    """Rasterise and OCR one page (0-based) of a scanned PDF, in OCR-summary form.
+
+    Called once per extra page, each in its own isolated, time-limited parse, so a slow page
+    cannot consume the whole document's budget. Returns None if the page cannot be read.
+    """
+    try:
+        import pypdfium2 as pdfium
+    except ImportError:
+        return None
+    try:
+        doc = pdfium.PdfDocument(data)
+    except Exception:  # noqa: BLE001 - malformed or encrypted documents
+        return None
+    try:
+        if index >= len(doc):
+            return None
+        res = _render_one(doc, index, max_pixels)
+    finally:
+        doc.close()
+    return ocr_summary(res) if res is not None else None
+
+
+def ocr_summary(r: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "text": r["ocr"]["text"],
+        "meanConfidence": r["ocr"]["meanConfidence"],
+        "engine": r["ocr"]["engine"],
+        "qr": r["qr"],
+        "source": r.get("source", "embedded image"),
+    }
 
 
 def extract_pdf(data: bytes, max_pages: int, max_pixels: int) -> dict[str, Any]:
@@ -218,17 +258,7 @@ def extract_pdf(data: bytes, max_pages: int, max_pixels: int) -> dict[str, Any]:
             rendered = render_pdf_pages(data, min(1, len(reader.pages)), max_pixels)
             out["rendered_pages"] = len(rendered)
             images_ocr.extend(rendered)
-        out["image_ocr"] = [
-            {
-                "text": r["ocr"]["text"],
-                "meanConfidence": r["ocr"]["meanConfidence"],
-                "engine": r["ocr"]["engine"],
-                "qr": r["qr"],
-                "source": r.get("source", "embedded image"),
-            }
-            for r in images_ocr
-            if r.get("ocr")
-        ]
+        out["image_ocr"] = [ocr_summary(r) for r in images_ocr if r.get("ocr")]
         out["ok"] = True
     except (PdfReadError, ValueError, KeyError, TypeError, OSError) as exc:
         out["error"] = f"PDF could not be parsed ({type(exc).__name__})"

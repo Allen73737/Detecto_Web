@@ -55,6 +55,10 @@ class Settings(BaseSettings):
     max_pdf_pages: int = 50
     max_image_pixels: int = 40_000_000
     parse_timeout_s: float = 45.0
+    # Scanned PDFs: page 1 is OCR'd during extraction; pages 2..N each get their own isolated
+    # parse, stopping once the total OCR time passes the budget.
+    max_ocr_pages: int = 3
+    ocr_total_budget_s: float = 90.0
 
     models_dir: Path = SERVICE_ROOT / "models"
 

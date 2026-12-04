@@ -99,6 +99,9 @@ Render/Vercel/Cloudflare configs, demo script and samples. Numbers: `docs/testin
 - **Scanned PDFs**: when a PDF has almost no text layer and no readable embedded images, page 1 is
   rendered with pypdfium2 (≤ 150 DPI, ≤ 2 MP) and read with OCR. Measured here: ≈ 18 s with a warm
   OCR engine, ≈ 55 s cold. Unit tests mock OCR; one real end-to-end run read the test page correctly.
+  Pages 2..N (default `DETECTO_MAX_OCR_PAGES=3`) are then OCR'd one page per isolated, time-limited
+  parse, stopping once `DETECTO_OCR_TOTAL_BUDGET_S` (default 90 s) is spent; unread pages are listed
+  as a limitation. Unit tests mock OCR.
 - **Breached-password check** (Safety → Accounts): k-anonymity against the free, keyless Have I Been
   Pwned range API. The browser hashes the password (SHA-1) and sends only the first 5 hex characters
   to the gateway (POST, so it is not in URLs/logs), which proxies the request. Flag
@@ -126,7 +129,7 @@ Render/Vercel/Cloudflare configs, demo script and samples. Numbers: `docs/testin
 
 ## Planned (not built)
 Fine-tuned DistilBERT text model; calibrated fraud-probability model (needs labelled fraud
-outcomes); OCR of scanned PDF pages beyond page 1; organisations/multi-tenancy; email-address
+outcomes); organisations/multi-tenancy; email-address
 breach lookup (HIBP's email API needs a paid key); Safari extension; Redis-backed shared rate
 limits for multi-instance deployments; ClamAV.
 
