@@ -2,6 +2,7 @@
 threat intelligence. All fetching goes through the SSRF guard."""
 
 import re
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import asdict
 from typing import Any
 
@@ -10,13 +11,16 @@ import httpx
 from app.core.context import AnalysisContext, Signal
 from app.modules import favicon as fav
 from app.modules import threat_intel as ti
-from app.modules.domain import domain_intel
+from app.modules.domain import DomainIntel, domain_intel
 from app.modules.url_features import BRANDS, UrlFeatures, url_features
 from app.recognition.entities import registered_domain
 from app.security.safe_fetch import safe_fetch
 from app.security.ssrf_guard import SSRFBlocked, validate_url
 
 LEX_SOURCE = "Detecto URL lexical analysis"
+# Shared pool for background domain lookups (separate from the per-message URL pool, so a
+# URL worker waiting on a lookup can never starve the pool it is waiting on).
+_NET = ThreadPoolExecutor(max_workers=8, thread_name_prefix="net")
 MAX_URLS = 10
 
 
@@ -440,6 +444,14 @@ def analyze_url(
         ctx.output("url", input_id, out)
         return
 
+    # Domain intelligence (DNS, RDAP, TLS) runs in the background while the page is fetched:
+    # both are network waits, so overlapping them roughly halves the time a link check takes.
+    intel_future: Future[DomainIntel] | None = None
+    if not f.is_ip_host and depth == 0:
+        ctx.transmit("DNS resolver", "domain name (A/MX/TXT records)")
+        ctx.transmit("rdap.org (registration data)", "registered domain name and host IP")
+        intel_future = _NET.submit(domain_intel, f.host, timeout=min(4.0, s.fetch_timeout_s))
+
     ctx.transmit(
         f"Target website ({f.host})",
         "HTTP GET of the submitted URL (no cookies, no JavaScript, redirects re-checked)",
@@ -488,13 +500,12 @@ def analyze_url(
             analyze_url(ctx, res.final_url, input_id, modality, depth=1)
     if res.status and res.body and "html" in res.content_type.lower():
         out["page"] = _page_checks(ctx, res.body, final_host, input_id, modality)
-        out["favicon"] = _favicon_checks(ctx, res.body, res.final_url, input_id, modality)
+        with ctx.timed("url.favicon"):
+            out["favicon"] = _favicon_checks(ctx, res.body, res.final_url, input_id, modality)
 
-    if not f.is_ip_host and depth == 0:
-        ctx.transmit("DNS resolver", "domain name (A/MX/TXT records)")
-        ctx.transmit("rdap.org (registration data)", "registered domain name and host IP")
-        with ctx.timed("url.domain_intel"):
-            info = domain_intel(f.host, timeout=min(4.0, s.fetch_timeout_s))
+    if intel_future is not None:
+        with ctx.timed("url.domain_intel_wait"):
+            info = intel_future.result()
         out["domain"] = info.to_dict()
         for err in info.errors:
             ctx.limit(f"{f.registered_domain}: {err}.")
@@ -545,5 +556,11 @@ def analyze_url(
 def analyze_urls(ctx: AnalysisContext, urls: list[str], input_id: str, modality: str) -> None:
     if len(urls) > MAX_URLS:
         ctx.limit(f"{len(urls)} URLs found in {input_id}; only the first {MAX_URLS} were analysed.")
-    for url in urls[:MAX_URLS]:
-        analyze_url(ctx, url, input_id, modality)
+    batch = urls[:MAX_URLS]
+    if len(batch) == 1:
+        analyze_url(ctx, batch[0], input_id, modality)
+        return
+    # Several links in one message are checked concurrently (each is mostly network waiting).
+    with ThreadPoolExecutor(max_workers=4, thread_name_prefix="url") as pool:
+        for fut in [pool.submit(analyze_url, ctx, u, input_id, modality) for u in batch]:
+            fut.result()

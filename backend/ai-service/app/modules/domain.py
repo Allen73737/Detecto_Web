@@ -7,6 +7,7 @@ Results are cached (TTL) to respect upstream rate limits.
 import socket
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from typing import Any
@@ -134,7 +135,8 @@ def domain_intel(
             info.errors.append("DNS lookup failed")
         else:
             info.a_records, info.resolves = system, bool(system)
-    if dns_ok:
+
+    def mail_records() -> None:
         try:
             info.mx_records = sorted({rr.to_text() for rr in r.resolve(reg, "MX")})[:5]
         except dns.exception.DNSException:
@@ -145,32 +147,47 @@ def domain_intel(
         info.has_dmarc = (
             None if dmarc is None else any(t.lower().startswith("v=dmarc1") for t in dmarc)
         )
-    else:
-        info.errors.append("MX/SPF/DMARC records not checked (DNS resolver unreachable)")
 
-    try:
-        rd = rdap_domain(reg, timeout)
-        if rd.get("registration"):
-            info.registration_date = rd["registration"]
-            reg_dt = datetime.fromisoformat(str(rd["registration"]).replace("Z", "+00:00"))
-            info.age_days = round((datetime.now(UTC) - reg_dt).total_seconds() / 86400, 1)
-        info.registrar = rd.get("registrar")
-        info.rdap_source = rd.get("source")
-    except (httpx.HTTPError, ValueError, KeyError) as exc:
-        info.errors.append(f"RDAP lookup failed ({type(exc).__name__})")
+    def registration() -> None:
+        try:
+            rd = rdap_domain(reg, timeout)
+            if rd.get("registration"):
+                info.registration_date = rd["registration"]
+                reg_dt = datetime.fromisoformat(str(rd["registration"]).replace("Z", "+00:00"))
+                info.age_days = round((datetime.now(UTC) - reg_dt).total_seconds() / 86400, 1)
+            info.registrar = rd.get("registrar")
+            info.rdap_source = rd.get("source")
+        except (httpx.HTTPError, ValueError, KeyError) as exc:
+            info.errors.append(f"RDAP lookup failed ({type(exc).__name__})")
 
     public_ips = [ip for ip in info.a_records if not is_blocked_ip(ip)]
-    if public_ips:
+
+    def hosting() -> None:
         try:
             net = rdap_ip(public_ips[0], timeout)
             info.hosting_network, info.hosting_country = net.get("name"), net.get("country")
         except (httpx.HTTPError, ValueError, KeyError) as exc:
             info.errors.append(f"IP RDAP lookup failed ({type(exc).__name__})")
-    if with_tls and info.resolves:
+
+    def tls() -> None:
         try:
             info.tls = asdict(tls_probe(domain, timeout))
         except SSRFBlocked as exc:
             info.tls = {"ok": False, "error": str(exc)}
+
+    # The remaining lookups are independent network waits: run them together.
+    tasks = [registration]
+    if dns_ok:
+        tasks.append(mail_records)
+    else:
+        info.errors.append("MX/SPF/DMARC records not checked (DNS resolver unreachable)")
+    if public_ips:
+        tasks.append(hosting)
+    if with_tls and info.resolves:
+        tasks.append(tls)
+    with ThreadPoolExecutor(max_workers=len(tasks), thread_name_prefix="intel") as pool:
+        for fut in [pool.submit(t) for t in tasks]:
+            fut.result()
     with _lock:
         _cache[key] = (time.time(), info)
     return info
