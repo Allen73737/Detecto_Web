@@ -5,6 +5,7 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { useInstallPrompt } from '@/hooks/useInstallPrompt';
 import { toggleTheme, useTheme } from '@/hooks/useTheme';
+import { preloadPath } from '@/lib/preload';
 import { cn } from '@/lib/utils';
 import { openPalette } from './CommandPalette';
 import { LogoMark, Wordmark } from './Logo';
@@ -110,7 +111,11 @@ export function Header() {
               key={to}
               to={to}
               end={to === '/'}
-              onPointerEnter={() => setHovered(to)}
+              onPointerEnter={() => {
+                setHovered(to);
+                preloadPath(to);
+              }}
+              onFocus={() => preloadPath(to)}
               className={({ isActive }) =>
                 cn(
                   'relative rounded-lg px-4 py-2 text-[15px] font-medium tracking-[-0.01em] transition-[color,background-color,transform] duration-200 active:scale-95',

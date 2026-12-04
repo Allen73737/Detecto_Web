@@ -1,6 +1,7 @@
 import { lazy, Suspense, type ReactNode } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import { Shell } from '@/components/layout/Shell';
+import { load } from '@/lib/preload';
 import { About } from '@/routes/About';
 import { Faq } from '@/routes/Faq';
 import { History } from '@/routes/History';
@@ -11,22 +12,36 @@ import { Share } from '@/routes/Share';
 import { Terms } from '@/routes/Terms';
 
 // Heavy routes load on demand so the scanner-first home page ships a small bundle.
-const Admin = lazy(() => import('@/routes/Admin').then((m) => ({ default: m.Admin })));
-const CaseDetail = lazy(() =>
-  import('@/routes/CaseDetail').then((m) => ({ default: m.CaseDetail })),
+const Admin = lazy(() =>
+  load('/admin').then((m) => ({ default: (m as typeof import('@/routes/Admin')).Admin })),
 );
-const Cases = lazy(() => import('@/routes/Cases').then((m) => ({ default: m.Cases })));
+const CaseDetail = lazy(() =>
+  load('/case').then((m) => ({ default: (m as typeof import('@/routes/CaseDetail')).CaseDetail })),
+);
+const Cases = lazy(() =>
+  load('/cases').then((m) => ({ default: (m as typeof import('@/routes/Cases')).Cases })),
+);
 const Developers = lazy(() =>
-  import('@/routes/Developers').then((m) => ({ default: m.Developers })),
+  load('/developers').then((m) => ({
+    default: (m as typeof import('@/routes/Developers')).Developers,
+  })),
 );
 const Intelligence = lazy(() =>
-  import('@/routes/Intelligence').then((m) => ({ default: m.Intelligence })),
+  load('/intelligence').then((m) => ({
+    default: (m as typeof import('@/routes/Intelligence')).Intelligence,
+  })),
 );
-const Report = lazy(() => import('@/routes/Report').then((m) => ({ default: m.Report })));
-const Scan = lazy(() => import('@/routes/Scan').then((m) => ({ default: m.Scan })));
-const SafetyHub = lazy(() => import('@/routes/Safety').then((m) => ({ default: m.SafetyHub })));
+const Report = lazy(() =>
+  load('/report').then((m) => ({ default: (m as typeof import('@/routes/Report')).Report })),
+);
+const Scan = lazy(() =>
+  load('/scan').then((m) => ({ default: (m as typeof import('@/routes/Scan')).Scan })),
+);
+const SafetyHub = lazy(() =>
+  load('/safety').then((m) => ({ default: (m as typeof import('@/routes/Safety')).SafetyHub })),
+);
 const SafetyCenter = lazy(() =>
-  import('@/routes/Safety').then((m) => ({ default: m.SafetyCenter })),
+  load('/safety').then((m) => ({ default: (m as typeof import('@/routes/Safety')).SafetyCenter })),
 );
 
 function page(el: ReactNode) {

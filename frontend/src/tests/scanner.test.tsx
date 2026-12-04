@@ -2,7 +2,8 @@ import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { ProgressStages } from '@/components/scanner/ProgressStages';
-import { clipboardFiles, Scanner } from '@/components/scanner/Scanner';
+import { clipboardFiles } from '@/components/scanner/clipboard';
+import { Scanner } from '@/components/scanner/Scanner';
 import { renderWithProviders } from './render';
 
 describe('Scanner', () => {

@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
 import { RotateCcw, ShieldCheck } from 'lucide-react';
 import { useEffect, useRef } from 'react';
@@ -66,12 +66,13 @@ export function Scan() {
   const caseId = params.get('case');
   const navigate = useNavigate();
   const handled = useRef(false);
+  const qc = useQueryClient();
 
   const { data, error } = useQuery({
     queryKey: ['scan', id],
     queryFn: () => api.scan(id),
     refetchInterval: (q) =>
-      q.state.data && ['done', 'failed'].includes(q.state.data.status) ? false : 700,
+      q.state.data && ['done', 'failed'].includes(q.state.data.status) ? false : 400,
     retry: 2,
   });
 
@@ -82,6 +83,8 @@ export function Scan() {
     void (async () => {
       try {
         const report = await api.report(reportId);
+        // Hand the report to the report page so it renders at once, without a second request.
+        qc.setQueryData(['report', reportId], report);
         addHistory({
           reportId,
           scanId: id,
@@ -101,7 +104,7 @@ export function Scan() {
         navigate(caseId ? `/cases/${caseId}` : `/report/${reportId}`, { replace: true });
       }
     })();
-  }, [data, id, caseId, navigate]);
+  }, [data, id, caseId, navigate, qc]);
 
   const failed = data?.status === 'failed';
 

@@ -2,6 +2,7 @@ import express, { type Express } from 'express';
 import { pinoHttp } from 'pino-http';
 import type { Env } from './config/env.js';
 import type { Logger } from './config/logger.js';
+import { compressJson } from './middleware/compressJson.js';
 import { errorHandler, notFound } from './middleware/errorHandler.js';
 import { analyzeLimiter, fairUseLimiter, pollLimiter } from './middleware/rateLimit.js';
 import { requestId } from './middleware/requestId.js';
@@ -57,6 +58,7 @@ export function createApp(deps: AppDeps): Express & { ctx: Ctx } {
     }),
   );
   app.use(securityHeaders());
+  app.use(compressJson());
   app.use(strictCors(env.corsOrigins));
   app.use(express.json({ limit: '200kb' }));
   app.use(sessionMiddleware);

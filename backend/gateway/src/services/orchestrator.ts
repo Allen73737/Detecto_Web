@@ -19,6 +19,7 @@ export interface StartScanInput {
 }
 
 const POLL_MS = 400;
+const FIRST_POLL_MS = 100;
 const MAX_POLL_ERRORS = 5;
 
 export interface Orchestrator {
@@ -94,7 +95,10 @@ export function createOrchestrator(deps: {
       let pollErrors = 0;
       for (;;) {
         if (Date.now() - started > env.SCAN_TIMEOUT_MS) throw new Error('scan timed out');
-        await new Promise((r) => setTimeout(r, POLL_MS * (1 + pollErrors)));
+        // First check comes quickly: repeat submissions are answered from the AI result cache.
+        const wait =
+          lastSeen === '' && pollErrors === 0 ? FIRST_POLL_MS : POLL_MS * (1 + pollErrors);
+        await new Promise((r) => setTimeout(r, wait));
         let job: Awaited<ReturnType<AiClient['getJob']>>;
         try {
           job = await ai.getJob(jobId);

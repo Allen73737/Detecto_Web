@@ -158,6 +158,19 @@ Render/Vercel/Cloudflare configs, demo script and samples. Numbers: `docs/testin
   fetched only from the page's own site (declared in external transmissions), bitmap only, ≤ 100 KB.
   Live run on three ordinary sites: icons hashed, no false matches. **Not yet seen on a real
   phishing page.**
+- **Speed pass (measured on this machine)**:
+  - Link checks overlap the page fetch with domain lookups, and DNS/RDAP/TLS run in parallel;
+    several links in one message are checked concurrently. python.org: 15.1 s -> 7.1 s; github.com
+    5.9 s; same domain-age and TLS results.
+  - Repeat submissions come from the result cache: the sample scam screenshot 7.0 s -> 1.7 s end
+    to end (live stack, including a slow shell polling loop).
+  - Gateway first status poll after 100 ms (was 400 ms); text checks in the live smoke test now
+    finish in about 0.35 s (were about 0.65 s).
+  - JSON responses are Brotli/gzip-compressed with Node's built-in zlib: a live report 12.8 KB ->
+    3.9 KB.
+  - Browser: the scan page hands the fetched report to the report page (no second request), polls
+    every 400 ms (was 700 ms), route chunks preload on idle, nav hover/focus and on submit (skipped
+    on data-saver / 2G), queries stay fresh for 30 s, and an unused italic font file set was dropped.
 
 ## Not verified on this machine (honest gaps)
 - **Playwright end-to-end suite** (`frontend/e2e/`): written, but every browser (installed Chrome,
@@ -173,8 +186,9 @@ Render/Vercel/Cloudflare configs, demo script and samples. Numbers: `docs/testin
 - **Browser extension in a browser**: not side-loaded in Chrome/Firefox here.
 
 ## Targets not met (measured)
-- Multimodal under ~4 s: **not met** for images (OCR ≈ 18–36 s on this CPU) and for URLs that need
-  live DNS/RDAP/TLS (≈ 5–24 s here). Text and documents are well under target.
+- Multimodal under ~4 s: **not met** for first-time images (OCR ≈ 7–36 s on this CPU) and for URLs
+  that need live DNS/RDAP/TLS (≈ 6–7 s here after parallelising, was ≈ 15 s). Repeat submissions
+  (result cache), text and documents are under target.
 - 50 concurrent scans: all 50 succeeded, but p50 end-to-end latency rose to ≈ 23 s (single AI
   process, 4 scan threads, 2-core CPU).
 

@@ -8,8 +8,10 @@ import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { ErrorNote } from '@/components/ui/primitives';
 import { api } from '@/lib/api';
+import { preloadPath } from '@/lib/preload';
 import { cn } from '@/lib/utils';
 import { MAX_FILE_MB, MAX_FILES } from './DropZone';
+import { clipboardFiles } from './clipboard';
 import { FileList } from './FileList';
 
 export const MAX_TEXT = 10_000;
@@ -67,20 +69,6 @@ function RotatingPrompt({ large }: { large: boolean }) {
       </AnimatePresence>
     </span>
   );
-}
-
-/** Files on the clipboard (a copied screenshot), named so the file list reads clearly. */
-export function clipboardFiles(data: DataTransfer | null): File[] {
-  if (!data) return [];
-  const stamp = new Date().toISOString().slice(11, 19).replace(/:/g, '');
-  return Array.from(data.files).map((f, i) => {
-    const generic = !f.name || /^image\.(png|jpe?g|gif|webp)$/i.test(f.name);
-    if (!generic) return f;
-    const ext = (f.type.split('/')[1] ?? 'png').replace('jpeg', 'jpg');
-    return new File([f], `pasted-screenshot-${stamp}${i ? `-${i + 1}` : ''}.${ext}`, {
-      type: f.type,
-    });
-  });
 }
 
 /** The universal scanner: paste anything and/or drop files. No type selection. */
@@ -162,7 +150,10 @@ export function Scanner({
       transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
       onSubmit={(e) => {
         e.preventDefault();
-        if (canSubmit) mutation.mutate();
+        if (!canSubmit) return;
+        preloadPath('/scan'); // fetch the progress and report pages while uploading
+        preloadPath('/report');
+        mutation.mutate();
       }}
       onPaste={(e) => {
         // Ctrl+V of a copied screenshot attaches it; pasted text behaves as usual.
