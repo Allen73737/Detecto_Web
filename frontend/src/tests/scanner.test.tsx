@@ -84,4 +84,14 @@ describe('ProgressStages', () => {
     expect(screen.getByText('Analysing').closest('li')).toHaveAttribute('aria-current', 'step');
     expect(screen.getByText(/Recognising content/).textContent).toContain('complete');
   });
+
+  it('shows what the active step is doing, politely announced', () => {
+    renderWithProviders(
+      <ProgressStages stage="extracting" progress={0.3} detail="Reading page 2 of 3 with OCR" />,
+    );
+    const note = screen.getByRole('status');
+    expect(note).toHaveTextContent('Reading page 2 of 3 with OCR');
+    expect(note).toHaveAttribute('aria-live', 'polite');
+    expect(note.closest('li')).toHaveAttribute('aria-current', 'step');
+  });
 });

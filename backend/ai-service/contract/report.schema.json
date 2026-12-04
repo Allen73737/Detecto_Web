@@ -294,6 +294,19 @@
     },
     "JobStatus": {
       "properties": {
+        "detail": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Short user-facing note on the current step, e.g. 'Reading page 2 of 3 with OCR'. Never contains submitted content.",
+          "title": "Detail"
+        },
         "error": {
           "anyOf": [
             {

@@ -138,6 +138,10 @@ Render/Vercel/Cloudflare configs, demo script and samples. Numbers: `docs/testin
   points, e-challan/FASTag, SIM swap, wrong-transfer refunds, sextortion, money mules, insurance
   bonus fees, Hinglish threats and OTP requests) and two new categories (sextortion, money mule)
   with specific advice. 24 tests, including benign look-alikes.
+- **Live step notes**: the scan page shows what the active step is doing ("Opening PDF 1 of 2",
+  "Reading page 2 of 3 with OCR", "Checking 3 link(s)"), announced politely to screen readers. Notes
+  use generic labels, never file names or content. The gateway now persists every progress change,
+  not only stage changes, so the bar moves within long stages.
 
 ## Not verified on this machine (honest gaps)
 - **Playwright end-to-end suite** (`frontend/e2e/`): written, but every browser (installed Chrome,

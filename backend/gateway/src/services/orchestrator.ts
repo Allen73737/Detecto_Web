@@ -90,7 +90,7 @@ export function createOrchestrator(deps: {
         { text: input.text, files: input.files, blocklist, retentionHours: env.RETENTION_HOURS },
         input.requestId,
       );
-      let lastStage = '';
+      let lastSeen = '';
       let pollErrors = 0;
       for (;;) {
         if (Date.now() - started > env.SCAN_TIMEOUT_MS) throw new Error('scan timed out');
@@ -105,12 +105,15 @@ export function createOrchestrator(deps: {
           metrics.inc('poll_retry');
           continue;
         }
-        if (job.stage !== lastStage) {
-          lastStage = job.stage;
+        // Persist any visible change (stage, progress or step note) so the UI stays live.
+        const seen = `${job.stage}|${job.progress.toFixed(2)}|${job.detail ?? ''}`;
+        if (seen !== lastSeen) {
+          lastSeen = seen;
           await store.scans.update(scan.id, {
             status: job.status === 'done' ? 'reporting' : job.status,
             stage: job.stage === 'done' ? 'reporting' : job.stage,
             progress: job.progress,
+            detail: job.detail ? job.detail.slice(0, 120) : null,
           });
         }
         if (job.status === 'failed') throw new Error(job.error ?? 'analysis failed');
@@ -129,6 +132,7 @@ export function createOrchestrator(deps: {
             status: 'done',
             stage: 'done',
             progress: 1,
+            detail: null,
             reportId: report.id,
           });
           await bumpAggregates(report);

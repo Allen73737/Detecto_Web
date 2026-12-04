@@ -79,6 +79,7 @@ def get_job(job_id: str, _s: Auth) -> JobStatus:
         status=job.stage,
         stage=job.stage,
         progress=job.progress,
+        detail=job.detail,
         report=job.report,
         error=job.error,
     )

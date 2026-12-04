@@ -115,3 +115,30 @@ def test_pipeline_reports_unread_pages_of_image_scanned_pdf(
     lims = " ".join(rep.limitations)
     assert "embedded page images were extracted and read with OCR" in lims
     assert "only images on the first 2 were read" in lims
+
+
+def test_progress_notes_name_pages_not_content(
+    monkeypatch: pytest.MonkeyPatch, settings: Any
+) -> None:
+    from app.pipeline import run_pipeline
+
+    def rendered_only(data: bytes, max_pixels: int) -> dict[str, Any]:
+        ok = data.startswith(b"\x89PNG")
+        return _fake_ocr("secret 9876543210")(data, max_pixels) if ok else {"ok": False}
+
+    monkeypatch.setattr(extractors, "extract_image", rendered_only)
+    settings.max_ocr_pages = 3
+    seen: list[tuple[str, float, str | None]] = []
+    run_pipeline(
+        settings,
+        None,
+        [("private-name.pdf", _multi_page_pdf(3))],
+        progress=lambda stage, p, detail=None: seen.append((stage, p, detail)),
+    )
+    notes = [d for _s, _p, d in seen if d]
+    assert "Opening PDF 1 of 1" in notes
+    assert "Reading page 2 of 3 with OCR" in notes
+    assert "Reading page 3 of 3 with OCR" in notes
+    assert not any("private-name" in n or "9876543210" in n for n in notes)
+    ps = [p for _s, p, _d in seen]
+    assert ps == sorted(ps)  # progress never goes backwards

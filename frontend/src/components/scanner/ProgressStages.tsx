@@ -12,7 +12,16 @@ export const STAGES: { id: ScanStage; label: string; hint: string }[] = [
 ];
 
 /** Real progress from the scan status endpoint; no simulated timers. */
-export function ProgressStages({ stage, progress }: { stage: ScanStage; progress: number }) {
+export function ProgressStages({
+  stage,
+  progress,
+  detail = null,
+}: {
+  stage: ScanStage;
+  progress: number;
+  /** What the service is doing right now within the active stage. */
+  detail?: string | null;
+}) {
   const failed = stage === 'failed';
   const currentIdx = stage === 'done' ? STAGES.length : STAGES.findIndex((s) => s.id === stage);
   const pct = Math.max(4, progress * 100);
@@ -117,7 +126,17 @@ export function ProgressStages({ stage, progress }: { stage: ScanStage; progress
                     ({state === 'done' ? 'complete' : state === 'active' ? 'in progress' : state})
                   </span>
                 </p>
-                <p className="text-[13px] text-muted-foreground">{s.hint}</p>
+                {state === 'active' && detail ? (
+                  <p
+                    className="text-[13px] font-medium text-primary"
+                    role="status"
+                    aria-live="polite"
+                  >
+                    {detail}…
+                  </p>
+                ) : (
+                  <p className="text-[13px] text-muted-foreground">{s.hint}</p>
+                )}
               </div>
             </li>
           );

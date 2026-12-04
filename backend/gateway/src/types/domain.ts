@@ -20,6 +20,8 @@ export interface ScanDoc extends BaseDoc {
   status: ScanStatus;
   stage: ScanStatus;
   progress: number;
+  /** Short user-facing note on the current step (never submitted content). */
+  detail?: string | null;
   reportId: string | null;
   error: string | null;
   sessionHash: string | null;

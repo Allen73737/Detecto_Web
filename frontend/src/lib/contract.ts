@@ -65,6 +65,7 @@ export interface JobStatus {
   status: "queued" | "recognizing" | "extracting" | "analyzing" | "fusing" | "reporting" | "done" | "failed";
   stage: "queued" | "recognizing" | "extracting" | "analyzing" | "fusing" | "reporting" | "done" | "failed";
   progress: number;
+  detail?: string | null;
   report?: Report | null;
   error?: string | null;
 }

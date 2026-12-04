@@ -26,6 +26,7 @@ class Job:
     id: str
     stage: str = "queued"
     progress: float = 0.0
+    detail: str | None = None
     report: Report | None = None
     error: str | None = None
     created: float = field(default_factory=time.time)
@@ -130,8 +131,8 @@ class JobStore:
             job.stage, job.progress = "done", 1.0
             return job.id
 
-        def progress(stage: str, p: float) -> None:
-            job.stage, job.progress = stage, p
+        def progress(stage: str, p: float, detail: str | None = None) -> None:
+            job.stage, job.progress, job.detail = stage, max(job.progress, p), detail
 
         def work() -> None:
             try:

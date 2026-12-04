@@ -62,8 +62,18 @@ class Item:
     redacted: str | None = None
 
 
-def _noop(_stage: str, _p: float) -> None:
+def _noop(stage: str, p: float, detail: str | None = None) -> None:  # noqa: ARG001
     return None
+
+
+KIND_LABEL = {
+    "image": "image",
+    "pdf": "PDF",
+    "docx": "Word document",
+    "email": "email",
+    "archive": "ZIP archive",
+    "file": "file",
+}
 
 
 def run_pipeline(
@@ -74,13 +84,13 @@ def run_pipeline(
     retention_hours: float = 24,
     progress: ProgressFn | None = None,
 ) -> Report:
-    prog = progress or _noop
+    prog: ProgressFn = progress or _noop
     started = time.perf_counter()
     ctx = AnalysisContext(settings=settings, blocklist=blocklist or [], progress=prog)
     items: list[Item] = []
 
     # ---------------------------------------------------------------- recognizing
-    prog("recognizing", 0.05)
+    ctx.step("recognizing", 0.05)
     with ctx.timed("recognizing"):
         if text and text.strip():
             if len(text) > settings.max_text_chars:
@@ -103,13 +113,20 @@ def run_pipeline(
             items.append(_recognize_file(ctx, f"in-{len(items) + 1}", name, data))
 
     # ---------------------------------------------------------------- extracting
-    prog("extracting", 0.2)
+    ctx.step("extracting", 0.2)
     with ctx.timed("extracting"):
         idx = 0
         while idx < len(items):
             item = items[idx]
             idx += 1
             if item.data is not None and item.status == "analyzed":
+                what = KIND_LABEL.get(item.kind, "file")
+                verb = "Reading text in" if item.kind == "image" else "Opening"
+                ctx.note(
+                    f"{verb} {what} {idx} of {len(items)}"
+                    + (" with OCR" if item.kind == "image" else ""),
+                    0.2 + 0.18 * (idx - 1) / max(1, len(items)),
+                )
                 children = _extract(ctx, item)
                 for cname, cdata in children:
                     if item.parent_id:  # depth limit: children of children are not expanded
@@ -126,7 +143,7 @@ def run_pipeline(
                 item.text = item.text[: settings.max_text_chars * 2]
 
     # ---------------------------------------------------------------- analyzing
-    prog("analyzing", 0.4)
+    ctx.step("analyzing", 0.4)
     url_jobs: list[tuple[list[str], str, str]] = []
     with ctx.timed("analyzing"):
         for item in items:
@@ -169,14 +186,19 @@ def run_pipeline(
                 analyze_qr_payload(ctx, payload, item.id)
             if item.urls:
                 url_jobs.append((item.urls, item.id, "url" if item.kind == "url" else modality))
-        prog("analyzing", 0.55)
+        n_links = sum(len(u) for u, _i, _m in url_jobs)
+        ctx.step(
+            "analyzing",
+            0.55,
+            f"Checking {n_links} link(s)" if n_links else "Checking text and patterns",
+        )
         with ThreadPoolExecutor(max_workers=4) as pool:
             for f in [pool.submit(analyze_urls, ctx, u, i, m) for u, i, m in url_jobs]:
                 f.result()
         _correlate(ctx, items)
 
     # ---------------------------------------------------------------- fusing
-    prog("fusing", 0.8)
+    ctx.step("fusing", 0.8)
     inputs_meta = [
         {
             "id": i.id,
@@ -191,7 +213,7 @@ def run_pipeline(
         fusion = fuse(ctx, inputs_meta)
 
     # ---------------------------------------------------------------- reporting
-    prog("reporting", 0.9)
+    ctx.step("reporting", 0.9)
     with ctx.timed("reporting"):
         template = template_summary(fusion, ctx.limitations)
         summary, summary_source = rephrase(ctx, template, fusion.findings, fusion.verdict)
@@ -268,7 +290,7 @@ def run_pipeline(
                 "summarySource": summary_source,
             }
         )
-    prog("done", 1.0)
+    ctx.step("done", 1.0)
     return report
 
 
@@ -497,6 +519,7 @@ def _ocr_more_pages(ctx: AnalysisContext, item: Item, res: dict[str, Any]) -> No
     for index in range(1, wanted):
         if time.perf_counter() - started > s.ocr_total_budget_s:
             break
+        ctx.note(f"Reading page {index + 1} of {wanted} with OCR", 0.2 + 0.18 * index / wanted)
         try:
             page = runner.run(
                 ex.render_pdf_page, item.data, index, s.max_image_pixels, timeout=s.parse_timeout_s

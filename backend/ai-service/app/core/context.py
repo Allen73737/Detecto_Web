@@ -7,10 +7,9 @@ module result.
 
 import threading
 import time
-from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Protocol
 
 
 def now_iso() -> str:
@@ -53,7 +52,8 @@ class EntityRef:
     input_ids: set[str] = field(default_factory=set)
 
 
-ProgressFn = Callable[[str, float], None]
+class ProgressFn(Protocol):
+    def __call__(self, stage: str, p: float, detail: str | None = None) -> None: ...
 
 
 @dataclass
@@ -72,6 +72,21 @@ class AnalysisContext:
     model_confidences: list[float] = field(default_factory=list)
     progress: ProgressFn | None = None
     _lock: threading.Lock = field(default_factory=threading.Lock)
+    _stage: str = "queued"
+    _p: float = 0.0
+
+    def step(self, stage: str, p: float, detail: str | None = None) -> None:
+        """Advance the visible progress; `detail` is a short user-facing note (no content)."""
+        self._stage, self._p = stage, p
+        if self.progress:
+            self.progress(stage, p, detail)
+
+    def note(self, detail: str, p: float | None = None) -> None:
+        """Update the user-facing detail (and optionally progress) within the current stage."""
+        if p is not None:
+            self._p = max(self._p, p)
+        if self.progress:
+            self.progress(self._stage, self._p, detail)
 
     def add_signal(self, signal: Signal) -> Signal:
         with self._lock:

@@ -120,7 +120,11 @@ export function Scan() {
             {error ? (
               <ErrorNote error={error} />
             ) : (
-              <ProgressStages stage={data?.stage ?? 'queued'} progress={data?.progress ?? 0} />
+              <ProgressStages
+                stage={data?.stage ?? 'queued'}
+                progress={data?.progress ?? 0}
+                detail={data?.detail ?? null}
+              />
             )}
             {failed && (
               <div className="mt-6 space-y-3">

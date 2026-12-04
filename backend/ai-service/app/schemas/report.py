@@ -153,5 +153,10 @@ class JobStatus(CamelModel):
     status: ScanStage
     stage: ScanStage
     progress: float = Field(ge=0, le=1)
+    detail: str | None = Field(
+        default=None,
+        description="Short user-facing note on the current step, e.g. 'Reading page 2 of 3 with "
+        "OCR'. Never contains submitted content.",
+    )
     report: Report | None = None
     error: str | None = None

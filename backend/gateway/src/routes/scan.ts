@@ -13,6 +13,7 @@ export function scanView(s: ScanDoc) {
     status: s.status,
     stage: s.stage,
     progress: s.progress,
+    detail: s.detail ?? null,
     reportId: s.reportId,
     error: s.error,
     createdAt: s.createdAt,

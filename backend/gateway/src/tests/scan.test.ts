@@ -55,6 +55,38 @@ describe('scan lifecycle', () => {
     expect(scan.error).toMatch(/could not be completed/);
   });
 
+  it('passes live step notes through while a scan runs, and clears them when done', async () => {
+    const ai = fakeAi();
+    const finish = ai.getJob;
+    let polls = 0;
+    ai.getJob = async (jobId) =>
+      ++polls <= 4
+        ? {
+            jobId,
+            status: 'extracting',
+            stage: 'extracting',
+            progress: 0.25,
+            detail: 'Reading page 2 of 3 with OCR',
+            report: null,
+          }
+        : finish(jobId);
+    const app = buildTestApp({ ai });
+    const res = await request(app)
+      .post('/api/v1/analyze')
+      .set('X-Detecto-Session', SESSION)
+      .send({ text: 'scan me' });
+    let seen: string | null = null;
+    for (let i = 0; i < 40 && !seen; i++) {
+      await new Promise((r) => setTimeout(r, 100));
+      const s = await request(app).get(`/api/v1/scans/${res.body.scanId}`);
+      seen = s.body.detail ?? null;
+    }
+    expect(seen).toBe('Reading page 2 of 3 with OCR');
+    const done = await waitForScan(app, res.body.scanId);
+    expect(done.status).toBe('done');
+    expect(done.detail).toBeNull();
+  });
+
   it('survives transient status-poll failures', async () => {
     const app = buildTestApp({ ai: fakeAi({ flaky: 2 }) });
     const res = await request(app).post('/api/v1/analyze').send({ text: 'hello there' });

@@ -39,6 +39,8 @@ export interface ScanView {
   stage: ScanStage;
   progress: number;
   reportId: string | null;
+  /** Short note on the current step, e.g. "Reading page 2 of 3 with OCR". */
+  detail?: string | null;
   error: string | null;
   createdAt: string;
 }
