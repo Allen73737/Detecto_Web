@@ -150,6 +150,14 @@ Render/Vercel/Cloudflare configs, demo script and samples. Numbers: `docs/testin
   suspect identifiers (flagged when partly masked, with an instruction to copy full values from
   the original messages), evidence list, checklist, and clearly marked fields only the victim can
   fill (amount, UTR ID, date). Copy per field, download as text, call 1930. Detecto files nothing.
+- **Fake-login-page icons**: for fetched pages not on an official brand domain, Detecto flags
+  pages that load their icon straight from a brand's official domain (hotlinking), and pages whose
+  own icon's 64-bit dHash is within 5 bits of a brand's official icon. Reference hashes for 23 of 28
+  brands were built from the official sites (`scripts/build_favicon_refs.py`, `data/favicon_refs.json`;
+  5 were skipped as SVG-only or unreachable); the closest two brands are 11 bits apart. Icons are
+  fetched only from the page's own site (declared in external transmissions), bitmap only, ≤ 100 KB.
+  Live run on three ordinary sites: icons hashed, no false matches. **Not yet seen on a real
+  phishing page.**
 
 ## Not verified on this machine (honest gaps)
 - **Playwright end-to-end suite** (`frontend/e2e/`): written, but every browser (installed Chrome,

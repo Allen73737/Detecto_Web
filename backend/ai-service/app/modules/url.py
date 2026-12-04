@@ -8,6 +8,7 @@ from typing import Any
 import httpx
 
 from app.core.context import AnalysisContext, Signal
+from app.modules import favicon as fav
 from app.modules import threat_intel as ti
 from app.modules.domain import domain_intel
 from app.modules.url_features import BRANDS, UrlFeatures, url_features
@@ -342,6 +343,71 @@ def _page_checks(
     return {"title": title, "hasPasswordField": has_password, "formActions": actions[:5]}
 
 
+def _favicon_checks(
+    ctx: AnalysisContext, body: bytes, page_url: str, input_id: str, modality: str
+) -> dict[str, Any]:
+    page_host = httpx.URL(page_url).host or ""
+    page_reg = registered_domain(page_host)
+    if fav.official_brand(page_host):
+        return {"skipped": "page is on an official brand domain"}
+    icon = fav.icon_url(body.decode("utf-8", "replace"), page_url)
+    if not icon:
+        return {}
+    out: dict[str, Any] = {"iconUrl": icon[:300]}
+    icon_host = httpx.URL(icon).host or ""
+    borrowed = fav.official_brand(icon_host)
+    if borrowed:
+        _sig(
+            ctx,
+            input_id,
+            modality,
+            f"url.favicon_hotlink:{page_reg}",
+            f"Page uses {borrowed}'s site icon",
+            f"The page on '{page_reg}' loads its icon directly from {registered_domain(icon_host)}, "
+            f"an official {borrowed} domain. Cloned login pages often keep the original's icon.",
+            0.4,
+            "high",
+            categories={"other.fake_website": 1.0, "other.impersonation": 0.6},
+        )
+        out["hotlinkedBrand"] = borrowed
+        return out
+    if registered_domain(icon_host) != page_reg or not fav.references():
+        return out  # never contact third-party hosts; nothing to compare without references
+    ctx.transmit(f"Target website ({page_host})", "HTTP GET of the site's icon (favicon)")
+    res = safe_fetch(
+        icon,
+        timeout_s=min(3.0, ctx.settings.fetch_timeout_s),
+        max_bytes=fav.MAX_ICON_BYTES,
+        max_redirects=2,
+    )
+    if res.error or not res.body or res.truncated:
+        out["fetch"] = res.error or "empty or too large"
+        return out
+    h = fav.dhash(res.body)
+    if h is None:
+        out["hash"] = None
+        return out
+    out["hash"] = f"{h:016x}"
+    match = fav.closest_brand(h)
+    if match:
+        brand, distance = match
+        out["matchedBrand"], out["distance"] = brand, distance
+        _sig(
+            ctx,
+            input_id,
+            modality,
+            f"url.favicon_match:{page_reg}",
+            f"Site icon copies {brand}'s",
+            f"The icon of '{page_reg}' is visually identical to {brand}'s official icon "
+            f"({distance}/64 bits differ), but this is not an official {brand} domain "
+            f"({', '.join(sorted(BRANDS[brand]))}).",
+            0.45,
+            "high",
+            categories={"other.fake_website": 1.0, "other.impersonation": 0.6},
+        )
+    return out
+
+
 def analyze_url(
     ctx: AnalysisContext, url: str, input_id: str, modality: str = "url", depth: int = 0
 ) -> None:
@@ -422,6 +488,7 @@ def analyze_url(
             analyze_url(ctx, res.final_url, input_id, modality, depth=1)
     if res.status and res.body and "html" in res.content_type.lower():
         out["page"] = _page_checks(ctx, res.body, final_host, input_id, modality)
+        out["favicon"] = _favicon_checks(ctx, res.body, res.final_url, input_id, modality)
 
     if not f.is_ip_host and depth == 0:
         ctx.transmit("DNS resolver", "domain name (A/MX/TXT records)")

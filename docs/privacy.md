@@ -21,7 +21,7 @@ are the evidence.
 
 ## External transmissions
 Each report lists exactly what was sent where. Possible recipients:
-- the submitted website itself (one GET without cookies or JavaScript, when live checks are on);
+- the submitted website itself (one GET of the page and, when needed, one of its own icon, without cookies or JavaScript, when live checks are on);
 - the DNS resolver and rdap.org (domain names; IP for hosting network);
 - optional, only with operator keys: Google Safe Browsing, VirusTotal, Spamhaus DBL (via DNS);
 - optional LLM explainer: redacted findings only (off by default).
