@@ -17,7 +17,7 @@ Every response has an `X-Request-Id` header. Stack traces are never returned.
 | DELETE | `/api/v1/reports/:id` | Only by the session (`X-Detecto-Session`) or API key that created it |
 | POST | `/api/v1/feedback` | `{ reportId, rating: correct|incorrect|unsure, comment? }` → human review queue |
 | GET | `/api/v1/history` | Reports of the anonymous session (`X-Detecto-Session`) |
-| GET/POST/PATCH/DELETE | `/api/v1/cases[...]` | Investigation cases owned by the session/user/key: notes, `evidence` (attach `reportId`), `assistant`, `export` |
+| GET/POST/PATCH/DELETE | `/api/v1/cases[...]` | Investigation cases owned by the session/user/key: notes, `evidence` (attach `reportId`), `assistant`, `export`, `complaint` (cybercrime.gov.in draft; `?format=txt` to download; 409 without evidence) |
 | GET | `/api/v1/intel/overview` · `/intel/search?q=` · `/intel/graph` | Feed status + trends, local feed search, evidence-only fraud graph |
 | POST | `/api/v1/intel/similar` | `{ text }` → similar known scam/spam messages |
 | POST | `/api/v1/community-reports` | `{ text, category, url? }` → review queue |

@@ -96,6 +96,7 @@ export const api = {
   runAssistant: (id: string) =>
     post<CaseDetail & { assistant: AssistantResult }>(`/api/v1/cases/${id}/assistant`),
   exportCase: (id: string) => request<string>(`/api/v1/cases/${id}/export`),
+  complaint: (id: string) => request<ComplaintPack>(`/api/v1/cases/${id}/complaint`),
 
   // Intelligence
   intelOverview: () => request<IntelOverview>('/api/v1/intel/overview'),
@@ -208,4 +209,17 @@ export interface DevKey {
 export interface OpenApiDoc {
   info: { title: string; version: string; description: string };
   paths: Record<string, Record<string, { summary?: string; tags?: string[] }>>;
+}
+
+/** Draft for cybercrime.gov.in built from a case (see gateway services/complaint.ts). */
+export interface ComplaintPack {
+  portal: string;
+  helpline: string;
+  suggestedCategory: { category: string; subCategory: string; basis: string };
+  fields: { label: string; value: string; needsInput: boolean }[];
+  suspects: { type: string; label: string; value: string; masked: boolean; evidence: string[] }[];
+  evidence: { ref: string; label: string; verdict: string; summary: string; addedAt: string }[];
+  checklist: string[];
+  notes: string[];
+  text: string;
 }

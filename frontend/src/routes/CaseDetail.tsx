@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bot, Download, Loader2, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { ComplaintPanel } from '@/components/cases/ComplaintPanel';
 import { VERDICT_TONE } from '@/components/report/severity';
 import { Scanner } from '@/components/scanner/Scanner';
 import { Button } from '@/components/ui/button';
@@ -231,6 +232,7 @@ export function CaseDetail() {
           { id: 'entities', label: `Entities (${c.entities.length})` },
           { id: 'assistant', label: 'Assistant' },
           { id: 'timeline', label: 'Timeline & notes' },
+          { id: 'complaint', label: 'Report it (1930)' },
         ]}
       />
 
@@ -364,6 +366,8 @@ export function CaseDetail() {
             error={assistant.error}
           />
         )}
+
+        {tab === 'complaint' && <ComplaintPanel caseId={id} evidenceCount={c.evidence.length} />}
 
         {tab === 'timeline' && (
           <div className="grid gap-6 lg:grid-cols-2">

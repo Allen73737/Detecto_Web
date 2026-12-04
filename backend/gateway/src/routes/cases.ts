@@ -2,6 +2,7 @@ import { Router, type Request } from 'express';
 import { z } from 'zod';
 import { AppError } from '../middleware/errorHandler.js';
 import { addHours, ah, newId, nowIso, redactText } from '../lib/util.js';
+import { buildComplaint } from '../services/complaint.js';
 import type { CaseDoc } from '../types/domain.js';
 import type { Ctx } from './context.js';
 
@@ -295,6 +296,29 @@ export function casesRouter(ctx: Ctx): Router {
       c.assistant = result;
       await save(c, { type: 'assistant', text: 'Investigation assistant run' });
       res.json(caseDetail(c));
+    }),
+  );
+
+  r.get(
+    '/cases/:id/complaint',
+    ah(async (req, res) => {
+      const c = await load(req);
+      if (!c.evidence.length)
+        throw new AppError(
+          409,
+          'NO_EVIDENCE',
+          'Add evidence to the case before preparing a complaint.',
+        );
+      const pack = buildComplaint(c);
+      if (req.query.format === 'txt') {
+        res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+        res.setHeader(
+          'Content-Disposition',
+          `attachment; filename="cybercrime-complaint-${c.id.slice(0, 8)}.txt"`,
+        );
+        return res.send(pack.text);
+      }
+      res.json(pack);
     }),
   );
 

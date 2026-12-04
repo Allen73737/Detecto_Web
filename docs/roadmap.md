@@ -145,6 +145,11 @@ Render/Vercel/Cloudflare configs, demo script and samples. Numbers: `docs/testin
 - **Warn family**: each report has a short plain-language message (verdict, up to three reasons,
   one action, the 1930 helpline) with Send on WhatsApp, native Share and Copy. It contains no
   report link, none of the checked text and no score, and never calls content "safe".
+- **Complaint pack (cybercrime.gov.in)**: a case's "Report it (1930)" tab drafts a complaint:
+  suggested portal category (labelled a suggestion), a description built from the findings,
+  suspect identifiers (flagged when partly masked, with an instruction to copy full values from
+  the original messages), evidence list, checklist, and clearly marked fields only the victim can
+  fill (amount, UTR ID, date). Copy per field, download as text, call 1930. Detecto files nothing.
 
 ## Not verified on this machine (honest gaps)
 - **Playwright end-to-end suite** (`frontend/e2e/`): written, but every browser (installed Chrome,
