@@ -56,6 +56,7 @@ function useStartCheck() {
 export function Header() {
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [hovered, setHovered] = useState<string | null>(null);
   const location = useLocation();
   const startCheck = useStartCheck();
   const { scrollY } = useScroll();
@@ -84,23 +85,31 @@ export function Header() {
           id="main-nav"
           aria-label="Main"
           className="ml-4 hidden items-center gap-0.5 xl:flex 2xl:ml-10"
+          onPointerLeave={() => setHovered(null)}
         >
           {NAV.map(({ to, label }) => (
             <NavLink
               key={to}
               to={to}
               end={to === '/'}
+              onPointerEnter={() => setHovered(to)}
               className={({ isActive }) =>
                 cn(
                   'relative rounded-lg px-4 py-2 text-[15px] font-medium tracking-[-0.01em] transition-[color,background-color,transform] duration-200 active:scale-95',
-                  isActive
-                    ? 'text-foreground'
-                    : 'text-foreground/65 hover:bg-secondary hover:text-foreground',
+                  isActive ? 'text-foreground' : 'text-foreground/65 hover:text-foreground',
                 )
               }
             >
               {({ isActive }) => (
                 <>
+                  {hovered === to && !isActive && (
+                    <motion.span
+                      layoutId="nav-hover"
+                      aria-hidden="true"
+                      className="absolute inset-0 rounded-lg bg-secondary"
+                      transition={{ type: 'spring', stiffness: 450, damping: 36 }}
+                    />
+                  )}
                   {isActive && (
                     <motion.span
                       layoutId="nav-active"
@@ -186,9 +195,7 @@ export function Header() {
                   >
                     <Icon aria-hidden="true" className="h-5 w-5 text-primary" />
                     <span>
-                      <span className="display block text-2xl font-bold uppercase leading-none">
-                        {label}
-                      </span>
+                      <span className="display block text-2xl font-bold leading-none">{label}</span>
                       <span className="mt-1 block text-[13px]">{hint}</span>
                     </span>
                   </NavLink>

@@ -1,8 +1,10 @@
 import { PageHeader } from '@/components/layout/PageHeader';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Copy, KeyRound, Play } from 'lucide-react';
+import { Check, Copy, ExternalLink, Gauge, KeyRound, LogOut, Play, Server } from 'lucide-react';
 import { useState } from 'react';
 import { LoginForm } from '@/components/LoginForm';
+import { Stagger, StaggerItem } from '@/components/motion';
+import { CodeBlock } from '@/components/ui/CodeBlock';
 import { Button } from '@/components/ui/button';
 import {
   Badge,
@@ -18,6 +20,7 @@ import {
 import { setAuth, useAuth } from '@/hooks/useAuth';
 import { API_BASE_URL, api } from '@/lib/api';
 import { formatDate } from '@/lib/format';
+import { cn } from '@/lib/utils';
 
 const SCOPES = [
   'analyze',
@@ -27,52 +30,6 @@ const SCOPES = [
   'domains:read',
   'feedback:write',
 ];
-
-function Reference() {
-  const { data, error } = useQuery({ queryKey: ['openapi'], queryFn: api.openapi });
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>API reference</CardTitle>
-        <p className="text-xs text-muted-foreground">
-          OpenAPI 3.1:{' '}
-          <a
-            className="text-primary underline"
-            href={`${API_BASE_URL}/api/v1/openapi.json`}
-          >{`${API_BASE_URL}/api/v1/openapi.json`}</a>
-          . Authenticate with the <code>X-API-Key</code> header.
-        </p>
-      </CardHeader>
-      <CardContent>
-        <ErrorNote error={error} />
-        {data && (
-          <>
-            <p className="mb-3 text-sm text-muted-foreground">{data.info.description}</p>
-            <ul className="space-y-1 font-mono text-xs">
-              {Object.entries(data.paths).flatMap(([path, ops]) =>
-                Object.entries(ops).map(([method, op]) => (
-                  <li key={method + path} className="flex flex-wrap gap-2">
-                    <Badge className="w-14 justify-center uppercase">{method}</Badge>
-                    <span>{path}</span>
-                    <span className="font-sans text-muted-foreground">{op.summary}</span>
-                  </li>
-                )),
-              )}
-            </ul>
-          </>
-        )}
-        <h3 className="mb-1 mt-5 text-sm font-semibold">Quick start</h3>
-        <pre className="overflow-auto rounded bg-background p-3 text-xs">{`curl -X POST "${API_BASE_URL}/api/v1/analyze/text?wait=true" \\
-  -H "X-API-Key: dk_live_..." -H "Content-Type: application/json" \\
-  -d '{"text":"Your KYC is pending, update at http://kyc-update.example"}'`}</pre>
-        <p className="mt-2 text-xs text-muted-foreground">
-          SDKs: <code>sdk/python</code> (pip) and <code>sdk/js</code> (npm) in the repository.
-          Webhooks are signed with <code>X-Detecto-Signature: sha256=HMAC(secret, body)</code>.
-        </p>
-      </CardContent>
-    </Card>
-  );
-}
 
 function Keys() {
   const qc = useQueryClient();
@@ -315,10 +272,178 @@ function Playground() {
   );
 }
 
-export function Developers() {
+const METHOD_STYLE: Record<string, string> = {
+  get: 'border-primary/40 bg-accent text-primary',
+  post: 'border-transparent bg-primary text-primary-foreground',
+  put: 'border-warning/50 text-warning',
+  patch: 'border-warning/50 text-warning',
+  delete: 'border-destructive/50 text-destructive',
+};
+
+function QuickStart() {
+  const base = API_BASE_URL || 'http://localhost:4000';
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Quick start</CardTitle>
+        <p className="text-sm text-muted-foreground">
+          One request, a full explained report back. Authenticate with the{' '}
+          <code className="rounded bg-secondary px-1 py-0.5 text-[12.5px]">X-API-Key</code> header.
+        </p>
+      </CardHeader>
+      <CardContent>
+        <CodeBlock
+          label="Quick start"
+          tabs={[
+            {
+              label: 'cURL',
+              code: `curl -X POST "${base}/api/v1/analyze/text?wait=true" \\
+  -H "X-API-Key: dk_live_..." \\
+  -H "Content-Type: application/json" \\
+  -d '{"text":"Your KYC is pending, update at http://kyc-update.example"}'`,
+            },
+            {
+              label: 'Python',
+              code: `# SDK in this repository: sdk/python  (pip install ./sdk/python)
+from detecto import Detecto
+
+client = Detecto(api_key="dk_live_...", base_url="${base}")
+report = client.analyze_text("Your KYC is pending, update now")
+print(report["verdict"], report["riskScore"])  # riskScore is not a probability`,
+            },
+            {
+              label: 'JavaScript',
+              code: `// SDK in this repository: sdk/js  (npm install ./sdk/js)
+import { Detecto } from 'detecto-sdk';
+
+const client = new Detecto({ apiKey: 'dk_live_...', baseUrl: '${base}' });
+const report = await client.analyzeText('Your KYC is pending, update now');
+console.log(report.verdict, report.riskScore);`,
+            },
+          ]}
+        />
+        <p className="mt-4 text-[13px] leading-relaxed text-muted-foreground">
+          Webhooks are signed with{' '}
+          <code className="rounded bg-secondary px-1 py-0.5 text-[12px]">
+            X-Detecto-Signature: sha256=HMAC(secret, body)
+          </code>
+          ; both SDKs include a verifier.
+        </p>
+      </CardContent>
+    </Card>
+  );
+}
+
+function Reference() {
+  const { data, error, isLoading } = useQuery({ queryKey: ['openapi'], queryFn: api.openapi });
+  const ops = data
+    ? Object.entries(data.paths).flatMap(([path, o]) =>
+        Object.entries(o).map(([method, op]) => ({ method, path, summary: op.summary })),
+      )
+    : [];
+  return (
+    <Card>
+      <CardHeader className="flex-row flex-wrap items-end justify-between gap-3 space-y-0">
+        <div className="space-y-1.5">
+          <CardTitle>Endpoints</CardTitle>
+          <p className="text-sm text-muted-foreground">
+            {data?.info.description ?? 'Read from the live OpenAPI 3.1 document.'}
+          </p>
+        </div>
+        <a
+          className="link-underline inline-flex items-center gap-1 text-[13px] font-medium text-primary"
+          href={`${API_BASE_URL}/api/v1/openapi.json`}
+        >
+          openapi.json
+          <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
+        </a>
+      </CardHeader>
+      <CardContent>
+        <ErrorNote error={error} />
+        {isLoading && <p className="text-sm text-muted-foreground">Loading the API document…</p>}
+        {ops.length > 0 && (
+          <Stagger as="ul" className="divide-y divide-border overflow-hidden rounded-lg border">
+            {ops.map(({ method, path, summary }) => (
+              <StaggerItem
+                as="li"
+                key={method + path}
+                className="group flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 transition-colors hover:bg-secondary"
+              >
+                <span
+                  className={cn(
+                    'inline-flex w-16 justify-center rounded-md border py-0.5 font-mono text-[11px] font-semibold uppercase',
+                    METHOD_STYLE[method] ?? 'border-border',
+                  )}
+                >
+                  {method}
+                </span>
+                <code className="font-mono text-[13px] transition-colors group-hover:text-primary">
+                  {path}
+                </code>
+                <span className="text-[13px] text-muted-foreground sm:ml-auto">{summary}</span>
+              </StaggerItem>
+            ))}
+          </Stagger>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+const PERKS = [
+  'Free, with fair-use limits (30 requests/minute per key)',
+  'Scoped keys: grant only what each integration needs',
+  'Signed webhooks when a report is ready',
+  'The same engine and explanations as the website',
+];
+
+function AccessPanel() {
   const auth = useAuth();
   return (
-    <section aria-labelledby="dev-title" className="space-y-6">
+    <div className="space-y-4 lg:sticky lg:top-24">
+      {auth ? (
+        <Card>
+          <CardContent className="flex items-center gap-3 p-5">
+            <span className="grid h-10 w-10 place-items-center rounded-full bg-accent font-semibold text-primary">
+              {auth.user.email.slice(0, 1).toUpperCase()}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[12px] text-muted-foreground">Signed in as</p>
+              <p className="truncate text-sm font-medium">{auth.user.email}</p>
+            </div>
+            <Button size="sm" variant="outline" onClick={() => setAuth(null)}>
+              <LogOut aria-hidden="true" />
+              Sign out
+            </Button>
+          </CardContent>
+        </Card>
+      ) : (
+        <LoginForm title="Sign in to manage API keys" allowRegister />
+      )}
+      <Card>
+        <CardContent className="p-5">
+          <p className="mb-3 font-mono text-[11.5px] uppercase tracking-[0.14em] text-muted-foreground">
+            What you get
+          </p>
+          <ul className="space-y-2.5">
+            {PERKS.map((p) => (
+              <li key={p} className="flex gap-2.5 text-[14px] leading-snug">
+                <Check aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                {p}
+              </li>
+            ))}
+          </ul>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+export function Developers() {
+  const auth = useAuth();
+  const base = API_BASE_URL || 'http://localhost:4000';
+  return (
+    <section aria-labelledby="dev-title" className="space-y-8">
       <PageHeader
         id="dev-title"
         eyebrow="Developers"
@@ -328,17 +453,33 @@ export function Developers() {
           </>
         }
         description="Free developer access to the same analysis engine, with fair-use limits."
-        actions={
-          auth && (
-            <Button variant="outline" onClick={() => setAuth(null)}>
-              Sign out ({auth.user.email})
-            </Button>
-          )
-        }
       />
-      <Reference />
-      {auth ? <Keys /> : <LoginForm title="Sign in to manage API keys" allowRegister />}
-      <Playground />
+      <dl className="grid gap-3 sm:grid-cols-3">
+        {[
+          { Icon: Server, k: 'Base URL', v: `${base}/api/v1` },
+          { Icon: KeyRound, k: 'Auth', v: 'X-API-Key header' },
+          { Icon: Gauge, k: 'Rate limit', v: '30 requests/min per key' },
+        ].map(({ Icon, k, v }) => (
+          <div key={k} className="surface flex items-center gap-3 p-4">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-accent text-primary">
+              <Icon aria-hidden="true" className="h-5 w-5" />
+            </span>
+            <div className="min-w-0">
+              <dt className="text-[12px] text-muted-foreground">{k}</dt>
+              <dd className="truncate font-mono text-[13px]">{v}</dd>
+            </div>
+          </div>
+        ))}
+      </dl>
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px] xl:grid-cols-[minmax(0,1fr)_420px]">
+        <div className="min-w-0 space-y-6">
+          <QuickStart />
+          <Reference />
+          {auth && <Keys />}
+          <Playground />
+        </div>
+        <AccessPanel />
+      </div>
     </section>
   );
 }

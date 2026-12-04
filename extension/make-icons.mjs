@@ -1,6 +1,6 @@
 // Generates the extension's PNG icons from the Detecto mark (same geometry as
 // frontend/public/favicon.svg) without dependencies: each pixel is supersampled against the
-// mark's shapes (emerald shield with a gradient, white check).
+// mark's shapes (the D of Detecto drawn as an eye).
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 
@@ -20,59 +20,45 @@ function chunk(type, data) {
   return Buffer.concat([len, td, crc]);
 }
 
-// Shield gradient stops (top-left to bottom-right) and the white check.
-const STOPS = [[0, [52, 211, 153]], [0.5, [5, 150, 105]], [1, [6, 78, 59]]];
-const WHITE = [255, 255, 255];
+// Colours: deep tile, emerald gradient D, emerald iris, pale pupil with a dark catch-light.
+const TILE = [6, 21, 15];
+const STOPS = [[0, [110, 231, 183]], [0.45, [16, 185, 129]], [1, [4, 120, 87]]];
+const IRIS = [16, 185, 129];
+const PUPIL = [236, 253, 245];
 
-// Distance from point to segment.
 function seg(px, py, ax, ay, bx, by) {
   const dx = bx - ax, dy = by - ay;
   const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)));
   return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
 }
-// Shield outline "M16 2.5 27 6.6V15.2C27 22 22.5 27.2 16 29.6 9.5 27.2 5 22 5 15.2V6.6Z" as a polygon.
-function cubic(p0, p1, p2, p3, n = 24) {
-  const pts = [];
-  for (let i = 1; i <= n; i++) {
-    const t = i / n, u = 1 - t;
-    pts.push([
-      u * u * u * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * p3[0],
-      u * u * u * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * p3[1],
-    ]);
-  }
-  return pts;
+// Distance to the D's bowl: the right half of an ellipse centred (15.5, 16), rx 11, ry 10.5.
+function bowl(px, py) {
+  if (px < 15.5) return Math.min(Math.hypot(px - 15.5, py - 5.5), Math.hypot(px - 15.5, py - 26.5));
+  const k = Math.hypot((px - 15.5) / 11, (py - 16) / 10.5);
+  return Math.abs(k - 1) * 10.6;
 }
-const SHIELD = [
-  [16, 2.5], [27, 6.6], [27, 15.2],
-  ...cubic([27, 15.2], [27, 22], [22.5, 27.2], [16, 29.6]),
-  ...cubic([16, 29.6], [9.5, 27.2], [5, 22], [5, 15.2]),
-  [5, 6.6],
-];
-function inShield(x, y) {
-  let inside = false;
-  for (let i = 0, j = SHIELD.length - 1; i < SHIELD.length; j = i++) {
-    const [xi, yi] = SHIELD[i], [xj, yj] = SHIELD[j];
-    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
-  }
-  return inside;
+function inTile(x, y) {
+  const r = 8, cx = Math.min(Math.max(x, r), 32 - r), cy = Math.min(Math.max(y, r), 32 - r);
+  return x >= 0 && y >= 0 && x <= 32 && y <= 32 && Math.hypot(x - cx, y - cy) <= r;
 }
 function gradient(x, y) {
-  // Project onto the gradient axis (7,3) -> (25,29).
-  const ax = 18, ay = 26;
-  const t = Math.max(0, Math.min(1, ((x - 7) * ax + (y - 3) * ay) / (ax * ax + ay * ay)));
+  const ax = 18, ay = 22;
+  const t = Math.max(0, Math.min(1, ((x - 8) * ax + (y - 5) * ay) / (ax * ax + ay * ay)));
   for (let i = 1; i < STOPS.length; i++) {
     const [t0, c0] = STOPS[i - 1], [t1, c1] = STOPS[i];
-    if (t <= t1) {
-      const k = (t - t0) / (t1 - t0);
-      return c0.map((v, n) => v + (c1[n] - v) * k);
-    }
+    if (t <= t1) return c0.map((v, n) => v + (c1[n] - v) * ((t - t0) / (t1 - t0)));
   }
   return STOPS[STOPS.length - 1][1];
 }
 function colourAt(x, y) {
-  if (!inShield(x, y)) return null;
-  const check = Math.min(seg(x, y, 10.6, 15.8, 14.3, 19.5), seg(x, y, 14.3, 19.5, 21.6, 11.9));
-  return check <= 1.5 ? WHITE : gradient(x, y);
+  if (!inTile(x, y)) return null;
+  const d = Math.min(seg(x, y, 8, 5.5, 15.5, 5.5), seg(x, y, 8, 5.5, 8, 26.5), seg(x, y, 8, 26.5, 15.5, 26.5), bowl(x, y));
+  if (d <= 1.7) return gradient(x, y);
+  const r = Math.hypot(x - 16.4, y - 16);
+  if (Math.abs(r - 5.6) <= 0.8) return IRIS;
+  if (Math.hypot(x - 17.5, y - 14.9) <= 0.9) return TILE;
+  if (r <= 2.9) return PUPIL;
+  return TILE;
 }
 
 function png(size) {

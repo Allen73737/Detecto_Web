@@ -21,7 +21,7 @@ export function DocLayout({
           <span className="h-px w-6 bg-primary" />
           {eyebrow}
         </p>
-        <h1 className="display text-[clamp(2.6rem,5vw,4.6rem)] font-extrabold uppercase leading-[0.92] tracking-[-0.01em]">
+        <h1 className="display text-[clamp(2.6rem,5vw,4.6rem)] font-extrabold leading-[1.02] tracking-[-0.04em]">
           {title}
         </h1>
         {intro && (

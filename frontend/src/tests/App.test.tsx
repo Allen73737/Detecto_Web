@@ -27,6 +27,14 @@ describe('App', () => {
     expect(screen.getByText(/not built into Detecto/)).toBeInTheDocument();
   });
 
+  it('lays out the developer page with sign-in beside the docs and working code tabs', async () => {
+    renderWithProviders(<App />, { route: '/developers' });
+    expect(screen.getByText('Sign in to manage API keys')).toBeInTheDocument();
+    expect(screen.getByText(/curl -X POST/)).toBeInTheDocument();
+    screen.getByRole('tab', { name: 'Python' }).click();
+    expect(await screen.findByText(/from detecto import Detecto/)).toBeInTheDocument();
+  });
+
   it('shows a not-found page for unknown routes', () => {
     renderWithProviders(<App />, { route: '/nope' });
     expect(screen.getByRole('heading', { name: 'Page not found' })).toBeInTheDocument();

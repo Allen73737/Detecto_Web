@@ -39,17 +39,17 @@ export function renderReportPdf(report: Report): Promise<Buffer> {
       .save()
       .translate(doc.page.margins.left, top)
       .scale(30 / 32);
-    const shieldFill = doc.linearGradient(7, 3, 25, 29);
-    shieldFill.stop(0, '#34d399').stop(0.5, '#059669').stop(1, '#064e3b');
+    doc.roundedRect(0, 0, 32, 32, 8).fill('#06150f');
+    const eyeFill = doc.linearGradient(8, 5, 26, 27);
+    eyeFill.stop(0, '#6ee7b7').stop(0.45, '#10b981').stop(1, '#047857');
     doc
-      .path('M16 2.5 27 6.6V15.2C27 22 22.5 27.2 16 29.6 9.5 27.2 5 22 5 15.2V6.6Z')
-      .fill(shieldFill);
-    doc
-      .path('M10.6 15.8 14.3 19.5 21.6 11.9')
-      .lineWidth(3)
-      .lineCap('round')
+      .path('M8 5.5H15.5C21.8 5.5 26.5 10.2 26.5 16S21.8 26.5 15.5 26.5H8Z')
+      .lineWidth(3.4)
       .lineJoin('round')
-      .stroke('#ffffff');
+      .stroke(eyeFill);
+    doc.circle(16.4, 16, 5.6).lineWidth(1.6).stroke('#10b981');
+    doc.circle(16.4, 16, 2.9).fill('#ecfdf5');
+    doc.circle(17.5, 14.9, 0.9).fill('#06150f');
     doc.restore();
     doc
       .font('Helvetica-Bold')

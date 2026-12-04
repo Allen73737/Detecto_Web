@@ -13,13 +13,16 @@ import {
 } from '@/components/ui/primitives';
 import { setAuth } from '@/hooks/useAuth';
 import { api } from '@/lib/api';
+import { cn } from '@/lib/utils';
 
 export function LoginForm({
   title,
   allowRegister = false,
+  className,
 }: {
   title: string;
   allowRegister?: boolean;
+  className?: string;
 }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -32,7 +35,7 @@ export function LoginForm({
     onSuccess: (r) => setAuth(r),
   });
   return (
-    <Card className="w-full max-w-md lg:justify-self-end">
+    <Card className={cn('w-full', className)}>
       <CardHeader className="flex-row items-center gap-3 space-y-0">
         <LogoMark className="h-9 w-9" />
         <CardTitle>{mode === 'login' ? title : 'Create a developer account'}</CardTitle>

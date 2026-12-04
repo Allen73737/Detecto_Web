@@ -171,7 +171,7 @@ export function Report() {
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.7, ease: EASE }}
-              className="display text-[clamp(2.6rem,6vw,4.6rem)] font-extrabold uppercase leading-[0.9]"
+              className="display text-[clamp(2.6rem,6vw,4.6rem)] font-extrabold leading-[1.02] tracking-[-0.04em]"
             >
               Analysis report
             </motion.h1>

@@ -9,7 +9,7 @@ export function NotFound() {
     <section className="grid min-h-[50vh] items-center gap-10 lg:grid-cols-2">
       <div>
         <p className="eyebrow mb-4">Error 404</p>
-        <h1 className="display text-[clamp(2.6rem,5vw,4.6rem)] font-extrabold uppercase leading-[0.92]">
+        <h1 className="display text-[clamp(2.6rem,5vw,4.6rem)] font-extrabold leading-[1.02] tracking-[-0.04em]">
           Page not found
         </h1>
         <p className="mt-4 max-w-md text-muted-foreground">

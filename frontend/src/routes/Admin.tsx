@@ -608,23 +608,46 @@ export function Admin() {
   const [mod, setMod] = useState('overview');
   if (!auth || !['analyst', 'admin'].includes(auth.user.role))
     return (
-      <section className="grid items-center gap-10 lg:grid-cols-2">
-        <PageHeader
-          className="border-b-0"
-          eyebrow="Staff only"
-          title={
-            <>
-              Detecto <span className="accent-word">Command</span>
-            </>
-          }
-          description="The analyst and admin console. Sign in with a staff account."
-        />
+      <section className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_420px] lg:gap-16">
+        <div className="min-w-0">
+          <PageHeader
+            className="border-b-0"
+            eyebrow="Staff only"
+            title={
+              <>
+                Detecto <span className="accent-word">Command</span>
+              </>
+            }
+            description="The analyst and admin console. Sign in with a staff account."
+          />
+          <p className="mb-3 mt-8 font-mono text-[11.5px] uppercase tracking-[0.14em] text-muted-foreground">
+            Inside the console
+          </p>
+          <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            {MODULES.map((m, i) => (
+              <motion.li
+                key={m.id}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.15 + i * 0.03, duration: 0.4 }}
+                className="surface flex items-center justify-between gap-2 px-4 py-3 text-[14px]"
+              >
+                {m.label}
+                {m.role === 'admin' && (
+                  <span className="rounded-full border border-border px-2 py-0.5 font-mono text-[10.5px] uppercase text-muted-foreground">
+                    admin
+                  </span>
+                )}
+              </motion.li>
+            ))}
+          </ul>
+        </div>
         {auth && (
           <p className="text-sm text-destructive lg:col-span-2">
             Your account does not have analyst or admin access.
           </p>
         )}
-        <LoginForm title="Staff sign-in" />
+        <LoginForm title="Staff sign-in" className="lg:sticky lg:top-24" />
       </section>
     );
   const available = MODULES.filter((m) => auth.user.role === 'admin' || m.role === 'analyst');

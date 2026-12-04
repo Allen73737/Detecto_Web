@@ -82,13 +82,20 @@ Render/Vercel/Cloudflare configs, demo script and samples. Numbers: `docs/testin
 ### Dossier redesign and two former "Planned" items
 - **Visual identity**: a dark green-to-black night theme (default; a mint-white day theme is one
   click away), a deep emerald signal colour, orange (not yellow) for caution, full-width layout and
-  condensed Archivo display type (OFL, self-hosted). The logo is an emerald shield with a check,
-  used in the header, footer, favicon, PDF report and extension; its rim draws, the check is
-  written and a light scans across, all in CSS so it always ends fully drawn. The home hero fills
+  mixed-case Archivo display type (OFL, self-hosted). The logo is the D of Detecto drawn as an
+  eye (emerald D, iris and pupil): the D draws in, the pupil looks around, and on hover the eye
+  blinks and the pupil becomes a check. It is used in the header, footer, closing call-to-action,
+  favicon, PDF report and extension. The home hero fills
   the first screen, with the scanner running its full height (expandable to full screen, Esc
-  closes it). No glassmorphism: every card, panel and dialog uses one solid `.surface` (solid fill,
+  closes it); viewfinder brackets around it close in while you type. "How it works" and the
+  closing call-to-action are full-width deep-emerald bands. No glassmorphism: every card, panel and dialog uses one solid `.surface` (solid fill,
   hairline border, one radius, one shadow); clickable cards lift on hover, static panels only light
-  their border. Buttons and chips have press feedback.
+  their border. Buttons and chips have press feedback. Motion: an emerald bar sweeps the top on
+  page change, cards rise in as they scroll into view (scroll-driven CSS, where supported), the
+  nav highlight glides to the hovered link, a back-to-top button shows scroll progress, and a
+  hand-drawn underline draws under "Trust.". The Developers page is two columns: quick start
+  (cURL / Python / JavaScript tabs with copy), endpoints and playground on the left, a sticky
+  sign-in / account panel on the right.
 - **Scanned PDFs**: when a PDF has almost no text layer and no readable embedded images, page 1 is
   rendered with pypdfium2 (≤ 150 DPI, ≤ 2 MP) and read with OCR. Measured here: ≈ 18 s with a warm
   OCR engine, ≈ 55 s cold. Unit tests mock OCR; one real end-to-end run read the test page correctly.
