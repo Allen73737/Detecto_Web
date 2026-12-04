@@ -27,6 +27,7 @@ export function canAccess(req: Request, c: CaseDoc): boolean {
     isStaff(req) ||
     (!!req.sessionHash && c.ownerSessionHash === req.sessionHash) ||
     (!!req.user && c.ownerUserId === req.user.id) ||
+    (!!req.user?.orgId && c.ownerOrgId === req.user.orgId) ||
     (!!req.apiKey && c.ownerApiKeyId === req.apiKey.id)
   );
 }
@@ -41,6 +42,7 @@ export function caseSummary(c: CaseDoc) {
     updatedAt: c.updatedAt,
     expiresAt: c.expiresAt,
     evidenceCount: c.evidence.length,
+    shared: !!c.ownerOrgId,
   };
 }
 
@@ -155,6 +157,7 @@ export function casesRouter(ctx: Ctx): Router {
         ownerSessionHash: req.user || req.apiKey ? null : (req.sessionHash ?? null),
         ownerUserId: req.user?.id ?? null,
         ownerApiKeyId: req.apiKey?.id ?? null,
+        ownerOrgId: req.user?.orgId ?? null,
         notes: [],
         evidence: [],
         timeline: [{ at: now, type: 'created', text: 'Case created' }],
@@ -180,6 +183,13 @@ export function casesRouter(ctx: Ctx): Router {
               : null;
       if (!filter) return res.json({ items: [] });
       const items = await ctx.store.cases.find(filter, { limit: 200 });
+      if (!all && req.user?.orgId) {
+        // Organisation members also see cases their teammates created.
+        const team = await ctx.store.cases.find({ ownerOrgId: req.user.orgId }, { limit: 200 });
+        const seen = new Set(items.map((c) => c.id));
+        items.push(...team.filter((c) => !seen.has(c.id)));
+        items.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      }
       res.json({ items: items.map(caseSummary) });
     }),
   );

@@ -52,7 +52,14 @@ export function accountRouter(ctx: Ctx): Router {
     }),
   );
 
-  r.get('/auth/me', ctx.auth.requireRole('user'), (req, res) => res.json(req.user));
+  r.get(
+    '/auth/me',
+    ctx.auth.requireRole('user'),
+    ah(async (req, res) => {
+      const org = req.user!.orgId ? await ctx.store.orgs.get(req.user!.orgId) : null;
+      res.json({ ...req.user, org: org ? { id: org.id, name: org.name } : null });
+    }),
+  );
 
   // Developer self-service API keys (Detecto API, Phase 8)
   r.get(

@@ -63,6 +63,8 @@ export interface CaseDoc extends BaseDoc {
   ownerSessionHash: string | null;
   ownerUserId: string | null;
   ownerApiKeyId: string | null;
+  /** Set when the creator belongs to an organisation: every member of it can open the case. */
+  ownerOrgId?: string | null;
   notes: { id: string; text: string; at: string }[];
   evidence: CaseEvidence[];
   timeline: { at: string; type: string; text: string }[];
@@ -78,6 +80,12 @@ export interface UserDoc extends BaseDoc {
   role: Role;
   disabled: boolean;
   lastLoginAt: string | null;
+  orgId?: string | null;
+}
+
+export interface OrgDoc extends BaseDoc {
+  name: string;
+  createdBy: string;
 }
 
 export type Scope =

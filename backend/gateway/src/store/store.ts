@@ -7,6 +7,7 @@ import type {
   CaseDoc,
   CommunityReportDoc,
   FeedbackDoc,
+  OrgDoc,
   ReportDoc,
   ScamEntryDoc,
   ScanDoc,
@@ -43,6 +44,7 @@ export interface Store {
   blacklist: Collection<BlacklistDoc>;
   auditLogs: Collection<AuditDoc>;
   aggregates: Collection<AggregateDoc>;
+  orgs: Collection<OrgDoc>;
   health(): { status: 'up' | 'down' | 'disabled'; detail?: string };
   close(): Promise<void>;
 }
@@ -59,6 +61,7 @@ export const COLLECTIONS = [
   'blacklist',
   'auditLogs',
   'aggregates',
+  'orgs',
 ] as const;
 
 export type CollectionName = (typeof COLLECTIONS)[number];

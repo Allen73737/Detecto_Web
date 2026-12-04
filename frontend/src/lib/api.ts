@@ -117,7 +117,13 @@ export const api = {
       { email, password },
     ),
   register: (email: string, password: string) => post('/api/v1/auth/register', { email, password }),
-  me: () => request<{ id: string; email: string; role: string }>('/api/v1/auth/me'),
+  me: () =>
+    request<{
+      id: string;
+      email: string;
+      role: string;
+      org: { id: string; name: string } | null;
+    }>('/api/v1/auth/me'),
   keys: () => request<{ items: DevKey[] }>('/api/v1/developer/keys'),
   createKey: (name: string, scopes: string[], kind: 'api' | 'extension' = 'api') =>
     post<{ id: string; key: string; prefix: string; scopes: string[] }>('/api/v1/developer/keys', {

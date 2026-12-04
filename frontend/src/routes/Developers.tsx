@@ -399,6 +399,11 @@ const PERKS = [
 
 function AccessPanel() {
   const auth = useAuth();
+  const { data: me } = useQuery({
+    queryKey: ['me', auth?.user.email],
+    queryFn: api.me,
+    enabled: !!auth,
+  });
   return (
     <div className="space-y-4 lg:sticky lg:top-24">
       {auth ? (
@@ -410,6 +415,11 @@ function AccessPanel() {
             <div className="min-w-0 flex-1">
               <p className="text-[12px] text-muted-foreground">Signed in as</p>
               <p className="truncate text-sm font-medium">{auth.user.email}</p>
+              {me?.org && (
+                <p className="truncate text-[12px] text-muted-foreground">
+                  Organisation: <span className="text-foreground">{me.org.name}</span>
+                </p>
+              )}
             </div>
             <Button size="sm" variant="outline" onClick={() => setAuth(null)}>
               <LogOut aria-hidden="true" />

@@ -36,10 +36,12 @@ const SCHEMAS: Record<CollectionName, Schema> = {
     'ownerSessionHash',
     'ownerUserId',
     'ownerApiKeyId',
+    'ownerOrgId',
   ]),
   users: schema(
     { email: { type: String, unique: true }, passwordHash: String, role: String },
     false,
+    ['orgId'],
   ),
   apiKeys: schema({ name: String, prefix: String, hash: { type: String, unique: true } }, false, [
     'ownerUserId',
@@ -49,6 +51,7 @@ const SCHEMAS: Record<CollectionName, Schema> = {
   blacklist: schema({ type: String, value: String, status: String }, false, ['status', 'value']),
   auditLogs: schema({ actor: String, action: String }, true),
   aggregates: schema({ date: String, total: Number }, false),
+  orgs: schema({ name: { type: String, unique: true }, createdBy: String }, false),
 };
 
 export function buildModels(

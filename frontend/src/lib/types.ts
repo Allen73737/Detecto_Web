@@ -52,6 +52,8 @@ export interface CaseSummary {
   updatedAt: string;
   expiresAt: string | null;
   evidenceCount: number;
+  /** True when the case belongs to the creator's organisation (shared with teammates). */
+  shared?: boolean;
 }
 
 export interface AssistantResult {

@@ -294,6 +294,8 @@ function Blacklist() {
 function Users() {
   const qc = useQueryClient();
   const { data, error } = useAdmin<{ items: Row[] }>('/users');
+  const { data: orgs } = useAdmin<{ items: Row[] }>('/orgs');
+  const orgName = new Map((orgs?.items ?? []).map((o) => [String(o.id), String(o.name)]));
   const [form, setForm] = useState({ email: '', password: '', role: 'analyst' });
   const create = useMutation({
     mutationFn: () => api.admin.post('/users', form),
@@ -341,10 +343,27 @@ function Users() {
         </form>
         <ErrorNote error={error ?? create.error ?? patch.error} />
         <Table
-          rows={data?.items ?? []}
-          cols={['email', 'role', 'disabled', 'createdAt', 'lastLoginAt']}
+          rows={(data?.items ?? []).map((u) => ({
+            ...u,
+            organisation: u.orgId ? (orgName.get(String(u.orgId)) ?? '—') : '—',
+          }))}
+          cols={['email', 'role', 'organisation', 'disabled', 'createdAt', 'lastLoginAt']}
           actions={(r) => (
             <div className="flex gap-1">
+              <Select
+                aria-label="Change organisation"
+                value={r.orgId ? String(r.orgId) : ''}
+                onChange={(e) =>
+                  patch.mutate({ id: String(r.id), body: { orgId: e.target.value || null } })
+                }
+              >
+                <option value="">No organisation</option>
+                {(orgs?.items ?? []).map((o) => (
+                  <option key={String(o.id)} value={String(o.id)}>
+                    {String(o.name)}
+                  </option>
+                ))}
+              </Select>
               <Select
                 aria-label="Change role"
                 value={String(r.role)}
@@ -365,13 +384,61 @@ function Users() {
           )}
         />
       </Section>
-      <Section title="Organisations">
-        <Badge className="border-warning text-warning">Planned</Badge>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Multi-organisation tenancy is not built yet.
-        </p>
-      </Section>
+      <Organisations />
     </div>
+  );
+}
+
+function Organisations() {
+  const qc = useQueryClient();
+  const { data, error } = useAdmin<{ items: Row[] }>('/orgs');
+  const [name, setName] = useState('');
+  const done = () => qc.invalidateQueries({ queryKey: ['admin'] });
+  const create = useMutation({
+    mutationFn: () => api.admin.post('/orgs', { name }),
+    onSuccess: () => {
+      setName('');
+      return done();
+    },
+  });
+  const remove = useMutation({
+    mutationFn: (id: string) => api.admin.del(`/orgs/${id}`),
+    onSuccess: done,
+  });
+  return (
+    <Section
+      title="Organisations"
+      note="Members of an organisation share the cases they create. Deleting an organisation removes its members and returns shared cases to their creators."
+    >
+      <form
+        className="mb-4 flex flex-wrap gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          create.mutate();
+        }}
+      >
+        <Input
+          aria-label="Organisation name"
+          className="w-64"
+          placeholder="organisation name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+        <Button type="submit" disabled={name.trim().length < 2}>
+          Add organisation
+        </Button>
+      </form>
+      <ErrorNote error={error ?? create.error ?? remove.error} />
+      <Table
+        rows={data?.items ?? []}
+        cols={['name', 'members', 'sharedCases', 'createdAt']}
+        actions={(r) => (
+          <Button size="sm" variant="outline" onClick={() => remove.mutate(String(r.id))}>
+            Delete
+          </Button>
+        )}
+      />
+    </Section>
   );
 }
 

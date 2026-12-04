@@ -15,6 +15,7 @@ export interface AuthUser {
   id: string;
   email: string;
   role: Role;
+  orgId?: string | null;
 }
 
 declare module 'express-serve-static-core' {
@@ -81,7 +82,13 @@ export function createAuth(env: Env, store: Store, logger: Logger) {
       try {
         const payload = jwt.verify(header.slice(7), secret, { algorithms: ['HS256'] }) as AuthUser;
         const user = await store.users.get(payload.id);
-        if (user && !user.disabled) req.user = { id: user.id, email: user.email, role: user.role };
+        if (user && !user.disabled)
+          req.user = {
+            id: user.id,
+            email: user.email,
+            role: user.role,
+            orgId: user.orgId ?? null,
+          };
       } catch {
         /* invalid token => anonymous */
       }

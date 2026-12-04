@@ -118,6 +118,7 @@ export function adminRouter(ctx: Ctx): Router {
           email: u.email,
           role: u.role,
           disabled: u.disabled,
+          orgId: u.orgId ?? null,
           createdAt: u.createdAt,
           lastLoginAt: u.lastLoginAt,
         })),
@@ -148,17 +149,79 @@ export function adminRouter(ctx: Ctx): Router {
         .object({
           role: z.enum(['user', 'analyst', 'admin']).optional(),
           disabled: z.boolean().optional(),
+          orgId: z.string().min(1).max(64).nullable().optional(),
         })
         .parse(req.body);
+      if (body.orgId && !(await store.orgs.get(body.orgId)))
+        throw new AppError(404, 'NOT_FOUND', 'Organisation not found.');
       if (req.params.id === req.user!.id && (body.disabled || (body.role && body.role !== 'admin')))
         throw new AppError(409, 'SELF_LOCKOUT', 'You cannot demote or disable your own account.');
       const u = await store.users.update(
         req.params.id!,
-        body as { role?: Role; disabled?: boolean },
+        body as { role?: Role; disabled?: boolean; orgId?: string | null },
       );
       if (!u) throw new AppError(404, 'NOT_FOUND', 'User not found.');
       await audit(store, req, 'user.update', u.id, body);
-      res.json({ id: u.id, email: u.email, role: u.role, disabled: u.disabled });
+      res.json({
+        id: u.id,
+        email: u.email,
+        role: u.role,
+        disabled: u.disabled,
+        orgId: u.orgId ?? null,
+      });
+    }),
+  );
+
+  // ---------------------------------------------------------------- organisations
+  r.get(
+    '/orgs',
+    admin,
+    ah(async (_req, res) => {
+      const orgs = await store.orgs.find({}, { limit: 500 });
+      const items = await Promise.all(
+        orgs.map(async (o) => ({
+          id: o.id,
+          name: o.name,
+          createdAt: o.createdAt,
+          members: await store.users.count({ orgId: o.id }),
+          sharedCases: await store.cases.count({ ownerOrgId: o.id }),
+        })),
+      );
+      res.json({ items });
+    }),
+  );
+  r.post(
+    '/orgs',
+    admin,
+    ah(async (req, res) => {
+      const { name } = z.object({ name: z.string().trim().min(2).max(80) }).parse(req.body);
+      const existing = await store.orgs.find({}, { limit: 500 });
+      if (existing.some((o) => o.name.toLowerCase() === name.toLowerCase()))
+        throw new AppError(409, 'CONFLICT', 'An organisation with that name already exists.');
+      const org = await store.orgs.insert({
+        id: newId(),
+        createdAt: nowIso(),
+        name,
+        createdBy: req.user!.id,
+      });
+      await audit(store, req, 'org.create', org.id, { name });
+      res.status(201).json({ id: org.id, name: org.name, createdAt: org.createdAt });
+    }),
+  );
+  r.delete(
+    '/orgs/:id',
+    admin,
+    ah(async (req, res) => {
+      const org = await store.orgs.get(req.params.id!);
+      if (!org) throw new AppError(404, 'NOT_FOUND', 'Organisation not found.');
+      // Members leave the organisation; shared cases go back to their creators only.
+      for (const u of await store.users.find({ orgId: org.id }, { limit: 10_000 }))
+        await store.users.update(u.id, { orgId: null });
+      for (const c of await store.cases.find({ ownerOrgId: org.id }, { limit: 10_000 }))
+        await store.cases.update(c.id, { ownerOrgId: null });
+      await store.orgs.delete(org.id);
+      await audit(store, req, 'org.delete', org.id, { name: org.name });
+      res.status(204).end();
     }),
   );
 

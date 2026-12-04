@@ -63,7 +63,10 @@ JWT + bcrypt auth, roles (user/analyst/admin), audit log, and modules: overview,
 threat intel (refresh), investigations, community review, scam DB, two-person blacklist review,
 feedback review + CSV export (manual retraining), model control, evaluation lab (re-runs the model),
 dataset lab, experiment lab, fusion monitor, security operations, users, API/extension keys, privacy
-center. Organisations: **Planned**.
+center. Organisations: admins create organisations and assign users; cases created by a member are
+shared with every member of the same organisation (others still get 404). Deleting an organisation
+unassigns its members and returns shared cases to their creators. Gateway tests cover sharing,
+isolation and deletion.
 
 ### Phase 7 — Detecto Guard (extension)
 MV3 extension (`extension/`): context menu on selection/link/page, popup, options page with
@@ -129,7 +132,7 @@ Render/Vercel/Cloudflare configs, demo script and samples. Numbers: `docs/testin
 
 ## Planned (not built)
 Fine-tuned DistilBERT text model; calibrated fraud-probability model (needs labelled fraud
-outcomes); organisations/multi-tenancy; email-address
+outcomes); per-organisation data partitioning beyond shared cases; email-address
 breach lookup (HIBP's email API needs a paid key); Safari extension; Redis-backed shared rate
 limits for multi-instance deployments; ClamAV.
 

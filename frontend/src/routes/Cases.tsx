@@ -117,6 +117,7 @@ export function Cases() {
             </Link>
             <Badge>{STATUS_LABEL[c.status]}</Badge>
             <Badge>priority: {c.priority}</Badge>
+            {c.shared && <Badge className="border-primary text-primary">Team</Badge>}
             <span className="text-xs text-muted-foreground">
               {c.evidenceCount} evidence · updated {formatDate(c.updatedAt)}
             </span>
