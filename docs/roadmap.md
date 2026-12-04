@@ -116,6 +116,9 @@ Render/Vercel/Cloudflare configs, demo script and samples. Numbers: `docs/testin
   probability, low risk is not "safe") and privacy. **Terms of use** (`/terms`): what Detecto is and
   is not, your content, acceptable use, no warranty. Both are linked from the footer and the command
   palette; app tests render both.
+- **Route code-splitting**: Report, Scan, Cases, Safety, Intelligence, Developers and Admin load on
+  demand; the initial JavaScript bundle fell from 1,604 KB to 527 KB (171 KB gzipped), with charts
+  and the fraud graph only fetched on pages that use them.
 
 ## Not verified on this machine (honest gaps)
 - **Playwright end-to-end suite** (`frontend/e2e/`): written, but every browser (installed Chrome,

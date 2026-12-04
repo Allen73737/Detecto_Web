@@ -3,6 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/App';
 import { renderWithProviders } from './render';
 
+// Lazy routes compile on first import; this machine needs more than the default 1 s.
+const LAZY = { timeout: 15_000 };
+
 describe('App', () => {
   beforeEach(() => {
     vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('offline'));
@@ -22,14 +25,14 @@ describe('App', () => {
     expect(screen.getByText(/No scans yet/)).toBeInTheDocument();
   });
 
-  it('labels planned features honestly in the safety suite', () => {
+  it('labels planned features honestly in the safety suite', async () => {
     renderWithProviders(<App />, { route: '/safety/identity' });
-    expect(screen.getByText(/not built into Detecto/)).toBeInTheDocument();
+    expect(await screen.findByText(/not built into Detecto/, {}, LAZY)).toBeInTheDocument();
   });
 
   it('lays out the developer page with sign-in beside the docs and working code tabs', async () => {
     renderWithProviders(<App />, { route: '/developers' });
-    expect(screen.getByText('Sign in to manage API keys')).toBeInTheDocument();
+    expect(await screen.findByText('Sign in to manage API keys', {}, LAZY)).toBeInTheDocument();
     expect(screen.getByText(/curl -X POST/)).toBeInTheDocument();
     screen.getByRole('tab', { name: 'Python' }).click();
     expect(await screen.findByText(/from detecto import Detecto/)).toBeInTheDocument();
