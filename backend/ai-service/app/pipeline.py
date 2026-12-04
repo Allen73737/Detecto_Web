@@ -356,6 +356,7 @@ def _extract(ctx: AnalysisContext, item: Item) -> list[tuple[str, bytes]]:
                 item.data,
                 s.max_pdf_pages,
                 s.max_image_pixels,
+                max(1, s.max_ocr_pages),
                 timeout=s.parse_timeout_s,
             )
             item.extracted = res
@@ -375,12 +376,19 @@ def _extract(ctx: AnalysisContext, item: Item) -> list[tuple[str, bytes]]:
                 how = (
                     f"the first {res['rendered_pages']} page(s) were rendered as images"
                     if res.get("rendered_pages")
-                    else "embedded images were read"
+                    else "its embedded page images were extracted"
                 )
                 ctx.limit(
                     f"'{item.name}' had little embedded text, so {how} and read with OCR; "
                     "the text may contain errors."
                 )
+                image_pages = int(res.get("image_ocr_pages") or 0)
+                total = int(res.get("pages") or 0)
+                if not res.get("rendered_pages") and image_pages and total > image_pages:
+                    ctx.limit(
+                        f"'{item.name}' is a scanned document with {total} pages; only images on "
+                        f"the first {image_pages} were read with OCR. The rest were not analysed."
+                    )
             elif len(item.text.strip()) < 20:
                 ctx.limit(
                     f"'{item.name}' contains almost no extractable text (it may be a scanned "

@@ -102,3 +102,16 @@ def test_pipeline_ocrs_extra_scanned_pages_up_to_cap(
     rep = run_pipeline(settings, None, [("scan.pdf", _multi_page_pdf(5))])
     assert rep.technical.module_outputs["pdf.ocr_pages:in-1"] == {"read": 3, "total": 5}
     assert any("only the first 3" in lim for lim in rep.limitations)
+
+
+def test_pipeline_reports_unread_pages_of_image_scanned_pdf(
+    monkeypatch: pytest.MonkeyPatch, settings: Any
+) -> None:
+    from app.pipeline import run_pipeline
+
+    monkeypatch.setattr(extractors, "extract_image", _fake_ocr("Pay the registration fee now"))
+    settings.max_ocr_pages = 2
+    rep = run_pipeline(settings, None, [("scan.pdf", _multi_page_pdf(4))])
+    lims = " ".join(rep.limitations)
+    assert "embedded page images were extracted and read with OCR" in lims
+    assert "only images on the first 2 were read" in lims

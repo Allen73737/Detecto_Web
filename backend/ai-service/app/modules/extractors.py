@@ -203,7 +203,7 @@ def ocr_summary(r: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def extract_pdf(data: bytes, max_pages: int, max_pixels: int) -> dict[str, Any]:
+def extract_pdf(data: bytes, max_pages: int, max_pixels: int, ocr_pages: int = 3) -> dict[str, Any]:
     from pypdf import PdfReader
     from pypdf.errors import PdfReadError
 
@@ -243,12 +243,14 @@ def extract_pdf(data: bytes, max_pages: int, max_pixels: int) -> dict[str, Any]:
                         out["links"].append(str(uri)[:2000])
                 except Exception:  # noqa: BLE001, S112
                     continue
-            if i < 3 and len("".join(texts).strip()) < 40:
+            if i < ocr_pages and len("".join(texts).strip()) < 40:
                 try:
                     for img in list(page.images)[:2]:
                         res = extract_image(img.data, max_pixels)
                         if res.get("ok"):
+                            res["source"] = f"embedded image, page {i + 1}"
                             images_ocr.append(res)
+                            out["image_ocr_pages"] = i + 1
                 except Exception:  # noqa: BLE001, S112
                     continue
         out["text"] = "\n".join(texts)[:200_000]
