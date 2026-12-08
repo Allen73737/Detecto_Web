@@ -41,6 +41,20 @@ describe('CORS allow-list', () => {
     const res = await request(buildTestApp()).get('/health').set('Origin', 'https://evil.example');
     expect(res.headers['access-control-allow-origin']).toBeUndefined();
   });
+
+  it('allows frontend session, auth, and API key headers on preflight', async () => {
+    const res = await request(buildTestApp())
+      .options('/api/v1/analyze')
+      .set('Origin', 'http://localhost:5173')
+      .set('Access-Control-Request-Method', 'POST')
+      .set('Access-Control-Request-Headers', 'content-type,x-detecto-session,authorization');
+    expect(res.status).toBe(204);
+    expect(res.headers['access-control-allow-origin']).toBe('http://localhost:5173');
+    expect(res.headers['access-control-allow-methods']).toContain('PATCH');
+    expect(res.headers['access-control-allow-headers']).toContain('X-Detecto-Session');
+    expect(res.headers['access-control-allow-headers']).toContain('Authorization');
+    expect(res.headers['access-control-allow-headers']).toContain('X-API-Key');
+  });
 });
 
 describe('aiClient (real HTTP)', () => {

@@ -12,8 +12,14 @@ export function strictCors(allowedOrigins: string[]): RequestHandler {
     origin(origin, callback) {
       callback(null, !origin || allowedOrigins.includes(origin));
     },
-    methods: ['GET', 'POST', 'DELETE'],
-    allowedHeaders: ['Content-Type', 'X-Request-Id'],
+    methods: ['GET', 'POST', 'PATCH', 'DELETE'],
+    allowedHeaders: [
+      'Content-Type',
+      'X-Request-Id',
+      'X-Detecto-Session',
+      'Authorization',
+      'X-API-Key',
+    ],
     exposedHeaders: ['X-Request-Id', 'RateLimit', 'RateLimit-Policy', 'Retry-After'],
     maxAge: 600,
   });
