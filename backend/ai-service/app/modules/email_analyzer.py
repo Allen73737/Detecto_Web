@@ -18,6 +18,22 @@ AUTH_RE = re.compile(
     r"bestguesspass|policy)\b",
     re.IGNORECASE,
 )
+_FREE_WEBMAIL = {
+    "gmail.com",
+    "yahoo.com",
+    "yahoo.co.in",
+    "outlook.com",
+    "hotmail.com",
+    "live.com",
+    "rediffmail.com",
+    "proton.me",
+    "protonmail.com",
+}
+_CORP_CLAIM = re.compile(
+    r"\b(hr|recruit\w*|support|security|compliance|billing|accounts|helpdesk|admin|bank|customs|"
+    r"official|career|interview)\b",
+    re.IGNORECASE,
+)
 
 
 def _domain(addr: str) -> str:
@@ -169,6 +185,22 @@ def analyze_email(ctx: AnalysisContext, input_id: str, ex: dict[str, Any]) -> No
             0.35,
             "high",
             {"other.impersonation": 0.8},
+        )
+    if (
+        from_dom
+        and registered_domain(from_dom) in _FREE_WEBMAIL
+        and _CORP_CLAIM.search(f"{from_name} {hdr.get('Subject', '')}")
+    ):
+        _sig(
+            ctx,
+            input_id,
+            "email.webmail_org",
+            "Corporate or official role using free webmail",
+            f"Sender claims an organisational/HR/support role ('{from_name[:60] or hdr.get('Subject', '')[:60]}') "
+            f"from free webmail '{registered_domain(from_dom)}'.",
+            0.25,
+            "medium",
+            {"other.impersonation": 0.7, "communication.bec": 0.4},
         )
 
     for link in ex.get("links", [])[:50]:

@@ -59,6 +59,14 @@ SUSPICIOUS_TLDS = {
     "sbs",
     "bond",
     "vip",
+    "quest",
+    "store",
+    "cc",
+    "pw",
+    "ws",
+    "uno",
+    "monster",
+    "bar",
 }
 SUSPICIOUS_TOKENS = [
     "login",
@@ -84,7 +92,15 @@ SUSPICIOUS_TOKENS = [
     "suspend",
     "webscr",
     "invoice",
+    "aadhaar",
+    "challan",
+    "fastag",
+    "airdrop",
+    "seed",
+    "reactivate",
+    "helpdesk",
 ]
+DANGEROUS_URL_EXTS = (".apk", ".exe", ".msi", ".scr", ".bat", ".ps1", ".vbs", ".hta", ".iso")
 # Brand -> official registered domains (used for lookalike checks; extend as needed)
 BRANDS: dict[str, set[str]] = {
     "paypal": {"paypal.com"},
@@ -93,25 +109,42 @@ BRANDS: dict[str, set[str]] = {
     "paytm": {"paytm.com"},
     "phonepe": {"phonepe.com"},
     "google": {"google.com"},
+    "googlepay": {"google.com"},
     "microsoft": {"microsoft.com", "live.com", "office.com"},
     "apple": {"apple.com", "icloud.com"},
     "netflix": {"netflix.com"},
     "facebook": {"facebook.com"},
     "instagram": {"instagram.com"},
     "whatsapp": {"whatsapp.com"},
+    "telegram": {"telegram.org", "t.me"},
+    "discord": {"discord.com"},
     "sbi": {"sbi.co.in", "onlinesbi.sbi", "sbi.bank.in"},
     "hdfc": {"hdfcbank.com"},
     "icici": {"icicibank.com"},
     "axis": {"axisbank.com"},
     "kotak": {"kotak.com"},
+    "pnb": {"pnbindia.in"},
+    "canarabank": {"canarabank.com"},
+    "bankofbaroda": {"bankofbaroda.in"},
+    "idfc": {"idfcfirstbank.com"},
+    "yesbank": {"yesbank.in"},
+    "zerodha": {"zerodha.com"},
+    "groww": {"groww.in"},
     "irctc": {"irctc.co.in"},
     "incometax": {"incometax.gov.in"},
+    "epfo": {"epfindia.gov.in"},
+    "uidai": {"uidai.gov.in"},
+    "parivahan": {"parivahan.gov.in"},
     "indiapost": {"indiapost.gov.in"},
+    "bluedart": {"bluedart.com"},
+    "delhivery": {"delhivery.com"},
     "fedex": {"fedex.com"},
     "dhl": {"dhl.com"},
     "linkedin": {"linkedin.com"},
     "naukri": {"naukri.com"},
     "binance": {"binance.com"},
+    "coinbase": {"coinbase.com"},
+    "metamask": {"metamask.io"},
     "airtel": {"airtel.in"},
     "jio": {"jio.com"},
     "npci": {"npci.org.in"},
@@ -150,6 +183,9 @@ class UrlFeatures:
     suspicious_tokens: list[str] = field(default_factory=list)
     lookalike_brand: str | None = None
     lookalike_reason: str | None = None
+    path_brand: str | None = None
+    dangerous_ext: str | None = None
+    excessive_encoding: bool = False
     scheme: str = "http"
 
 
@@ -253,6 +289,17 @@ def url_features(url: str) -> UrlFeatures:
     lowered = unquote(norm).lower()
     tokens = [t for t in SUSPICIOUS_TOKENS if t in lowered]
     brand, reason = (None, None) if is_ip else lookalike(host)
+    is_official = reg in RELATED_OFFICIAL or any(reg in official for official in BRANDS.values())
+    path_and_query = f"{parts.path} {parts.query}".lower()
+    path_brand = None
+    if not is_official and not brand:
+        for b in BRANDS:
+            if len(b) >= 3 and re.search(rf"(?<![a-z0-9]){b}(?![a-z0-9])", path_and_query):
+                path_brand = b
+                break
+    path_low = parts.path.lower()
+    dangerous_ext = next((ext for ext in DANGEROUS_URL_EXTS if path_low.endswith(ext)), None)
+    excessive_encoding = norm.count("%") >= 6 or len(norm) > 160
     return UrlFeatures(
         url=url,
         normalized=norm,
@@ -270,5 +317,8 @@ def url_features(url: str) -> UrlFeatures:
         suspicious_tokens=tokens,
         lookalike_brand=brand,
         lookalike_reason=reason,
+        path_brand=path_brand,
+        dangerous_ext=dangerous_ext,
+        excessive_encoding=excessive_encoding,
         scheme=parts.scheme,
     )

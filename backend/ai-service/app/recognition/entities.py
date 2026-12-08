@@ -13,8 +13,9 @@ URL_RE = re.compile(
     r"(?i)\b((?:https?://|hxxps?://|www\.)[^\s<>\"'`()\[\]{}]+|"
     r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,24})/[^\s<>\"'`()\[\]{}]*|"
     r"(?:bit\.ly|tinyurl\.com|t\.co|goo\.gl|is\.gd|cutt\.ly|rb\.gy|shorturl\.at|t\.ly|ow\.ly|"
-    r"tiny\.cc|s\.id|v\.gd)/[A-Za-z0-9_-]+)"
+    r"tiny\.cc|s\.id|v\.gd|wa\.me|t\.me)/[A-Za-z0-9_+-]+)"
 )
+UPI_LINK_RE = re.compile(r"(?i)\bupi://pay\?[^\s<>\"'`()\[\]{}]+")
 BARE_DOMAIN_RE = re.compile(
     r"(?i)(?<![@\w.-])((?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:com|net|org|in|co|info|"
     r"xyz|top|online|site|club|live|shop|app|io|me|ru|cn|tk|ml|ga|cf|gq|link|click|support|"
@@ -90,6 +91,10 @@ def extract_entities(text: str) -> list[Extracted]:
         if not inside_url(m.start()):
             out.append(Extracted("email", m.group(0), m.start(), m.end()))
             email_spans.append((m.start(), m.end()))
+    for m in UPI_LINK_RE.finditer(text):
+        pa = re.search(r"(?i)(?:^|[?&])pa=([^&\s]+)", m.group(0))
+        if pa:
+            out.append(Extracted("upi", pa.group(1), m.start(), m.end()))
     for m in UPI_RE.finditer(text):
         if not inside_url(m.start()) and not any(s <= m.start() < e for s, e in email_spans):
             out.append(Extracted("upi", m.group(0), m.start(), m.end()))

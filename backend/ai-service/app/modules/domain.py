@@ -47,10 +47,15 @@ class DomainIntel:
 _cache: dict[str, tuple[float, DomainIntel]] = {}
 _lock = threading.Lock()
 CACHE_TTL_S = 6 * 3600
+_default_dns_down_until = 0.0
+_DNS_COOLDOWN_S = 600.0
+_PUBLIC_NS = ["1.1.1.1", "8.8.8.8"]
 
 
-def _resolver(timeout: float) -> dns.resolver.Resolver:
-    r = dns.resolver.Resolver()
+def _resolver(timeout: float, *, public: bool = False) -> dns.resolver.Resolver:
+    r = dns.resolver.Resolver(configure=not public)
+    if public:
+        r.nameservers = list(_PUBLIC_NS)
     r.lifetime = timeout
     r.timeout = timeout
     return r
@@ -112,6 +117,7 @@ def rdap_ip(ip: str, timeout: float) -> dict[str, Any]:
 def domain_intel(
     domain: str, *, timeout: float = 4.0, use_cache: bool = True, with_tls: bool = True
 ) -> DomainIntel:
+    global _default_dns_down_until
     reg = registered_domain(domain)
     key = f"{domain}|{with_tls}"
     with _lock:
@@ -121,7 +127,8 @@ def domain_intel(
     info = DomainIntel(
         domain=domain, registered_domain=reg, checked_at=datetime.now(UTC).isoformat()
     )
-    r = _resolver(min(timeout, 2.5))
+    use_public = time.monotonic() < _default_dns_down_until
+    r = _resolver(min(timeout, 1.5), public=use_public)
     dns_ok = True
     try:
         info.a_records = sorted({rr.to_text() for rr in r.resolve(domain, "A")})
@@ -129,12 +136,26 @@ def domain_intel(
     except dns.resolver.NXDOMAIN:
         info.resolves = False
     except dns.exception.DNSException:
-        dns_ok = False  # configured nameservers unreachable: fall back to the OS resolver
-        system = _system_a_records(domain)
-        if system is None:
-            info.errors.append("DNS lookup failed")
+        if not use_public:
+            # Local nameserver unreachable/slow: remember briefly and fall back to public DNS
+            # so MX/SPF/DMARC checks still succeed without repeating a multi-second timeout.
+            _default_dns_down_until = time.monotonic() + _DNS_COOLDOWN_S
+            r = _resolver(min(timeout, 1.5), public=True)
+            try:
+                info.a_records = sorted({rr.to_text() for rr in r.resolve(domain, "A")})
+                info.resolves = True
+            except dns.resolver.NXDOMAIN:
+                info.resolves = False
+            except dns.exception.DNSException:
+                dns_ok = False
         else:
-            info.a_records, info.resolves = system, bool(system)
+            dns_ok = False
+        if not dns_ok:
+            system = _system_a_records(domain)
+            if system is None:
+                info.errors.append("DNS lookup failed")
+            else:
+                info.a_records, info.resolves = system, bool(system)
 
     def mail_records() -> None:
         try:

@@ -33,7 +33,14 @@ def available_engine() -> str | None:
 def _rapid() -> Any:
     from rapidocr_onnxruntime import RapidOCR
 
-    return RapidOCR()
+    # det_limit_type="max" caps the longest side (not shortest), preventing OOM and 8s+ inference
+    # on tall phone screenshots while keeping text crisp.
+    return RapidOCR(
+        det_limit_type="max",
+        det_limit_side_len=960,
+        intra_op_num_threads=4,
+        inter_op_num_threads=1,
+    )
 
 
 _RUN = re.compile(r"[A-Za-z]{9,}")
@@ -57,12 +64,15 @@ def preprocess(img_bgr: np.ndarray) -> np.ndarray:
     import cv2
 
     h, w = img_bgr.shape[:2]
-    small = max(h, w) < 600
-    if small:  # upscale + denoise only small images (both are expensive on large ones)
+    max_dim = max(h, w)
+    if max_dim > 1600:
+        scale = 1600 / max_dim
+        img_bgr = cv2.resize(
+            img_bgr, (max(1, int(w * scale)), max(1, int(h * scale))), interpolation=cv2.INTER_AREA
+        )
+    elif max_dim < 600:
         img_bgr = cv2.resize(img_bgr, None, fx=2.0, fy=2.0, interpolation=cv2.INTER_CUBIC)
     gray = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY)
-    if small:
-        gray = cv2.fastNlMeansDenoising(gray, h=10)
     # Dark-mode screenshots: invert so text is dark on light
     if float(gray.mean()) < 110:
         gray = cv2.bitwise_not(gray)

@@ -18,8 +18,8 @@ export interface StartScanInput {
   requestId?: string;
 }
 
-const POLL_MS = 400;
-const FIRST_POLL_MS = 100;
+const POLL_MS = 200;
+const FIRST_POLL_MS = 60;
 const MAX_POLL_ERRORS = 5;
 
 export interface Orchestrator {

@@ -52,6 +52,8 @@ def yara_scan(data: bytes) -> dict[str, Any]:
 
 
 def extract_image(data: bytes, max_pixels: int) -> dict[str, Any]:
+    from concurrent.futures import ThreadPoolExecutor
+
     import cv2
     import numpy as np
     from PIL import ExifTags, Image, UnidentifiedImageError
@@ -60,8 +62,7 @@ def extract_image(data: bytes, max_pixels: int) -> dict[str, Any]:
     out: dict[str, Any] = {"ok": False}
     try:
         with Image.open(io.BytesIO(data)) as im:
-            im.verify()
-        with Image.open(io.BytesIO(data)) as im:
+            im.load()
             out["width"], out["height"] = im.size
             out["format"] = im.format
             exif = im.getexif()
@@ -77,8 +78,12 @@ def extract_image(data: bytes, max_pixels: int) -> dict[str, Any]:
     from app.modules.ocr import ocr
 
     out["ok"] = True
-    out["ocr"] = ocr(arr)
-    out["qr"] = decode_qr(arr)
+    # ONNX Runtime and OpenCV release the GIL, so OCR and QR detection overlap cleanly.
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        ocr_fut = pool.submit(ocr, arr)
+        qr_fut = pool.submit(decode_qr, arr)
+        out["ocr"] = ocr_fut.result()
+        out["qr"] = qr_fut.result()
     return out
 
 
@@ -87,7 +92,19 @@ def decode_qr(arr: Any) -> list[str]:
 
     detector = cv2.QRCodeDetector()
     payloads: list[str] = []
-    for img in (arr, cv2.resize(arr, None, fx=2, fy=2) if max(arr.shape[:2]) < 800 else None):
+    h, w = arr.shape[:2]
+    max_dim = max(h, w)
+    primary = (
+        cv2.resize(
+            arr,
+            (max(1, int(w * 1400 / max_dim)), max(1, int(h * 1400 / max_dim))),
+            interpolation=cv2.INTER_AREA,
+        )
+        if max_dim > 1600
+        else arr
+    )
+    fallback = cv2.resize(arr, None, fx=2, fy=2) if max_dim < 800 else None
+    for img in (primary, fallback):
         if img is None:
             continue
         try:
@@ -104,6 +121,8 @@ def decode_qr(arr: Any) -> list[str]:
                 payloads.append(single)
         except cv2.error:
             pass
+        if payloads:
+            break
     return payloads
 
 

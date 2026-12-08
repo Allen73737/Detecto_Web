@@ -78,3 +78,44 @@ rule HTML_Credential_Form_Attachment
     condition:
         $h and $p
 }
+
+rule HTML_Smuggling_Dropper
+{
+    meta:
+        description = "HTML file decodes and constructs a downloadable payload in the browser"
+        severity = "high"
+    strings:
+        $a1 = "atob(" nocase
+        $a2 = "new Blob(" nocase
+        $a3 = "createObjectURL" nocase
+        $a4 = "msSaveOrOpenBlob" nocase
+    condition:
+        2 of them
+}
+
+rule SVG_Script_Phishing
+{
+    meta:
+        description = "SVG file containing embedded script or event handler"
+        severity = "high"
+    strings:
+        $s = "<svg" nocase
+        $x1 = "<script" nocase
+        $x2 = /on(load|error|click)\s*=/ nocase
+    condition:
+        $s and ($x1 or $x2)
+}
+
+rule Office_DDE_Execution
+{
+    meta:
+        description = "Office XML contains Dynamic Data Exchange (DDE) command execution"
+        severity = "high"
+    strings:
+        $d1 = "DDEAUTO" nocase
+        $d2 = "DDE " nocase
+        $c1 = "cmd.exe" nocase
+        $c2 = "powershell" nocase
+    condition:
+        ($d1 or $d2) and ($c1 or $c2)
+}

@@ -117,17 +117,30 @@ def run_pipeline(
     with ctx.timed("extracting"):
         idx = 0
         while idx < len(items):
-            item = items[idx]
-            idx += 1
-            if item.data is not None and item.status == "analyzed":
+            batch = [
+                (i, items[i])
+                for i in range(idx, len(items))
+                if items[i].data is not None and items[i].status == "analyzed"
+            ]
+            idx = len(items)
+            if len(batch) == 1:
+                pos, item = batch[0]
                 what = KIND_LABEL.get(item.kind, "file")
                 verb = "Reading text in" if item.kind == "image" else "Opening"
                 ctx.note(
-                    f"{verb} {what} {idx} of {len(items)}"
+                    f"{verb} {what} {pos + 1} of {len(items)}"
                     + (" with OCR" if item.kind == "image" else ""),
-                    0.2 + 0.18 * (idx - 1) / max(1, len(items)),
+                    0.2 + 0.18 * pos / max(1, len(items)),
                 )
-                children = _extract(ctx, item)
+                children_list = [(item, _extract(ctx, item))]
+            elif len(batch) > 1:
+                ctx.note(f"Opening {len(batch)} files in parallel", 0.24)
+                with ThreadPoolExecutor(max_workers=min(4, len(batch))) as pool:
+                    futs = [(item, pool.submit(_extract, ctx, item)) for _pos, item in batch]
+                    children_list = [(item, fut.result()) for item, fut in futs]
+            else:
+                children_list = []
+            for item, children in children_list:
                 for cname, cdata in children:
                     if item.parent_id:  # depth limit: children of children are not expanded
                         ctx.limit(
@@ -215,7 +228,8 @@ def run_pipeline(
     # ---------------------------------------------------------------- reporting
     ctx.step("reporting", 0.9)
     with ctx.timed("reporting"):
-        template = template_summary(fusion, ctx.limitations)
+        scope = _scope_summary(items, ctx)
+        template = template_summary(fusion, ctx.limitations, scope)
         summary, summary_source = rephrase(ctx, template, fusion.findings, fusion.verdict)
         now = datetime.now(UTC)
         ctx.timings["total"] = round((time.perf_counter() - started) * 1000, 2)
@@ -539,8 +553,116 @@ def _ocr_more_pages(ctx: AnalysisContext, item: Item, res: dict[str, Any]) -> No
         )
 
 
+def _scope_summary(items: list[Item], ctx: AnalysisContext) -> str:
+    """Short human-readable inventory of what checks ran for the executive summary."""
+    parts: list[str] = []
+    analyzed = [i for i in items if i.status in ("analyzed", "partial")]
+    if analyzed:
+        kinds = sorted({KIND_LABEL.get(i.kind, i.kind) for i in analyzed})
+        parts.append(f"analysed {len(analyzed)} input(s) ({', '.join(kinds)})")
+    mods = {m for i in analyzed for m in i.modalities}
+    if "ocr_text" in mods:
+        parts.append("extracted text with OCR")
+    if "qr" in mods:
+        parts.append("decoded QR payload(s)")
+    n_urls = sum(len(i.urls) for i in analyzed)
+    if n_urls:
+        parts.append(f"checked {n_urls} link(s) across domain, TLS and threat-intelligence feeds")
+    elif ctx.signals or any(i.text.strip() for i in analyzed):
+        parts.append("ran pattern rules and text classification")
+    return "; ".join(parts)
+
+
 def _correlate(ctx: AnalysisContext, items: list[Item]) -> None:
-    """Multi-file correlation: the same entity in several evidence items."""
+    """Multi-file and compound attack-chain correlation."""
+    groups = {s.group for s in ctx.signals}
+    # Compound chains inside a single or multi-item submission:
+    has_brand_text = any(
+        g.startswith("text.brand_webmail:") or g == "rule:kyc_update" or g == "rule:account_threat"
+        for g in groups
+    )
+    has_url_risk = any(
+        g.startswith(
+            (
+                "url.lookalike:",
+                "url.brand_path:",
+                "url.short:",
+                "domain.age:",
+                "url.page_sensitive:",
+            )
+        )
+        for g in groups
+    )
+    if has_brand_text and has_url_risk:
+        ctx.add_signal(
+            Signal(
+                module="correlation",
+                kind="rule_match",
+                group="corr.chain:brand_phishing",
+                title="Compound brand-phishing chain detected",
+                reason="Account/KYC lure is paired with a suspicious, lookalike, shortened, or "
+                "newly registered link — the classic credential-harvesting pattern.",
+                source="Detecto multi-signal correlation",
+                strength=0.25,
+                confidence=0.9,
+                severity="high",
+                modality="text",
+                categories={"communication.phishing": 0.6, "other.fake_website": 0.4},
+            )
+        )
+    has_pay_lure = any(
+        g
+        in (
+            "rule:upi_collect",
+            "rule:upi_pin_receive",
+            "rule:wrong_transfer",
+            "image.payment_claim",
+        )
+        for g in groups
+    )
+    has_qr_or_chat = any(
+        g.startswith(("qr.upi", "qr.payment")) or g == "rule:chat_redirect" for g in groups
+    )
+    if has_pay_lure and has_qr_or_chat:
+        ctx.add_signal(
+            Signal(
+                module="correlation",
+                kind="rule_match",
+                group="corr.chain:payment_redirect",
+                title="Compound payment-fraud chain detected",
+                reason="Payment or refund claim is combined with a QR payment request or private "
+                "chat redirect.",
+                source="Detecto multi-signal correlation",
+                strength=0.25,
+                confidence=0.9,
+                severity="high",
+                modality="qr" if any(g.startswith("qr.") for g in groups) else "text",
+                categories={"financial.upi": 1.0},
+            )
+        )
+    has_urgency = "rule:urgency" in groups
+    has_money = any(
+        g in ("rule:advance_fee", "rule:job_fee", "rule:money_request", "rule:prize")
+        for g in groups
+    )
+    if has_urgency and has_money and (has_url_risk or "rule:secrecy" in groups):
+        ctx.add_signal(
+            Signal(
+                module="correlation",
+                kind="rule_match",
+                group="corr.chain:pressure_fee",
+                title="Urgent payment pressure combined with suspicious destination or secrecy",
+                reason="Time pressure, a payment/fee request, and either secrecy or a suspicious "
+                "link appear together.",
+                source="Detecto multi-signal correlation",
+                strength=0.2,
+                confidence=0.88,
+                severity="high",
+                modality="text",
+                categories={"financial.advance_fee": 1.0},
+            )
+        )
+
     if len([i for i in items if i.status != "unsupported"]) < 2:
         return
     for ent in ctx.entities.values():

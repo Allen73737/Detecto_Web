@@ -8,7 +8,7 @@ Weights are hand-set, documented heuristics, not learned probabilities.
 import re
 from dataclasses import dataclass, field
 
-RULESET_VERSION = "rules-1.1.0"
+RULESET_VERSION = "rules-1.2.0"
 _F = re.IGNORECASE | re.UNICODE | re.DOTALL  # windows are bounded by {0,N}
 
 # Includes Hinglish "mat" / "kabhi" / "nahi(n)" ("OTP kisi ko mat batao" = never share the OTP).
@@ -523,6 +523,90 @@ RULES: list[Rule] = [
         0.45,
         {"communication.credential_theft": 1.0},
         negatable=True,
+        severity="high",
+    ),
+    # ------------------------------------------------------------ Modern scams (rules-1.2.0)
+    Rule(
+        "family_emergency",
+        "New-number family or friend emergency lure",
+        "Scammers message from an unknown number claiming to be a child, parent or friend whose "
+        "phone broke, then ask for an urgent transfer. Always call their old number to verify.",
+        _r(
+            r"\b(hi|hello|hey)\s+(mom|mum|dad|papa|mummy|bro|sis)\b.{0,80}\b(new number|"
+            r"phone (broke|fell|damaged|lost|stopped)|temporar(y|ily) number|can'?t call)\b|"
+            r"\b(my phone (is )?(broken|lost|damaged)|save (this|my) new number)\b.{0,80}\b"
+            r"(send|transfer|pay|urgent|bill|upi)\b"
+        ),
+        0.42,
+        {"other.impersonation": 1.0},
+        severity="high",
+    ),
+    Rule(
+        "fake_debit_alert",
+        "Suspicious transaction / 'if not you, call' alert",
+        "Fake debit alerts provoke panic so you call a scammer's helpline or click a phishing link "
+        "to 'cancel' the charge.",
+        _r(
+            r"\b(debited|deducted|spent|charged)\b.{0,60}\b(if not (done by |made by )?you|not you|"
+            r"did not authorise|unauthorized)\b.{0,50}\b(call|click|cancel|block|report|verify)\b"
+        ),
+        0.38,
+        {"financial.banking": 1.0},
+    ),
+    Rule(
+        "govt_subsidy_lure",
+        "Fake government scheme, subsidy or free-gift claim",
+        "Official government portals end in .gov.in or .nic.in and never charge fees via SMS or "
+        "WhatsApp links to claim benefits.",
+        _r(
+            r"\b(pm[- ]?(kisan|awas|yojana)|ayushman|free (laptop|scooter|smartphone|5g recharge)|"
+            r"ration card|gas subsidy|govt\.? (scheme|subsidy|grant|benefit))\b.{0,70}\b"
+            r"(claim|apply|register|link|click|fee|rs\.?|₹|verify|list)\b"
+        ),
+        0.38,
+        {"other.impersonation": 0.7, "financial.advance_fee": 0.3},
+    ),
+    Rule(
+        "loan_harassment",
+        "Predatory loan-app contact-list or photo blackmail",
+        "Illegal instant-loan apps threaten to send morphed photos or messages to your contacts. "
+        "Do not pay further extortion; save evidence and report at cybercrime.gov.in or 1930.",
+        _r(
+            r"\b(loan|repay(ment)?|overdue)\b.{0,70}\b(contacts? list|family|friends|relatives|"
+            r"morphed|nude|viral|defam\w*|whatsapp group)\b"
+        ),
+        0.55,
+        {"other.extortion": 0.7, "financial.loan": 0.3},
+        severity="critical",
+    ),
+    Rule(
+        "crypto_recovery",
+        "Crypto recovery / frozen-profit withdrawal fee lure",
+        "Claims that a 'recovery agent' can retrieve stolen crypto or that you must pay a tax, "
+        "gas or verification fee to withdraw trading profits are secondary scams.",
+        _r(
+            r"\b(recovery (agent|expert|service)|recover (your )?(lost|stolen|scammed) (crypto|"
+            r"funds|bitcoin|usdt))\b|\b(withdraw(al)?|unlock|release)\b.{0,50}\b(frozen|trading|"
+            r"mining|crypto|usdt|profit)\b.{0,50}\b(fee|tax|gas|deposit|verify)\b|\b(fee|tax|gas|"
+            r"deposit)\b.{0,45}\b(withdraw(al)?|unlock|release)\b.{0,50}\b(frozen|trading|mining|"
+            r"crypto|usdt|profit)\b"
+        ),
+        0.48,
+        {"financial.crypto": 1.0},
+        severity="high",
+    ),
+    Rule(
+        "telegram_channel_lure",
+        "VIP Telegram / WhatsApp trading or leaked-exam group",
+        "Private Telegram/WhatsApp groups promising guaranteed stock/crypto signals or leaked exam "
+        "papers use fake screenshots to collect upfront fees.",
+        _r(
+            r"\b(vip|premium|paid)\s+(telegram|whatsapp)\s+(group|channel)\b.{0,60}\b"
+            r"(profit|signals?|tips|accuracy|leaked|paper|join)\b|\b(sure[- ]?shot|100%)\s+"
+            r"(trading|nifty|banknifty|option|betting)\s+(calls?|tips|signals?)\b"
+        ),
+        0.4,
+        {"financial.investment": 1.0},
         severity="high",
     ),
 ]

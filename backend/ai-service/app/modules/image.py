@@ -14,8 +14,8 @@ from app.modules.ocr import LOW_CONFIDENCE
 _F = re.IGNORECASE
 PAYMENT_SCREEN = re.compile(
     r"\b(payment (successful|completed|received)|paid successfully|"
-    r"transaction (successful|id)|upi (ref|transaction)|utr\b|"
-    r"money (sent|received)|amount credited)\b",
+    r"transaction (successful|id)|upi (ref|transaction)|utr\b|rrn\b|"
+    r"money (sent|received)|amount credited|paid via|debited from|credited to)\b",
     _F,
 )
 RECEIPT = re.compile(r"\b(receipt|invoice|bill no|tax invoice|gstin|amount due|total amount)\b", _F)
@@ -24,12 +24,20 @@ OFFER_LETTER = re.compile(
     r"joining date|annual (ctc|package)|we are pleased to (offer|inform))\b",
     _F,
 )
-EDITORS = re.compile(r"photoshop|gimp|canva|picsart|snapseed|pixlr|lightroom|paint", _F)
+BANK_NOTICE = re.compile(
+    r"\b(kyc (update|pending|expired)|account (blocked|suspended)|credit card reward|netbanking)\b",
+    _F,
+)
+EDITORS = re.compile(
+    r"photoshop|gimp|canva|picsart|snapseed|pixlr|lightroom|paint|pixellab|remini|inshot|photopea|figma",
+    _F,
+)
 
 
 def analyze_image_content(ctx: AnalysisContext, input_id: str, extracted: dict[str, Any]) -> None:
     ocr_res = extracted.get("ocr") or {}
     text = ocr_res.get("text") or ""
+    lines = [ln for ln in text.splitlines() if ln.strip()]
     ctx.output(
         "image",
         input_id,
@@ -41,6 +49,8 @@ def analyze_image_content(ctx: AnalysisContext, input_id: str, extracted: dict[s
             "ocr": {
                 "engine": ocr_res.get("engine"),
                 "meanConfidence": ocr_res.get("meanConfidence"),
+                "chars": len(text.strip()),
+                "lines": len(lines),
                 "regions": len(ocr_res.get("regions") or []),
                 "lowConfidenceRegions": sum(
                     1 for r in ocr_res.get("regions") or [] if r["confidence"] < LOW_CONFIDENCE
@@ -103,3 +113,5 @@ def analyze_image_content(ctx: AnalysisContext, input_id: str, extracted: dict[s
         ctx.output("image.document_type", input_id, "receipt_or_invoice")
     if OFFER_LETTER.search(text):
         ctx.output("image.document_type", input_id, "offer_letter")
+    if BANK_NOTICE.search(text):
+        ctx.output("image.document_type", input_id, "bank_or_kyc_notice")

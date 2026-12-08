@@ -58,8 +58,11 @@ def _warm() -> str:
 
 
 class IsolatedRunner:
-    def __init__(self, workers: int = 2, enabled: bool = True) -> None:
-        self._workers = workers
+    def __init__(self, workers: int | None = None, enabled: bool = True) -> None:
+        default_workers = 1 if sys.platform == "win32" else 2
+        self._workers = workers or max(
+            1, int(os.environ.get("DETECTO_PARSE_WORKERS", str(default_workers)))
+        )
         self._enabled = enabled
         self._lock = threading.Lock()
         self._pool: ProcessPoolExecutor | None = None

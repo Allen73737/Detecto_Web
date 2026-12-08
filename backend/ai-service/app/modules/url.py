@@ -12,6 +12,8 @@ from app.core.context import AnalysisContext, Signal
 from app.modules import favicon as fav
 from app.modules import threat_intel as ti
 from app.modules.domain import DomainIntel, domain_intel
+from app.modules.extractors import html_to_text
+from app.modules.rules import RULESET_VERSION, run_rules
 from app.modules.url_features import BRANDS, UrlFeatures, url_features
 from app.recognition.entities import registered_domain
 from app.security.safe_fetch import safe_fetch
@@ -74,6 +76,32 @@ def lexical_signals(ctx: AnalysisContext, f: UrlFeatures, input_id: str, modalit
             0.5,
             "high",
             categories={"other.fake_website": 1.0, "other.impersonation": 0.5},
+        )
+    if f.path_brand:
+        _sig(
+            ctx,
+            input_id,
+            modality,
+            f"url.brand_path:{f.host}:{f.path_brand}",
+            f"Brand name '{f.path_brand}' in non-official URL path",
+            f"URL path references '{f.path_brand}' on unrelated domain '{f.registered_domain}'. "
+            f"Official domains: {', '.join(sorted(BRANDS[f.path_brand]))}.",
+            0.32,
+            "medium",
+            categories={"other.fake_website": 0.9, "other.impersonation": 0.5},
+        )
+    if f.dangerous_ext:
+        _sig(
+            ctx,
+            input_id,
+            modality,
+            f"url.exec:{f.host}:{f.dangerous_ext}",
+            f"Link points directly to an installer/executable ({f.dangerous_ext})",
+            f"URL ends with '{f.dangerous_ext}', commonly used to deliver malicious apps or "
+            "payloads.",
+            0.5,
+            "high",
+            categories={"other.malware": 1.0},
         )
     if f.is_ip_host:
         _sig(
@@ -165,6 +193,18 @@ def lexical_signals(ctx: AnalysisContext, f: UrlFeatures, input_id: str, modalit
             "Data sent to this link is not encrypted. Weak signal on its own.",
             0.05,
             "info",
+        )
+    if f.excessive_encoding:
+        _sig(
+            ctx,
+            input_id,
+            modality,
+            f"url.obfuscated:{f.host}",
+            "Unusually long or heavily encoded URL",
+            f"URL length ({f.length} chars) or percent-encoding may conceal parameters or "
+            "redirect targets.",
+            0.08,
+            "low",
         )
 
 
@@ -287,6 +327,13 @@ def _intel(ctx: AnalysisContext, url: str, host: str, input_id: str, modality: s
             ctx.limit(f"Spamhaus DBL check unavailable: {exc}.")
 
 
+_SENSITIVE_FIELD_RE = re.compile(
+    r"<input[^>]+(?:name|id|placeholder|aria-label)=[\"'][^\"']*\b"
+    r"(otp|cvv|pin|card|pan|aadhaar|aadhar|seed|mnemonic|passphrase|recovery)\b",
+    re.IGNORECASE,
+)
+
+
 def _page_checks(
     ctx: AnalysisContext, body: bytes, final_host: str, input_id: str, modality: str
 ) -> dict[str, Any]:
@@ -295,6 +342,7 @@ def _page_checks(
     title_m = re.search(r"<title[^>]*>(.*?)</title>", html, re.IGNORECASE | re.DOTALL)
     title = re.sub(r"\s+", " ", title_m.group(1)).strip()[:150] if title_m else ""
     has_password = bool(re.search(r"<input[^>]+type=[\"']?password", low))
+    sensitive_fields = sorted({m.group(1).lower() for m in _SENSITIVE_FIELD_RE.finditer(html)})
     actions = re.findall(r"<form[^>]+action=[\"']?([^\"' >]+)", low)
     foreign_actions = [
         a
@@ -331,6 +379,22 @@ def _page_checks(
             0.08,
             "low",
         )
+    if sensitive_fields and reg not in {d for ds in BRANDS.values() for d in ds}:
+        _sig(
+            ctx,
+            input_id,
+            modality,
+            f"url.page_sensitive:{final_host}",
+            "Page form requests sensitive credentials or ID",
+            f"Form fields on '{reg}' ask for: {', '.join(sensitive_fields[:5])}.",
+            0.35
+            if any(k in sensitive_fields for k in ("otp", "cvv", "pin", "seed", "mnemonic"))
+            else 0.22,
+            "high"
+            if any(k in sensitive_fields for k in ("otp", "cvv", "seed", "mnemonic"))
+            else "medium",
+            categories={"communication.credential_theft": 1.0},
+        )
     if foreign_actions:
         _sig(
             ctx,
@@ -342,9 +406,35 @@ def _page_checks(
             0.2,
             categories={"communication.credential_theft": 0.6},
         )
+    # Inspect visible webpage text with the scam rule engine (catches landing pages without forms)
+    visible_text, _ = html_to_text(html)
+    page_hits = run_rules(visible_text[:8000])
+    seen_rules: set[str] = set()
+    for hit in page_hits:
+        if hit.rule.id in seen_rules:
+            continue
+        seen_rules.add(hit.rule.id)
+        _sig(
+            ctx,
+            input_id,
+            modality,
+            f"page_rule:{hit.rule.id}:{final_host}",
+            f"Linked page: {hit.rule.title}",
+            f'On "{final_host}", {hit.rule.description} Matched: "{hit.text[:100]}"',
+            min(0.45, hit.rule.weight),
+            hit.rule.severity,
+            source=f"Detecto webpage inspection ({RULESET_VERSION})",
+            categories=dict(hit.rule.categories),
+        )
     if 'http-equiv="refresh"' in low or "window.location" in low:
         ctx.output("url.page_redirect_hint", input_id, True)
-    return {"title": title, "hasPasswordField": has_password, "formActions": actions[:5]}
+    return {
+        "title": title,
+        "hasPasswordField": has_password,
+        "sensitiveFields": sensitive_fields,
+        "formActions": actions[:5],
+        "pageRuleMatches": sorted(seen_rules),
+    }
 
 
 def _favicon_checks(
@@ -549,6 +639,28 @@ def analyze_url(
                 f"TLS check failed: {tls.get('error')}.",
                 0.18,
                 "medium",
+            )
+        elif (
+            tls.get("ok")
+            and tls.get("cert_age_days") is not None
+            and float(tls["cert_age_days"]) < 7
+            and info.age_days is not None
+            and info.age_days < 30
+        ):
+            _sig(
+                ctx,
+                input_id,
+                modality,
+                f"domain.new_cert:{f.registered_domain}",
+                "Brand-new domain with newly issued TLS certificate",
+                f"Domain '{f.registered_domain}' ({info.age_days:.0f} days old) has a TLS "
+                f"certificate issued {float(tls['cert_age_days']):.1f} days ago by "
+                f"{tls.get('issuer') or 'unknown issuer'}.",
+                0.12,
+                "low",
+                kind="verified_external",
+                source="TLS handshake & RDAP",
+                external="weak",
             )
     ctx.output("url", f"{input_id}:{f.host}", out)
 

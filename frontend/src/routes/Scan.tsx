@@ -72,7 +72,7 @@ export function Scan() {
     queryKey: ['scan', id],
     queryFn: () => api.scan(id),
     refetchInterval: (q) =>
-      q.state.data && ['done', 'failed'].includes(q.state.data.status) ? false : 400,
+      q.state.data && ['done', 'failed'].includes(q.state.data.status) ? false : 250,
     retry: 2,
   });
 

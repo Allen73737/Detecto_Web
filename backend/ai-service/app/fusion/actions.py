@@ -141,6 +141,13 @@ CATEGORY_ACTIONS: dict[str, list[tuple[str, str, str]]] = {
             "QR codes can hide payment requests and malicious links.",
         )
     ],
+    "other.utility": [
+        (
+            "immediate",
+            "Do not call mobile numbers from disconnection messages or install remote-access apps.",
+            "Verify your bill status only in your electricity/utility provider's official app or bill.",
+        )
+    ],
 }
 FINANCIAL = (
     "financial.",
@@ -200,16 +207,19 @@ def recommended_actions(verdict: str, category: dict[str, Any]) -> list[dict[str
     return actions
 
 
-def template_summary(fusion: Any, limitations: list[str]) -> str:
+def template_summary(fusion: Any, limitations: list[str], scope: str = "") -> str:
     v = fusion.verdict
     cat = label(fusion.category["primary"])
-    titles = [f["title"].lower() for f in fusion.findings[:3]]
+    secondary = [label(c) for c in fusion.category.get("secondary", [])[:2]]
+    sec_txt = f" (secondary signals: {', '.join(secondary)})" if secondary else ""
+    titles = [f["title"].lower() for f in fusion.findings[:4]]
     joined = "; ".join(titles)
     ext = (
         " Independent threat-intelligence sources list at least one link in it."
         if fusion.external_evidence_strength == "strong"
         else ""
     )
+    scope_note = f" Detecto {scope}." if scope else ""
     if v == "inconclusive":
         return (
             f"Detecto could not reach a conclusion. {fusion.inconclusive_reason} This is not a "
@@ -217,18 +227,20 @@ def template_summary(fusion: Any, limitations: list[str]) -> str:
         )
     if v in ("critical", "high"):
         return (
-            f"This shows strong signs of a scam ({cat}). Detecto found {len(fusion.findings)} "
-            f"warning sign(s), including: {joined}.{ext} Do not act on it."
+            f"This shows strong signs of a scam ({cat}{sec_txt}) with a heuristic risk score of "
+            f"{fusion.risk_score:.0f}/100. Detecto found {len(fusion.findings)} warning sign(s), "
+            f"including: {joined}.{ext}{scope_note} Do not act on it."
         )
     if v == "moderate":
         return (
-            f"This has several warning signs commonly seen in scams ({cat}): {joined}.{ext} "
-            "Verify it through an official channel before doing anything."
+            f"This has several warning signs commonly seen in scams ({cat}{sec_txt}, risk score "
+            f"{fusion.risk_score:.0f}/100): {joined}.{ext}{scope_note} Verify it through an "
+            "official channel before doing anything."
         )
     if v == "limited":
         return (
-            f"Only weak warning signs were found: {joined}. Stay cautious and verify the "
-            "sender independently."
+            f"Only weak warning signs were found (risk score {fusion.risk_score:.0f}/100): "
+            f"{joined}.{scope_note} Stay cautious and verify the sender independently."
         )
     note = (
         f" {len(limitations)} check(s) could not be completed; see Limitations."
@@ -236,6 +248,6 @@ def template_summary(fusion: Any, limitations: list[str]) -> str:
         else ""
     )
     return (
-        "Detecto did not find strong scam indicators in this content. This is not a guarantee "
-        f"of safety.{note}"
+        f"Detecto did not find strong scam indicators in this content.{scope_note} This is not a "
+        f"guarantee of safety.{note}"
     )
