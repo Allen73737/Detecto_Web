@@ -1,0 +1,178 @@
+"""Data for the FRAUD model (label = fraud vs not fraud, unlike the older spam model).
+
+Sources
+  1. Mishra & Soni, "SMS Phishing Dataset for Machine Learning and Pattern Recognition",
+     Mendeley Data, doi:10.17632/f45bkkt8pr.1, CC BY 4.0. Real SMS labelled ham / spam /
+     smishing. smishing -> fraud; ham and spam (advertising) -> not fraud.
+  2. Ridham115/indian-scam-sms-synthetic-audited (Hugging Face), CC BY 4.0. LLM-written, audited
+     Indian scam messages and their genuine look-alikes (English, Hindi, Hinglish, code-mixed).
+Evaluation only
+  3. training/eval/india_messages.csv (see its README).
+
+Splits are GROUPED: near-duplicate messages always land in the same split. Template families are
+common in SMS data, and a plain random split would leak them into the test set.
+"""
+
+import csv
+import hashlib
+import re
+import sys
+from collections import Counter
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[1]
+DATASETS = ROOT / "training" / "datasets"  # vendored, CC BY 4.0 (see its README)
+EVAL = ROOT / "training" / "eval" / "india_messages.csv"
+SEED = 42
+
+SMISHING = DATASETS / "smishing_5971.csv"
+INDIA = DATASETS / "india_synthetic_audited.csv"
+SOURCES: list[dict[str, Any]] = [
+    {
+        "name": "SMS Phishing Dataset for Machine Learning and Pattern Recognition",
+        "authors": "Sandhya Mishra, Devpriya Soni (2022)",
+        "licence": "CC BY 4.0",
+        "url": "https://data.mendeley.com/datasets/f45bkkt8pr/1",
+        "kind": "real SMS",
+    },
+    {
+        "name": "Indian Scam SMS (synthetic, audited)",
+        "authors": "Ridham115 (Hugging Face)",
+        "licence": "CC BY 4.0",
+        "url": "https://huggingface.co/datasets/Ridham115/indian-scam-sms-synthetic-audited",
+        "kind": "synthetic, audited",
+    },
+]
+
+
+def clean(text: str) -> str:
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def _rows(path: Path) -> list[dict[str, str]]:
+    with path.open(encoding="utf-8", errors="replace", newline="") as f:
+        return list(csv.DictReader(f))
+
+
+def load() -> list[dict[str, Any]]:
+    """Every training message as {text, label, source, origin}; exact duplicates removed."""
+    rows: list[dict[str, Any]] = []
+    for r in _rows(SMISHING):
+        origin = r["LABEL"].strip().lower()
+        rows.append(
+            {
+                "text": clean(r["TEXT"]),
+                "label": int(origin == "smishing"),
+                "source": "smishing_5971",
+                "origin": origin,
+            }
+        )
+    for r in _rows(INDIA):
+        rows.append(
+            {
+                "text": clean(r["text"]),
+                "label": int(r["label"] == "scam"),
+                "source": "india_synthetic",
+                "origin": f"{r['label']}:{r['language']}",
+            }
+        )
+    seen: dict[str, int] = {}
+    conflicts: set[str] = set()
+    for r in rows:
+        key = r["text"].lower()
+        if key in seen and seen[key] != r["label"]:
+            conflicts.add(key)
+        seen[key] = r["label"]
+    out, used = [], set()
+    for r in rows:
+        key = r["text"].lower()
+        if not key or key in used or key in conflicts:  # contradictory labels are dropped
+            continue
+        used.add(key)
+        out.append(r)
+    return out
+
+
+def load_eval() -> list[dict[str, Any]]:
+    return [
+        {"text": clean(r["text"]), "label": int(r["label"]), "kind": r["kind"]} for r in _rows(EVAL)
+    ]
+
+
+def _normalised(text: str) -> str:
+    return re.sub(r"\d+", "0", text.lower())
+
+
+def groups_of(texts: list[str], threshold: float = 0.75) -> np.ndarray:
+    """Near-duplicate clusters: connected components of character 4-gram cosine >= threshold."""
+    from scipy.sparse import vstack
+    from scipy.sparse.csgraph import connected_components
+    from sklearn.feature_extraction.text import TfidfVectorizer
+
+    x = TfidfVectorizer(
+        analyzer="char_wb", ngram_range=(4, 4), dtype=np.float32, max_df=0.05
+    ).fit_transform([_normalised(t) for t in texts])
+    blocks = []
+    for start in range(0, x.shape[0], 500):  # in blocks, to stay small in memory
+        sim = (x[start : start + 500] @ x.T).tocsr()
+        sim.data[sim.data < threshold] = 0
+        sim.eliminate_zeros()
+        blocks.append(sim)
+    return np.asarray(connected_components(vstack(blocks), directed=False)[1])
+
+
+def splits(rows: list[dict[str, Any]]) -> dict[str, list[int]]:
+    """Grouped 70 / 15 / 15 split (fixed seed), balanced within each source and label."""
+    groups = groups_of([r["text"] for r in rows])
+    members: dict[int, list[int]] = {}
+    for i, g in enumerate(groups):
+        members.setdefault(int(g), []).append(i)
+    by_stratum: dict[str, list[list[int]]] = {}
+    for idx in members.values():
+        top = Counter(f"{rows[i]['source']}:{rows[i]['label']}" for i in idx).most_common(1)
+        by_stratum.setdefault(top[0][0], []).append(idx)
+    out: dict[str, list[int]] = {"train": [], "validation": [], "test": []}
+    rng = np.random.default_rng(SEED)
+    for key in sorted(by_stratum):
+        clusters = by_stratum[key]
+        order = [clusters[i] for i in rng.permutation(len(clusters))]
+        target = 0.15 * sum(len(c) for c in clusters)
+        count = {"test": 0, "validation": 0}
+        for c in order:
+            # Very large clusters go to train so one template family cannot dominate a test score.
+            name = next(
+                (k for k in ("test", "validation") if count[k] < target and len(c) <= target / 3),
+                "train",
+            )
+            out[name].extend(c)
+            if name != "train":
+                count[name] += len(c)
+    return {k: sorted(v) for k, v in out.items()}
+
+
+def describe(rows: list[dict[str, Any]], sp: dict[str, list[int]]) -> dict[str, Any]:
+    digest = hashlib.sha256("\n".join(r["text"] for r in rows).encode()).hexdigest()
+    return {
+        "sources": SOURCES,
+        "n": len(rows),
+        "fraud": sum(r["label"] for r in rows),
+        "not_fraud": sum(1 - r["label"] for r in rows),
+        "by_source_and_label": dict(
+            sorted(Counter(f"{r['source']}:{r['origin'].split(':')[0]}" for r in rows).items())
+        ),
+        "splits": {
+            k: {"n": len(v), "fraud": sum(rows[i]["label"] for i in v)} for k, v in sp.items()
+        },
+        "split_method": "grouped by near-duplicate cluster, stratified by source and label, seed 42",
+        "sha256": digest,
+    }
+
+
+if __name__ == "__main__":
+    import json
+
+    data = load()
+    sys.stdout.write(json.dumps(describe(data, splits(data)), indent=2) + "\n")

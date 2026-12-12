@@ -1,0 +1,9 @@
+# Extra packages for fine-tuning only (PyTorch is installed separately, CPU build).
+# The running service needs none of these except onnxruntime and tokenizers.
+transformers>=4.46,<6
+onnx
+onnxscript
+onnxruntime==1.32.0
+tokenizers
+scikit-learn==1.6.0
+joblib==1.6.0

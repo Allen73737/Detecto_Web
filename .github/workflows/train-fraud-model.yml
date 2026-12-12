@@ -1,0 +1,38 @@
+# Fine-tunes DistilBERT on a free GitHub runner (16 GB RAM, no GPU) and publishes the int8 ONNX
+# model as a release asset. Start it by pushing a tag:  git tag fraud-model-v1 && git push origin fraud-model-v1
+name: Train fraud model
+
+on:
+  push:
+    tags: ['fraud-model-v*']
+
+permissions:
+  contents: write # only to create the release with the trained model
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    defaults:
+      run:
+        working-directory: backend/ai-service
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install --index-url https://download.pytorch.org/whl/cpu torch
+      - run: pip install -r training/requirements-train.txt
+      - run: python training/train_fraud_model.py transformers out
+      - name: Package
+        run: |
+          pip freeze > out/training-environment.txt
+          for m in distilbert distilmbert; do tar -czf "out/fraud-$m.tar.gz" -C "out/$m" .; done
+          (cd out && sha256sum fraud-*.tar.gz > SHA256SUMS && cat SHA256SUMS && ls -la)
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --prerelease --title "Fraud text model ($GITHUB_REF_NAME)" \
+            --notes "Fine-tuned DistilBERT fraud classifiers (int8 ONNX), trained by train-fraud-model.yml. Metrics: fraud_transformers.json. Training data: see backend/ai-service/training/datasets/README.md (CC BY 4.0)." \
+            out/fraud-*.tar.gz out/fraud_transformers.json out/SHA256SUMS out/training-environment.txt
