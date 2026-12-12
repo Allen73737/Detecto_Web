@@ -6,8 +6,9 @@ Sources
      smishing. smishing -> fraud; ham and spam (advertising) -> not fraud.
   2. Ridham115/indian-scam-sms-synthetic-audited (Hugging Face), CC BY 4.0. LLM-written, audited
      Indian scam messages and their genuine look-alikes (English, Hindi, Hinglish, code-mixed).
+  3. 165 real Indian adverts from four brands (carnageiron/scam-ham-india, Apache-2.0): not fraud.
 Evaluation only
-  3. training/eval/india_messages.csv (see its README).
+  4. training/eval/india_messages.csv (see its README).
 
 Splits are GROUPED: near-duplicate messages always land in the same split. Template families are
 common in SMS data, and a plain random split would leak them into the test set.
@@ -23,6 +24,9 @@ from typing import Any
 
 import numpy as np
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from app.security.redaction import redact  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[1]
 DATASETS = ROOT / "training" / "datasets"  # vendored, CC BY 4.0 (see its README)
 EVAL = ROOT / "training" / "eval" / "india_messages.csv"
@@ -30,6 +34,12 @@ SEED = 42
 
 SMISHING = DATASETS / "smishing_5971.csv"
 INDIA = DATASETS / "india_synthetic_audited.csv"
+ADVERTS = DATASETS / "india_adverts.csv"
+# Brands whose adverts are in the training data. Every other brand in the evaluation set is
+# unseen, so false alarms on those show whether the model generalises.
+SEEN_BRANDS = re.compile(
+    r"airtel|\bvi\b|/vi|shoppers ?stop|shsp\.in|bit\.ly/ss|lenskart|lskt|wynk", re.IGNORECASE
+)
 SOURCES: list[dict[str, Any]] = [
     {
         "name": "SMS Phishing Dataset for Machine Learning and Pattern Recognition",
@@ -45,11 +55,19 @@ SOURCES: list[dict[str, Any]] = [
         "url": "https://huggingface.co/datasets/Ridham115/indian-scam-sms-synthetic-audited",
         "kind": "synthetic, audited",
     },
+    {
+        "name": "Indian adverts from Scam/Spam India Dataset (four brands only)",
+        "authors": "carnageiron (Hugging Face)",
+        "licence": "Apache-2.0",
+        "url": "https://huggingface.co/datasets/carnageiron/scam-ham-india",
+        "kind": "real SMS adverts, all labelled not fraud",
+    },
 ]
 
 
 def clean(text: str) -> str:
-    return re.sub(r"\s+", " ", text).strip()
+    """Normalise spaces and apply Detecto's own masking, so training sees what the service sees."""
+    return redact(re.sub(r"\s+", " ", text).strip()).text
 
 
 def _rows(path: Path) -> list[dict[str, str]]:
@@ -79,6 +97,10 @@ def load() -> list[dict[str, Any]]:
                 "origin": f"{r['label']}:{r['language']}",
             }
         )
+    for r in _rows(ADVERTS):
+        rows.append(
+            {"text": clean(r["text"]), "label": 0, "source": "india_adverts", "origin": "spam"}
+        )
     seen: dict[str, int] = {}
     conflicts: set[str] = set()
     for r in rows:
@@ -97,9 +119,13 @@ def load() -> list[dict[str, Any]]:
 
 
 def load_eval() -> list[dict[str, Any]]:
-    return [
-        {"text": clean(r["text"]), "label": int(r["label"]), "kind": r["kind"]} for r in _rows(EVAL)
-    ]
+    out = []
+    for r in _rows(EVAL):
+        kind = r["kind"]
+        if kind == "advert_or_notice":
+            kind += "_seen_brand" if SEEN_BRANDS.search(r["text"]) else "_unseen_brand"
+        out.append({"text": clean(r["text"]), "label": int(r["label"]), "kind": kind})
+    return out
 
 
 def _normalised(text: str) -> str:

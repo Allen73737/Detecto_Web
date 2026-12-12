@@ -23,10 +23,12 @@ jobs:
           python-version: '3.11'
       - run: pip install --index-url https://download.pytorch.org/whl/cpu torch
       - run: pip install -r training/requirements-train.txt
+      - run: python training/train_fraud_model.py baseline
       - run: python training/train_fraud_model.py transformers out
       - name: Package
         run: |
           pip freeze > out/training-environment.txt
+          cp training/reports/fraud_baseline.json out/
           for m in distilbert distilmbert; do tar -czf "out/fraud-$m.tar.gz" -C "out/$m" .; done
           (cd out && sha256sum fraud-*.tar.gz > SHA256SUMS && cat SHA256SUMS && ls -la)
       - name: Publish release
@@ -35,4 +37,4 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" --prerelease --title "Fraud text model ($GITHUB_REF_NAME)" \
             --notes "Fine-tuned DistilBERT fraud classifiers (int8 ONNX), trained by train-fraud-model.yml. Metrics: fraud_transformers.json. Training data: see backend/ai-service/training/datasets/README.md (CC BY 4.0)." \
-            out/fraud-*.tar.gz out/fraud_transformers.json out/SHA256SUMS out/training-environment.txt
+            out/fraud-*.tar.gz out/fraud_transformers.json out/fraud_baseline.json out/SHA256SUMS out/training-environment.txt
