@@ -71,3 +71,7 @@ Sample inputs are in [docs/samples](docs/samples) and the presentation flow is i
 
 ## Not included (by design)
 No deepfake detection, voice-scam detection, language detection, phishing simulator or quiz.
+
+## Licence
+Code: [MIT](LICENSE). Bundled training data keeps its own licence (CC BY 4.0, Apache-2.0); credits are in
+[training/datasets](backend/ai-service/training/datasets/README.md) and [training/eval](backend/ai-service/training/eval/README.md).
