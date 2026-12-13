@@ -61,8 +61,8 @@ report, the report added to a new investigation case, the complaint draft, the s
 developers, FAQ and share pages, and the home, report and case pages at phone width (390 pixels).
 All worked. The check also found mistakes that the automated tests had missed, all now fixed: the
 fraud model's words were labelled "towards spam", the home page showed an old rule count, case
-titles were cut off on phones, and the summary for an infected file mentioned a link. A new test now
-compares the home-page numbers with the code. Not clicked through: PDF download, admin console,
+titles were cut off on phones, and (found while fixing these) the summary for an infected file
+wrongly mentioned a link. A new test now compares the home-page numbers with the code. Not clicked through: PDF download, admin console,
 sign-in and file upload (these are covered by automated or smoke tests).
 
 ## 10.6 What could not be tested here

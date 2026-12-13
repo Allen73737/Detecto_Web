@@ -154,7 +154,7 @@ Render/Vercel/Cloudflare configs, demo script and samples. Numbers: `docs/testin
   pages that load their icon straight from a brand's official domain (hotlinking), and pages whose
   own icon's 64-bit dHash is within 5 bits of a brand's official icon. Reference hashes for 30 of 45
   brands were built from the official sites (`scripts/build_favicon_refs.py`, `data/favicon_refs.json`;
-  5 were skipped as SVG-only or unreachable); the closest two brands are 11 bits apart. Icons are
+  the rest are SVG-only or unreachable); the closest two brands are 10 bits apart. Icons are
   fetched only from the page's own site (declared in external transmissions), bitmap only, ≤ 100 KB.
   Live run on three ordinary sites: icons hashed, no false matches. **Not yet seen on a real
   phishing page.**
