@@ -382,7 +382,7 @@ function QuantityTable() {
   const q = [
     ['Risk score', '0–100 heuristic'],
     ['Model confidence', 'classifier certainty'],
-    ['Fraud probability', 'empty until calibrated'],
+    ['Fraud probability', 'calibrated, short messages only'],
     ['External evidence', 'independent sources'],
   ];
   return (

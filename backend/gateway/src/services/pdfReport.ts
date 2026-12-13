@@ -70,7 +70,7 @@ export function renderReportPdf(report: Report): Promise<Buffer> {
     p(
       `Risk score: ${report.riskScore ?? 'n/a'} / 100   |   Model confidence: ${
         report.modelConfidence ?? 'n/a'
-      }   |   Fraud probability: ${report.fraudProbability ?? 'not available (no calibrated fraud model)'}   |   External evidence: ${report.externalEvidenceStrength}`,
+      }   |   Fraud probability: ${report.fraudProbability === null ? 'not available (short messages only)' : `${Math.round(report.fraudProbability * 100)}% (from the wording alone)`}   |   External evidence: ${report.externalEvidenceStrength}`,
       9,
     );
     p(

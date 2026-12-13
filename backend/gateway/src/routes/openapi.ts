@@ -89,7 +89,7 @@ export function buildOpenApi(serverUrl: string) {
       title: 'Detecto API',
       version: '1.0.0',
       description:
-        'Multi-modal scam analysis. riskScore is a heuristic 0-100 score, NOT a probability; fraudProbability is null unless a calibrated model supports it.',
+        'Multi-modal scam analysis. riskScore is a heuristic 0-100 score, NOT a probability; fraudProbability is a separate calibrated estimate for short messages, and null when it does not apply.',
       license: { name: 'MIT' },
     },
     servers: [{ url: serverUrl }],

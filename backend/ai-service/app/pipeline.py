@@ -17,6 +17,7 @@ from app.core.context import AnalysisContext, ProgressFn, Signal
 from app.fusion.actions import recommended_actions, template_summary
 from app.fusion.engine import fuse
 from app.llm.explainer import rephrase
+from app.modules import antivirus
 from app.modules import extractors as ex
 from app.modules.document import analyze_docx, analyze_pdf
 from app.modules.email_analyzer import analyze_email
@@ -256,7 +257,10 @@ def run_pipeline(
                 "verdict": fusion.verdict,
                 "riskScore": fusion.risk_score,
                 "modelConfidence": fusion.model_confidence,
-                "fraudProbability": None,
+                # Highest calibrated probability among the short messages; null when none applied.
+                "fraudProbability": round(max(ctx.fraud_probabilities), 3)
+                if ctx.fraud_probabilities
+                else None,
                 "externalEvidenceStrength": fusion.external_evidence_strength,
                 "category": fusion.category,
                 "executiveSummary": summary,
@@ -352,6 +356,7 @@ def _recognize_file(ctx: AnalysisContext, item_id: str, name: str, data: bytes) 
                 )
             )
             item.status = "partial"
+            antivirus.check_file(ctx, item_id, safe_name, data)
     item.modalities = {
         "image": ["image"],
         "pdf": ["document"],
@@ -366,6 +371,10 @@ def _recognize_file(ctx: AnalysisContext, item_id: str, name: str, data: bytes) 
 def _extract(ctx: AnalysisContext, item: Item) -> list[tuple[str, bytes]]:
     s = ctx.settings
     assert item.data is not None  # noqa: S101 - guarded by caller
+    if antivirus.check_file(ctx, item.id, item.name or "file", item.data):
+        item.status = "partial"
+        ctx.limit(f"'{item.name}' contains known malware, so its contents were not opened.")
+        return []
     runner = get_runner()
     try:
         if item.kind == "image":

@@ -405,6 +405,93 @@ def run_transformers(out_root: Path) -> None:
     print("chosen:", chosen)
 
 
+# ------------------------------------------------------------------- selection and the bundle
+
+
+def run_select(out_root: Path) -> None:
+    """Compare every candidate by ONE rule and package the winner as the shipped bundle.
+
+    Candidates: the baseline, each fine-tuned transformer, and an equal-weight ensemble of the
+    baseline and the best transformer (mean of their calibrated log-odds; the weights are fixed,
+    not tuned, so the validation split is not over-used). Rule: highest validation PR-AUC.
+    """
+    import shutil
+
+    import joblib
+
+    rows = fraud_data.load()
+    sp = fraud_data.splits(rows)
+    base_meta_ = json.loads((MODELS / "fraud_baseline_meta.json").read_text(encoding="utf-8"))
+    report = json.loads((out_root / "fraud_transformers.json").read_text(encoding="utf-8"))
+    best_tf = report["chosen"]
+    pipe = joblib.load(MODELS / "fraud_baseline.joblib")
+    tf = onnx_margins(out_root / best_tf)
+    ca, cb = base_meta_["calibration"]["a"], base_meta_["calibration"]["b"]
+    ta, tb = (report["candidates"][best_tf]["calibration"][k] for k in ("a", "b"))
+
+    def ensemble(texts: list[str]) -> np.ndarray:
+        lr = ca * np.asarray(pipe.decision_function(texts)) + cb
+        return np.asarray((lr + ta * tf(texts) + tb) / 2)
+
+    ens = base_meta(
+        f"fraud-ensemble-{best_tf}-1.0.0",
+        f"Ensemble: TF-IDF logistic regression + {best_tf} (equal weights)",
+        evaluate(ensemble, rows, sp),
+        fraud_data.describe(rows, sp),
+    )
+    summary(ens)
+    candidates = {"baseline": base_meta_, **report["candidates"], "ensemble": ens}
+    chosen = max(candidates, key=lambda k: candidates[k]["validation"]["pr_auc"])
+    print("chosen overall:", chosen)
+
+    bundle = out_root / "bundle"
+    shutil.rmtree(bundle, ignore_errors=True)
+    bundle.mkdir(parents=True)
+    meta = dict(candidates[chosen])
+    if chosen in ("baseline", "ensemble"):
+        shutil.copy(MODELS / "fraud_baseline.joblib", bundle / "baseline.joblib")
+        meta["baseline_sha256"] = base_meta_["sha256"]
+        meta["baseline_calibration"] = base_meta_["calibration"]
+    if chosen != "baseline":
+        name = best_tf if chosen == "ensemble" else chosen
+        for f in ("model.onnx", "tokenizer.json"):
+            shutil.copy(out_root / name / f, bundle / f)
+        tf_meta = report["candidates"][name]
+        meta |= {
+            "transformer": tf_meta["base_model"],
+            "transformer_sha256": tf_meta["sha256"],
+            "tokenizer_sha256": tf_meta["tokenizer_sha256"],
+            "transformer_calibration": tf_meta["calibration"],
+        }
+    meta["kind"] = (
+        "ensemble"
+        if chosen == "ensemble"
+        else "baseline"
+        if chosen == "baseline"
+        else "transformer"
+    )
+    (bundle / "meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    comparison = {
+        "rule": "highest validation PR-AUC across all candidates (fixed before training)",
+        "chosen": chosen,
+        "candidates": {
+            k: {
+                "version": v["version"],
+                "model": v["model"],
+                **{
+                    part: {m: v[part][m] for m in ("precision", "recall", "f1", "pr_auc", "brier")}
+                    for part in ("validation", "test", "india")
+                },
+                "india_by_kind": v["india_by_kind"],
+                "latency_ms": v["latency_ms"],
+                "size_mb": v.get("size_mb"),
+            }
+            for k, v in candidates.items()
+        },
+    }
+    (out_root / "fraud_selection.json").write_text(json.dumps(comparison, indent=2) + "\n", "utf-8")
+
+
 def summary(meta: dict[str, Any]) -> None:
     keys = ("precision", "recall", "f1", "pr_auc", "brier", "ece")
     print(f"\n== {meta['version']} ({meta['model']})")
@@ -422,5 +509,7 @@ if __name__ == "__main__":
         run_baseline()
     elif mode == "transformers":
         run_transformers(Path(sys.argv[2]) if len(sys.argv) > 2 else MODELS / "fraud_transformers")
+    elif mode == "select":
+        run_select(Path(sys.argv[2]) if len(sys.argv) > 2 else MODELS / "fraud_transformers")
     else:
-        raise SystemExit("usage: train_fraud_model.py [baseline | transformers [OUT_DIR]]")
+        raise SystemExit("usage: train_fraud_model.py baseline | transformers OUT | select OUT")

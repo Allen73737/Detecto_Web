@@ -70,6 +70,7 @@ class AnalysisContext:
     timings: dict[str, float] = field(default_factory=dict)
     entities: dict[tuple[str, str], EntityRef] = field(default_factory=dict)
     model_confidences: list[float] = field(default_factory=list)
+    fraud_probabilities: list[float] = field(default_factory=list)  # calibrated, short texts
     progress: ProgressFn | None = None
     _lock: threading.Lock = field(default_factory=threading.Lock)
     _stage: str = "queued"

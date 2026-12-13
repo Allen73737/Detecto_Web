@@ -25,16 +25,18 @@ jobs:
       - run: pip install -r training/requirements-train.txt
       - run: python training/train_fraud_model.py baseline
       - run: python training/train_fraud_model.py transformers out
+      - run: python training/train_fraud_model.py select out
       - name: Package
         run: |
           pip freeze > out/training-environment.txt
           cp training/reports/fraud_baseline.json out/
           for m in distilbert distilmbert; do tar -czf "out/fraud-$m.tar.gz" -C "out/$m" .; done
+          tar -czf out/fraud-model.tar.gz -C out/bundle .
           (cd out && sha256sum fraud-*.tar.gz > SHA256SUMS && cat SHA256SUMS && ls -la)
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" --prerelease --title "Fraud text model ($GITHUB_REF_NAME)" \
-            --notes "Fine-tuned DistilBERT fraud classifiers (int8 ONNX), trained by train-fraud-model.yml. Metrics: fraud_transformers.json. Training data: see backend/ai-service/training/datasets/README.md (CC BY 4.0)." \
-            out/fraud-*.tar.gz out/fraud_transformers.json out/fraud_baseline.json out/SHA256SUMS out/training-environment.txt
+            --notes "fraud-model.tar.gz is the shipped bundle (chosen by validation PR-AUC, see fraud_selection.json). Also: fine-tuned DistilBERT candidates as int8 ONNX. Training data: see backend/ai-service/training/datasets/README.md (CC BY 4.0)." \
+            out/fraud-*.tar.gz out/fraud_transformers.json out/fraud_baseline.json out/fraud_selection.json out/SHA256SUMS out/training-environment.txt

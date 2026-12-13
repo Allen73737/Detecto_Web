@@ -13,7 +13,9 @@ from app.intelligence.graph import build_graph
 from app.intelligence.similarity import similar
 from app.investigation.agent import investigate
 from app.jobs import jobs
+from app.modules import antivirus
 from app.modules.domain import domain_intel
+from app.modules.fraud_model import load_fraud_model
 from app.modules.rules import RULES, RULESET_VERSION
 from app.modules.text_model import load_text_model
 from app.modules.threat_intel import get_feed_store
@@ -161,7 +163,10 @@ def entities(body: EntitiesBody, _s: Auth) -> dict[str, Any]:
 
 @router.get("/intel/status")
 def intel_status(settings: Auth) -> dict[str, Any]:
-    return get_feed_store(settings.feeds_dir).stats()
+    return {
+        **get_feed_store(settings.feeds_dir).stats(),
+        "antivirus": antivirus.status(settings),
+    }
 
 
 @router.post("/intel/refresh")
@@ -179,7 +184,9 @@ def intel_search(
 @router.get("/models")
 def models(settings: Auth) -> dict[str, Any]:
     model = load_text_model(settings.models_dir)
+    fraud = load_fraud_model(settings.models_dir)
     return {
+        "fraudModel": fraud.meta if fraud else None,
         "textClassifier": model.meta if model else None,
         "rules": {
             "version": RULESET_VERSION,
@@ -221,13 +228,24 @@ def evaluate(settings: Auth) -> dict[str, Any]:
 @router.get("/datasets")
 def datasets(settings: Auth) -> dict[str, Any]:
     model = load_text_model(settings.models_dir)
-    return {"datasets": [model.meta["dataset"]] if model else []}
+    fraud = load_fraud_model(settings.models_dir)
+    out: list[dict[str, Any]] = [{"usedBy": "spam model", **model.meta["dataset"]}] if model else []
+    if fraud:
+        out += [{"usedBy": "fraud model", **src} for src in fraud.meta["data"]["sources"]]
+    return {"datasets": out}
 
 
 @router.get("/experiments")
 def experiments(settings: Auth) -> dict[str, Any]:
     p = settings.models_dir.parent / "training" / "reports" / "experiments.json"
-    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {"candidates": []}
+    out: dict[str, Any] = (
+        json.loads(p.read_text(encoding="utf-8")) if p.exists() else {"candidates": []}
+    )
+    for name in ("fraud_baseline", "fraud_transformers"):
+        report = p.parent / f"{name}.json"
+        if report.exists():
+            out[name] = json.loads(report.read_text(encoding="utf-8"))
+    return out
 
 
 @router.get("/fusion/config")

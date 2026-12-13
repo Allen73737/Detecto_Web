@@ -1,12 +1,13 @@
 """Threat intelligence.
 
-Free feeds (OpenPhish community, URLhaus) are DOWNLOADED periodically and matched LOCALLY, so a
+Free feeds (OpenPhish community, Phishing.Database, URLhaus) are DOWNLOADED periodically and matched LOCALLY, so a
 user's URL is never sent to those services. Key-gated sources (Google Safe Browsing, VirusTotal,
 AbuseIPDB) and Spamhaus DBL are only used when configured, and every use is recorded as an
 external transmission. A failed lookup is a limitation, never a clean result.
 """
 
 import base64
+import hashlib
 import json
 import logging
 import socket
@@ -18,8 +19,9 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+import numpy as np
 
-from app.modules.url_features import normalize_url
+from app.modules.url_features import BRANDS, RELATED_OFFICIAL, normalize_url
 from app.recognition.entities import registered_domain
 
 logger = logging.getLogger("detecto.threat_intel")
@@ -32,6 +34,8 @@ class FeedSpec:
     licence: str
     headers: tuple[tuple[str, str], ...] = ()
     disabled_reason: str | None = None
+    # Large community domain lists are kept as sorted 8-byte hashes: 4 MB for 500,000 domains.
+    domains_only: bool = False
 
 
 def feed_specs() -> list[FeedSpec]:
@@ -44,6 +48,13 @@ def feed_specs() -> list[FeedSpec]:
             "OpenPhish Community Feed",
             "https://openphish.com/feed.txt",
             "Free community feed (non-commercial use)",
+        ),
+        FeedSpec(
+            "Phishing.Database active domains",
+            "https://raw.githubusercontent.com/Phishing-Database/Phishing.Database/master/"
+            "phishing-domains-ACTIVE.txt",
+            "MIT (community maintained)",
+            domains_only=True,
         ),
         # Since 21 Oct 2026 abuse.ch exports need a (free) Auth-Key: optional, off by default.
         FeedSpec(
@@ -63,6 +74,9 @@ class Feed:
     spec: FeedSpec
     urls: set[str] = field(default_factory=set)
     hosts: set[str] = field(default_factory=set)
+    domain_hashes: "np.ndarray[Any, np.dtype[np.uint64]]" = field(
+        default_factory=lambda: np.empty(0, dtype=np.uint64)
+    )
     fetched_at: str | None = None
     error: str | None = None
 
@@ -73,6 +87,19 @@ class IntelHit:
     matched: str
     match_type: str  # "url" | "host"
     listed_at: str | None
+    community: bool = False  # community list: strong hint, weaker than a curated feed
+
+
+def _domain_hash(domain: str) -> int:
+    return int.from_bytes(hashlib.blake2b(domain.encode(), digest_size=8).digest(), "big")
+
+
+# Sites that host content for anyone: one bad page must not condemn the whole domain.
+SHARED_HOSTS = {
+    "google.com", "github.io", "github.com", "blogspot.com", "wordpress.com", "weebly.com",
+    "wixsite.com", "vercel.app", "netlify.app", "pages.dev", "workers.dev", "web.app",
+    "firebaseapp.com", "herokuapp.com", "bit.ly", "t.co", "tinyurl.com", "telegram.org", "t.me",
+}  # fmt: skip
 
 
 class FeedStore:
@@ -85,6 +112,15 @@ class FeedStore:
         return self.dir / (spec.name.split()[0].lower() + ".txt")
 
     def _ingest(self, feed: Feed, text: str, fetched_at: str) -> None:
+        if feed.spec.domains_only:
+            names = {ln.strip().lower() for ln in text.splitlines()}
+            found = np.fromiter(
+                (_domain_hash(n) for n in names if n and n[0] != "#" and "." in n), dtype=np.uint64
+            )
+            found.sort()
+            with self._lock:
+                feed.domain_hashes, feed.fetched_at, feed.error = found, fetched_at, None
+            return
         urls, hosts = set(), set()
         for line in text.splitlines():
             line = line.strip()
@@ -134,7 +170,9 @@ class FeedStore:
                     json.dumps({"fetched_at": fetched})
                 )
                 self._ingest(feed, text, fetched)
-                results[feed.spec.name] = f"ok ({len(feed.urls)} URLs)"
+                results[feed.spec.name] = (
+                    f"ok ({len(feed.urls) or len(feed.domain_hashes)} entries)"
+                )
             except (httpx.HTTPError, OSError) as exc:
                 feed.error = type(exc).__name__
                 results[feed.spec.name] = f"failed: {feed.error}"
@@ -147,12 +185,33 @@ class FeedStore:
         hits: list[IntelHit] = []
         with self._lock:
             for feed in self.feeds.values():
+                if feed.spec.domains_only:
+                    if self._domain_listed(feed, host):
+                        hits.append(
+                            IntelHit(feed.spec.name, host, "host", feed.fetched_at, community=True)
+                        )
+                    continue
                 if norm in feed.urls or norm.rstrip("/") in feed.urls:
                     hits.append(IntelHit(feed.spec.name, norm, "url", feed.fetched_at))
                 elif host and host in feed.hosts and feed.spec.name.startswith("URLhaus"):
                     # URLhaus lists malware-distribution hosts; host-level match is meaningful
                     hits.append(IntelHit(feed.spec.name, host, "host", feed.fetched_at))
         return hits
+
+    @staticmethod
+    def _domain_listed(feed: Feed, host: str) -> bool:
+        if not host or not len(feed.domain_hashes):
+            return False
+        if host in SHARED_HOSTS or host in RELATED_OFFICIAL:
+            return False
+        if any(host == d or host == f"www.{d}" for official in BRANDS.values() for d in official):
+            return False
+        for name in {host, host.removeprefix("www.")}:
+            h = np.uint64(_domain_hash(name))
+            i = int(np.searchsorted(feed.domain_hashes, h))
+            if i < len(feed.domain_hashes) and feed.domain_hashes[i] == h:
+                return True
+        return False
 
     def available(self) -> list[str]:
         return [f.spec.name for f in self.feeds.values() if f.fetched_at]
@@ -163,7 +222,7 @@ class FeedStore:
                 "name": f.spec.name,
                 "url": f.spec.url,
                 "licence": f.spec.licence,
-                "entries": len(f.urls),
+                "entries": len(f.urls) or len(f.domain_hashes),
                 "fetchedAt": f.fetched_at,
                 "error": f.error,
             }

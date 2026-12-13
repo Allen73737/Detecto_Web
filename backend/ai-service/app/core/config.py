@@ -39,6 +39,11 @@ class Settings(BaseSettings):
     abuseipdb_key: str = ""
     spamhaus_dbl: bool = False  # Spamhaus blocks queries made via public resolvers
 
+    # Antivirus: host of a ClamAV daemon (clamd). Empty = off, and reports say so.
+    clamav_host: str = ""
+    clamav_port: int = 3310
+    clamav_timeout_s: float = 20.0
+
     # Optional LLM explainer (only rephrases established findings)
     llm_provider: str = ""  # "" | "groq" | "ollama" | "openai_compatible"
     llm_base_url: str = ""

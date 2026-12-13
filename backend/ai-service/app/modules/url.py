@@ -235,7 +235,7 @@ def _intel(ctx: AnalysisContext, url: str, host: str, input_id: str, modality: s
         store = ti.get_feed_store(s.feeds_dir)
         if not store.available():
             ctx.limit(
-                "Threat-intelligence feeds (OpenPhish, URLhaus) were not available, so "
+                "Threat-intelligence feeds (OpenPhish, Phishing.Database, URLhaus) were not available, so "
                 "URLs were not checked against known-phishing lists."
             )
         for hit in store.lookup(url):
@@ -247,14 +247,14 @@ def _intel(ctx: AnalysisContext, url: str, host: str, input_id: str, modality: s
                 f"Listed in {hit.source}",
                 f"{'URL' if hit.match_type == 'url' else 'Host'} '{hit.matched}' appears in "
                 f"{hit.source} (feed snapshot {hit.listed_at}).",
-                0.85,
-                "critical",
+                0.6 if hit.community else 0.85,
+                "high" if hit.community else "critical",
                 kind="verified_external",
                 source=hit.source,
                 categories={"other.fake_website": 1.0},
-                floor=85,
-                external="strong",
-                confidence=0.95,
+                floor=65 if hit.community else 85,
+                external="moderate" if hit.community else "strong",
+                confidence=0.85 if hit.community else 0.95,
             )
         ctx.output("threat_intel.feeds", None, store.status())
 

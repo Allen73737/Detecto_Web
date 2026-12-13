@@ -16,6 +16,8 @@ services:
         sync: false
       - key: DETECTO_URLHAUS_EXPORT_URL
         sync: false
+      - key: DETECTO_CLAMAV_HOST
+        sync: false # optional: a reachable clamd; off when empty (the free plan has too little RAM)
 
   - type: web
     name: detecto-gateway

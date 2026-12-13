@@ -51,6 +51,14 @@ jobs:
 
   ai-service:
     runs-on: ubuntu-latest
+    services:
+      # A real ClamAV engine, so the antivirus test runs against actual signatures (EICAR).
+      clamav:
+        image: clamav/clamav:stable
+        ports: ['3310:3310']
+        options: >-
+          --health-cmd "clamdcheck.sh" --health-interval 15s --health-timeout 10s
+          --health-retries 40 --health-start-period 120s
     defaults:
       run:
         working-directory: backend/ai-service
@@ -70,8 +78,12 @@ jobs:
         run: python scripts/gen_contract.py --check
       - name: Train the text model from the public dataset
         run: python training/download_data.py && python training/train_text_model.py --quick
+      - name: Train the fraud baseline from the bundled CC BY 4.0 datasets
+        run: python training/train_fraud_model.py baseline
       - run: python ../../docs/samples/generate_samples.py
       - run: pytest
+        env:
+          DETECTO_TEST_CLAMAV_HOST: 127.0.0.1
 
   extension-and-sdks:
     runs-on: ubuntu-latest

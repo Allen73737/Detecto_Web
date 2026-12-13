@@ -109,7 +109,7 @@ def test_fusion_keeps_four_quantities_separate(settings: Settings) -> None:
 def test_pipeline_scam_sms_full_report(settings: Settings, samples: Path) -> None:
     rep = run_pipeline(settings, (samples / "scam_sms.txt").read_text(), [])
     assert rep.verdict in ("high", "critical")
-    assert rep.fraud_probability is None
+    assert rep.fraud_probability is None or 0 <= rep.fraud_probability <= 1
     assert rep.findings and rep.evidence and rep.recommended_actions
     assert rep.explanations.highlighted_spans
     ev_ids = {e.id for e in rep.evidence}

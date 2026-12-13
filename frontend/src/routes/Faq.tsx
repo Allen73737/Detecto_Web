@@ -45,7 +45,7 @@ const GROUPS: { title: string; Icon: LucideIcon; items: QA[] }[] = [
     items: [
       {
         q: 'Is the risk score a probability?',
-        a: 'No. It is a heuristic 0–100 score built from the evidence found. Model confidence, risk score and external evidence strength are shown separately. Fraud probability stays empty because no model here is calibrated on real fraud outcomes.',
+        a: 'No. It is a heuristic 0–100 score built from the evidence found. Model confidence, risk score and external evidence strength are shown separately. Fraud probability is a separate, calibrated estimate for short messages, based on the wording alone; it is left empty for links, images without text and long documents.',
       },
       {
         q: 'Does “low risk” mean it is safe?',

@@ -36,7 +36,7 @@ def test_job_lifecycle_and_report_contract() -> None:
     body = wait_job(res.json()["jobId"])
     assert body["status"] == "done"
     report = Report.model_validate(body["report"])  # contract round-trip
-    assert report.fraud_probability is None
+    assert report.fraud_probability is None or 0 <= report.fraud_probability <= 1
     assert "riskScore" in body["report"] and "modelConfidence" in body["report"]
     assert client.delete(f"/v1/jobs/{body['jobId']}").status_code == 204
     assert client.get(f"/v1/jobs/{body['jobId']}").status_code == 404

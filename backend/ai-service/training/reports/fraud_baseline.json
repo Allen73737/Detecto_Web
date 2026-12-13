@@ -2,7 +2,7 @@
   "version": "fraud-lr-1.0.0",
   "model": "TF-IDF (word 1-2 + character 3-5 grams) + logistic regression",
   "label_semantics": "1 = fraud (smishing/scam), 0 = everything else, adverts included",
-  "trained_at": "2026-12-12T18:51:14+00:00",
+  "trained_at": "2026-12-12T18:56:41+00:00",
   "hardware": {
     "platform": "Windows-10-10.0.26300-SP0",
     "python": "3.11.9"
@@ -399,9 +399,9 @@
     }
   },
   "latency_ms": {
-    "single_median": 12.02,
-    "per_message_in_batch": 1.91
+    "single_median": 9.09,
+    "per_message_in_batch": 1.93
   },
-  "fit_seconds": 17.8,
+  "fit_seconds": 19.5,
   "sha256": "1079af5646995af932dea12c26f98beba5a3571472d6b19c59bda681462bb94a"
 }

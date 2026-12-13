@@ -3,6 +3,7 @@
 import re
 
 from app.core.context import AnalysisContext, Signal, Span
+from app.modules import fraud_model as fm
 from app.modules.rules import RULESET_VERSION, run_rules
 from app.modules.text_model import load_text_model
 from app.modules.url_features import BRANDS
@@ -184,6 +185,104 @@ def analyze_text(ctx: AnalysisContext, input_id: str, text: str, modality: str =
             )
         )
 
+    fraud_p = _fraud_model(ctx, input_id, text, modality)
+    _spam_model(ctx, input_id, text, modality, fraud_p)
+
+
+def _fraud_model(ctx: AnalysisContext, input_id: str, text: str, modality: str) -> float | None:
+    """Calibrated fraud model. Returns the probability used as a signal, or None if not run."""
+    model = fm.load_fraud_model(ctx.settings.models_dir)
+    words = fm.word_count(text)
+    if model is None:
+        ctx.limit(
+            "The fraud model is not installed (see training/README.md), so no fraud probability "
+            "was calculated."
+        )
+        return None
+    if words < fm.MIN_WORDS:
+        return None
+    if not fm.supported_script(text):
+        ctx.limit(
+            f"Text in {input_id} is mostly in a script the fraud model was not trained on; no fraud "
+            "probability was calculated."
+        )
+        return None
+    with ctx.timed("text.fraud_model"):
+        short = words <= fm.MAX_WORDS
+        pieces = fm.windows(text)
+        probs = model.probabilities(pieces)
+        p = float(probs.max())
+        best = pieces[int(probs.argmax())]
+        phrases = model.influential_phrases(best) if p >= 0.5 else []
+    ctx.model_versions["fraud_model"] = model.version
+    ctx.output(
+        "text.fraud_model",
+        input_id,
+        {
+            "probability": round(p, 4),
+            "version": model.version,
+            "calibrated": short,
+            "windows": len(pieces),
+        },
+    )
+    if short:
+        ctx.fraud_probabilities.append(p)
+        ctx.model_confidences.append(max(p, 1 - p))
+        ctx.limit(
+            "Fraud probability is calculated from the wording of short messages only. It is "
+            "calibrated on a public SMS dataset plus synthetic Indian examples and can be wrong on "
+            "new scam styles; links and files are judged separately."
+        )
+    else:
+        ctx.limit(
+            f"{input_id} is longer than {fm.MAX_WORDS} words. The fraud model is calibrated on short "
+            "messages, so it was used as a hint only and no fraud probability is shown for it."
+        )
+    for phrase, drop, start, end in phrases:
+        ctx.contributions.append(
+            {
+                "feature": phrase[:80],
+                "contribution": round(drop, 4),
+                "module": "text.fraud_model",
+                "inputId": input_id,
+            }
+        )
+        if short:
+            ctx.spans.append(Span(input_id, start, end, "fraud model", round(min(drop, 5), 3)))
+    threshold = 0.5 if short else 0.8  # many windows give many chances of a false alarm
+    if p >= threshold:
+        quoted = "; ".join(f"'{ph[:60]}'" for ph, *_ in phrases[:3])
+        ctx.add_signal(
+            Signal(
+                module="text.fraud_model",
+                kind="model_inference",
+                group="text.model",
+                title="Wording matches known fraud messages",
+                reason=(
+                    (
+                        f"The fraud model gives this message a {p:.0%} probability of being fraud."
+                        if short
+                        else "Part of this document is worded like known fraud messages."
+                    )
+                    + (f" Most influential parts: {quoted}." if quoted else "")
+                ),
+                source=f"Detecto fraud model {model.version}",
+                strength=min(0.6, (p - 0.5) * 1.2) * (1.0 if short else 0.6),
+                confidence=max(p, 1 - p),
+                severity="high" if p >= 0.85 else "medium",
+                modality=modality,
+                input_id=input_id,
+                categories={"communication.phishing": 0.6},
+            )
+        )
+    return p
+
+
+def _spam_model(
+    ctx: AnalysisContext, input_id: str, text: str, modality: str, fraud_p: float | None
+) -> None:
+    """Older spam classifier. With a fraud model present it is only a weak bulk-message hint,
+    because honest advertising is spam-like without being fraud."""
     model = load_text_model(ctx.settings.models_dir)
     if model is None:
         ctx.limit(
@@ -199,9 +298,10 @@ def analyze_text(ctx: AnalysisContext, input_id: str, text: str, modality: str =
         score = model.score(text)
         contribs = linear_contributions(model.vectorizer, model.clf, text)
     ctx.model_versions["text_classifier"] = model.version
-    ctx.model_confidences.append(max(score, 1 - score))
+    if fraud_p is None:
+        ctx.model_confidences.append(max(score, 1 - score))
     ctx.limit(
-        "The text classifier was trained on the UCI SMS Spam Collection (English SMS). Its "
+        "The spam classifier was trained on the UCI SMS Spam Collection (English SMS). Its "
         "accuracy on other languages and on regional scam formats has not been measured."
     )
     ctx.output("text.model", input_id, {"score": round(score, 4), "version": model.version})
@@ -223,21 +323,23 @@ def analyze_text(ctx: AnalysisContext, input_id: str, text: str, modality: str =
 
     if score >= 0.5:
         strength = min(0.6, (score - 0.5) * 1.2)
+        if fraud_p is not None:
+            strength = min(0.1, strength)
         top = ", ".join(f"'{c.feature}'" for c in contribs if c.contribution > 0)[:200]
         ctx.add_signal(
             Signal(
                 module="text.model",
                 kind="model_inference",
-                group="text.model",
-                title="Message resembles known spam/scam messages",
+                group="text.model" if fraud_p is None else "text.spam",
+                title="Message resembles bulk or spam messages",
                 reason=(
-                    f"Classifier score {score:.2f} (calibrated on SMS spam data; this is not a "
-                    f"fraud probability). Most influential terms: {top or 'n/a'}."
+                    f"Spam score {score:.2f} (adverts score high too; this is not a fraud "
+                    f"probability). Most influential terms: {top or 'n/a'}."
                 ),
                 source=f"Detecto text classifier {model.version}",
                 strength=strength,
                 confidence=max(score, 1 - score),
-                severity="medium" if score < 0.85 else "high",
+                severity="low" if fraud_p is not None else "medium" if score < 0.85 else "high",
                 modality=modality,
                 input_id=input_id,
                 categories={"communication.phishing": 0.6},

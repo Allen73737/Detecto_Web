@@ -22,11 +22,21 @@ services:
       DETECTO_INTERNAL_TOKEN: ${INTERNAL_TOKEN:?set INTERNAL_TOKEN in .env}
       DETECTO_ABUSECH_AUTH_KEY: ${ABUSECH_AUTH_KEY:-}
       DETECTO_URLHAUS_EXPORT_URL: ${URLHAUS_EXPORT_URL:-}
+      # Set CLAMAV_HOST=clamav and start with `--profile antivirus` to scan files with ClamAV.
+      DETECTO_CLAMAV_HOST: ${CLAMAV_HOST:-}
     volumes:
       - feeds:/app/data/feeds
     # No published port: only the gateway reaches it on the internal network.
     expose:
       - '8000'
+
+  # Optional antivirus (needs ~1.5 GB RAM for its signature database).
+  clamav:
+    image: clamav/clamav:stable
+    profiles: ['antivirus']
+    restart: unless-stopped
+    expose:
+      - '3310'
 
   gateway:
     build: ./backend/gateway

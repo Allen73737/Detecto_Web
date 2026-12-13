@@ -19,3 +19,6 @@ networkx==3.4.2
 yara-python==4.5.1
 wordninja==2.0.0
 pypdfium2==4.30.0
+# Fraud model runtime (int8 ONNX transformer; the baseline needs only scikit-learn)
+onnxruntime==1.32.0
+tokenizers==0.21.0

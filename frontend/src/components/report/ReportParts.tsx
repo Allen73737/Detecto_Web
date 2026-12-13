@@ -59,7 +59,7 @@ export function QuantitiesPanel({ report }: { report: Report }) {
       Icon: Activity,
       value:
         report.modelConfidence === null ? 'n/a' : `${Math.round(report.modelConfidence * 100)}%`,
-      help: 'How sure the text classifier is of its own prediction. Not the same as fraud likelihood.',
+      help: 'How sure the text model is of its own answer, whichever way it leans. Not the same as fraud likelihood.',
     },
     {
       label: 'Fraud probability',
@@ -68,7 +68,10 @@ export function QuantitiesPanel({ report }: { report: Report }) {
         report.fraudProbability === null
           ? 'Not available'
           : `${Math.round(report.fraudProbability * 100)}%`,
-      help: 'Only shown when a model calibrated on real fraud outcomes supports it. None does yet.',
+      help:
+        report.fraudProbability === null
+          ? 'Only calculated for short messages in a supported script. Links, images without text and long documents do not get one.'
+          : 'Calibrated estimate from the wording alone: of similar messages, about this share were fraud. It does not include links or files.',
     },
     {
       label: 'External evidence',

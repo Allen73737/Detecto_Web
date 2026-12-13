@@ -21,6 +21,11 @@ COPY training ./training
 RUN mkdir -p models data/raw \
  && (python training/download_data.py && python training/train_text_model.py --quick \
      || echo "WARNING: text model not trained; service will run with rules only")
+# Fraud model: the released bundle if reachable (checksum pinned), else train the baseline here.
+COPY scripts ./scripts
+RUN python scripts/download_fraud_model.py \
+ || python training/train_fraud_model.py baseline \
+ || echo "WARNING: no fraud model; reports will have no fraud probability"
 
 RUN useradd --create-home --uid 10001 detecto && chown -R detecto /app
 USER detecto

@@ -6,8 +6,9 @@
 3. Hard evidence raises a floor: e.g. a threat-feed listing => risk >= 85.
 4. "inconclusive" when nothing could be analysed or coverage is too thin to say anything.
 
-riskScore is a heuristic severity score, NOT a probability. fraudProbability stays null because
-no model in this system is calibrated against a fraud label. See docs/scoring-and-fusion.md.
+riskScore is a heuristic severity score, NOT a probability. fraudProbability comes only from the
+calibrated fraud model (app/modules/fraud_model.py) and is never derived from riskScore, or the
+other way round. See docs/scoring-and-fusion.md.
 """
 
 from dataclasses import dataclass, field

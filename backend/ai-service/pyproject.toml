@@ -26,7 +26,7 @@ strict = true
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["joblib", "sklearn.*", "pytesseract", "rapidocr_onnxruntime", "wordninja", "yara", "networkx", "sentence_transformers", "cv2", "docx", "qrcode", "pypdfium2"]
+module = ["joblib", "sklearn.*", "pytesseract", "rapidocr_onnxruntime", "wordninja", "yara", "networkx", "sentence_transformers", "cv2", "docx", "qrcode", "pypdfium2", "onnxruntime", "onnxruntime.*", "tokenizers"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
