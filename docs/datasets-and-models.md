@@ -51,7 +51,9 @@ regression, fine-tuned DistilBERT (English and multilingual, int8 ONNX) and thei
 Platt-calibrated; the winner is chosen by validation PR-AUC (fixed in advance). A separate,
 hand-labelled Indian set (`training/eval/`) is used for testing only. Training of the transformers
 runs on GitHub Actions (`train-fraud-model.yml`); results are in `training/reports/` and the full
-write-up is Chapter 6 of the project report (`docs/report/`).
+write-up is Chapter 6 of the project report (`docs/report/`). **Shipped: the ensemble** of TF-IDF
+logistic regression and DistilBERT (release `fraud-model-v3`, SHA-256 pinned in
+`training/fraud_model_release.json`; install with `python scripts/download_fraud_model.py`).
 
 ## Rule layer
 39 hand-written rules (`app/modules/rules.py`, version `rules-1.1.0`) covering urgency, account

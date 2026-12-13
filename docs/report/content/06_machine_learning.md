@@ -111,17 +111,24 @@ Size and speed:
 
 {{FRAUD_COST}}
 
-![Figure 6.4 Calibration of the baseline fraud model on the test split](calibration)
+![Figure 6.4 Calibration of the shipped fraud model on the test split](calibration)
 
 ## 6.8 What the results mean
 
-- **Bigger is not automatically better.** With about 5,000 training messages, the fine-tuned
-  transformers did not clearly beat the TF-IDF baseline, and they were worse on unseen Indian
-  adverts. Character n-grams already capture the strongest scam cues (OTP, KYC, fee, links), and a
-  transformer needs more data to learn more than that. This is a known result on small datasets.
-- **Fixing the data mattered more than changing the model.** Before training on masked text and
-  adding Indian adverts, the baseline wrongly flagged about **24%** of Indian adverts. After these
-  data changes it flagged about **9%** of adverts from brands it had never seen.
+- **Bigger is not automatically better.** With about 5,000 training messages, neither DistilBERT
+  model beat the simple TF-IDF model on its own. Character n-grams already capture the strongest
+  scam cues (OTP, KYC, fee, links), and a transformer needs more data to add much more.
+- **Together they are slightly better.** The two models make different mistakes, so averaging them
+  gave the best PR-AUC and F1 on validation and the best PR-AUC on the held-out test split. That is
+  why the rule chose the ensemble. The gain is small (under 0.01), so it should not be oversold.
+- **On the Indian test set the simple model alone did slightly better** than the ensemble (fewer
+  false alarms on adverts from unseen brands). The choice was **not** changed after seeing this:
+  picking a model by its test result would make the test result meaningless. It is a clear pointer
+  for future work (more real Indian data for the transformer).
+- **Fixing the data mattered more than changing the model.** At first the TF-IDF model wrongly
+  flagged 42 of the 178 Indian adverts (24%). After training on masked text and adding adverts from
+  four Indian brands it flagged 7 of 178 (4%), and 6 of 80 (8%) for brands it had never seen. The
+  shipped ensemble flags 12 of 178 (7%), and 10 of 80 (13%) for unseen brands.
 - **Calibration is good on similar data** (low Brier score and ECE on the test split) and worse on
   the Indian set, because that data is different. This is why the fraud probability is shown only
   for short messages and is described in the report as an estimate from wording alone.
@@ -150,6 +157,9 @@ File: `app/modules/fraud_model.py`.
 - English SMS from about 2011 to 2012 (UK, Singapore and India) plus synthetic Indian data; real
   recent Indian scams, WhatsApp chats and regional languages are under-represented.
 - The Indian test set was labelled by one AI-assisted pass and is small.
+- The 8-bit transformer rounds numbers slightly differently on different processors. On the
+  development laptop the shipped model caught 34 of 51 Indian scams with 14 false alarms; on the
+  GitHub machine it caught 35 with 12. Differences of one or two messages are therefore noise.
 - The fraud probability describes the wording of the message, not its links or files; those are
   judged by other modules and appear in the risk score.
 - Nothing is learned automatically from users. Feedback is reviewed by a person and exported for a

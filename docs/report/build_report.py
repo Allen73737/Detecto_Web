@@ -62,13 +62,31 @@ def _count(pattern: str, folder: Path, glob: str) -> int:
     return sum(len(rx.findall(p.read_text(encoding="utf-8"))) for p in folder.rglob(glob))
 
 
+MODEL_NAMES = {
+    "baseline": "TF-IDF + logistic regression",
+    "distilbert": "DistilBERT (English)",
+    "distilmbert": "DistilBERT (multilingual)",
+    "ensemble": "Ensemble (TF-IDF + DistilBERT)",
+}
+
+
 def live_data() -> dict[str, Any]:
     reports = AI / "training" / "reports"
+    data = _collect(reports)
+    for key, c in ((data["selection"] or {}).get("candidates") or {}).items():
+        c["model"] = MODEL_NAMES.get(key, c["model"])
+    if data["shipped"]:
+        data["shipped"]["model"] = MODEL_NAMES.get(data["shipped"]["kind"], data["shipped"]["model"])
+    return data
+
+
+def _collect(reports: Path) -> dict[str, Any]:
     return {
         "spam": _json(AI / "models" / "text_model_meta.json"),
         "experiments": _json(reports / "experiments.json"),
         "selection": _json(reports / "fraud_selection.json"),
         "baseline": _json(reports / "fraud_baseline.json"),
+        "shipped": _json(reports / "fraud_model_meta.json"),
         "tests": {
             "AI service (pytest)": _count(r"^def test_", AI / "tests", "test_*.py"),
             "Gateway (Vitest)": _count(r"^\s*it\(", ROOT / "backend/gateway/src/tests", "*.ts"),
@@ -145,7 +163,7 @@ def placeholder(name: str, data: dict[str, Any]) -> list[list[str]] | str:
             ("scam_template", "Scams (template style) caught"),
             ("scam_organic", "Scams (organic style) caught"),
         ]
-        rows = [["Indian test messages", *[c["model"].split(" (")[0] for c in sel["candidates"].values()]]]
+        rows = [["Indian test messages", *[c["model"] for c in sel["candidates"].values()]]]
         for k, label in kinds:
             row = [label]
             for c in sel["candidates"].values():
@@ -157,7 +175,7 @@ def placeholder(name: str, data: dict[str, Any]) -> list[list[str]] | str:
         rows = [["Model", "Size (MB)", "Latency, one message (ms)", "Per message in a batch (ms)"]]
         for c in sel["candidates"].values():
             lat = c["latency_ms"]
-            rows.append([c["model"], _f(c.get("size_mb") or "-"), _f(lat["single_median"], 2),
+            rows.append([c["model"], _f(c.get("size_mb") or "-", 1), _f(lat["single_median"], 2),
                          _f(lat["per_message_in_batch"], 2)])  # fmt: skip
         return rows
     if name == "FRAUD_CHOSEN":
@@ -225,13 +243,30 @@ def add_table(doc: Any, rows: list[list[str]]) -> None:
     table = doc.add_table(rows=len(rows), cols=len(rows[0]))
     table.style = "Table Grid"
     table.alignment = WD_TABLE_ALIGNMENT.CENTER
+    table.autofit = False
+    cols = len(rows[0])
+    need = []
+    for j in range(cols):
+        cells = [re.sub(r"[*`]", "", r[j]) for r in rows]
+        longest_word = max(len(w) for c in cells for w in (c.split() or [""]))
+        need.append(max(min(max(len(c) for c in cells), 60), longest_word * 1.25, 7))
+    widths = [Cm(16.4 * n / sum(need)) for n in need]
+    for j, width in enumerate(widths):
+        table.columns[j].width = width
     for i, row in enumerate(rows):
+        props = table.rows[i]._tr.get_or_add_trPr()
+        props.append(OxmlElement("w:cantSplit"))  # never break a row across pages
+        if i == 0:
+            props.append(OxmlElement("w:tblHeader"))  # repeat the header on every page
         for j, value in enumerate(row):
             cell = table.cell(i, j)
+            cell.width = widths[j]
             cell.text = ""
             p = cell.paragraphs[0]
             _inline(p, value, 9.5)
             p.paragraph_format.space_after = Pt(0)
+            if len(rows) <= 8 and i < len(rows) - 1:
+                p.paragraph_format.keep_with_next = True  # keep short tables on one page
             if i == 0:
                 for run in p.runs:
                     run.bold = True
@@ -368,6 +403,7 @@ def render(doc: Any, md: str, data: dict[str, Any]) -> None:
             if path.exists():
                 doc.add_picture(str(path), width=Cm(15.5))
                 doc.paragraphs[-1].alignment = WD_ALIGN_PARAGRAPH.CENTER
+                doc.paragraphs[-1].paragraph_format.keep_with_next = True
                 cap = doc.add_paragraph()
                 cap.alignment = WD_ALIGN_PARAGRAPH.CENTER
                 run = cap.add_run(m.group(1))
@@ -378,14 +414,30 @@ def render(doc: Any, md: str, data: dict[str, Any]) -> None:
             _inline(p, line[2:])
             for run in p.runs:
                 run.font.color.rgb = GREEN
-        elif re.match(r"^\s*[-*] ", line):
-            indent = (len(line) - len(line.lstrip())) // 2
-            p = doc.add_paragraph(style="List Bullet 2" if indent else "List Bullet")
-            _inline(p, re.sub(r"^\s*[-*] ", "", line))
-        elif re.match(r"^\d+\. ", line):
-            p = doc.add_paragraph(style="List Number")
-            _inline(p, re.sub(r"^\d+\. ", "", line))
+        elif m := re.match(r"^(\s*)([-*]|\d+\.) (.*)$", line):
+            text = [m.group(3)]
+            while i + 1 < len(lines) and re.match(r"^\s+[^\s\-*]", lines[i + 1]):
+                i += 1
+                text.append(lines[i].strip())
+            nested = len(m.group(1)) >= 2
+            if m.group(2) in "-*":
+                p = doc.add_paragraph(style="List Bullet 2" if nested else "List Bullet")
+            else:
+                p = doc.add_paragraph()
+                p.paragraph_format.left_indent = Cm(0.95)
+                p.paragraph_format.first_line_indent = Cm(-0.8)
+                p.paragraph_format.tab_stops.add_tab_stop(Cm(0.95))
+                p.add_run(f"{m.group(2)}\t")
+            p.paragraph_format.space_after = Pt(3)
+            _inline(p, " ".join(text))
         else:
+            if re.fullmatch(r"\*\*Q\d+b?\..*\*\*", line):
+                p = doc.add_paragraph()
+                p.paragraph_format.keep_with_next = True
+                p.paragraph_format.space_after = Pt(1)
+                _inline(p, line)
+                i += 1
+                continue
             para = [line]
             while (
                 i + 1 < len(lines)

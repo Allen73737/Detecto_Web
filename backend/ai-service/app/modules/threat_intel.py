@@ -34,7 +34,7 @@ class FeedSpec:
     licence: str
     headers: tuple[tuple[str, str], ...] = ()
     disabled_reason: str | None = None
-    # Large community domain lists are kept as sorted 8-byte hashes: 4 MB for 500,000 domains.
+    # Large community domain lists are kept as sorted 8-byte hashes: about 3 MB for 400,000 domains.
     domains_only: bool = False
 
 

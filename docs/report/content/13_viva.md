@@ -111,10 +111,10 @@ logistic regression, two fine-tuned DistilBERT models and an ensemble. (Chapter 
 {{FRAUD_CHOSEN}}. It had the highest validation PR-AUC, which was the selection rule we fixed before
 training.
 
-**Q25. Why did DistilBERT not win clearly?**
-With about 5,000 training messages, character n-grams already capture the key scam words; a
-transformer needs more data to add value. It was also worse on adverts from unseen Indian brands.
-This is a known effect on small datasets, and we reported it as measured.
+**Q25. Did DistilBERT beat the simple model?**
+Not on its own. With about 5,000 training messages, character n-grams already capture the key scam
+words, and a transformer needs more data. But the two make different mistakes, so their average (the
+ensemble) was slightly better than either one on validation and test, and our rule chose it.
 
 **Q26. What is TF-IDF?**
 A way to turn text into numbers: how often a word appears in this message, down-weighted if it
@@ -180,9 +180,14 @@ the biggest drop are highlighted.
 split into brands seen in training and brands never seen, to test generalisation honestly.
 
 **Q42. What were the main results?**
-See Section 6.7. The key lessons: fixing the data (masking, Indian adverts) cut false alarms on
-Indian adverts from about 24% to about 9% for unseen brands; the transformer did not clearly beat the
-simpler model on this amount of data.
+The exact tables are in Section 6.7. Three lessons: (1) fixing the data (masking, Indian adverts) cut
+the simple model's false alarms on Indian adverts from 24% to 4%; (2) DistilBERT alone did not beat the
+simple model, but the ensemble was slightly better; (3) every model is weaker on the separate Indian
+set than on its own test data, which shows why an independent test set is needed.
+
+**Q42b. The simple model did better on the Indian set. Why did you not switch to it?**
+Because the rule (best validation PR-AUC) was fixed before training. Choosing a model by its test
+result turns the test set into training data and makes the reported result too optimistic.
 
 **Q43. Does the system learn from users automatically?**
 No. Feedback goes to a human review queue; retraining is a deliberate manual step.
@@ -261,7 +266,8 @@ a real MongoDB), production builds, and a dependency audit.
 
 **Q60. What are the main performance results?**
 On a 2-core laptop without a GPU: text in about 0.35 s; documents well under 4 s; links about 3 to
-5 s with live lookups; reading a screenshot about 2 to 3.4 s; repeat checks come from a cache.
+5 s with live lookups; a screenshot about 3 to 5.5 s once warm (11 to 12 s for the first one after
+start-up); repeat checks come from a cache.
 (Chapter 11.)
 
 **Q61. How would you deploy it for free?**

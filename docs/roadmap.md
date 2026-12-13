@@ -185,7 +185,7 @@ Render/Vercel/Cloudflare configs, demo script and samples. Numbers: `docs/testin
 - **ClamAV antivirus** over clamd INSTREAM; infected files are never opened (risk floor 95); a
   missing or failed scan is a limitation, never clean. CI runs it against a real ClamAV container
   with the EICAR test file.
-- **Phishing.Database** (MIT, no key): about 500,000 active phishing domains stored as 8-byte hashes;
+- **Phishing.Database** (MIT, no key): 393,234 active phishing domains (live download, 2026-12-13) stored as 8-byte hashes;
   a match is strong but not proof (floor 65); official brand and shared-hosting domains are ignored.
 - **MIT licence**, dataset credits, and a full project report (DOCX + PDF) in `docs/report/`,
   regenerated from the measured result files after every change.
@@ -204,8 +204,8 @@ Render/Vercel/Cloudflare configs, demo script and samples. Numbers: `docs/testin
 
 ## Targets not met (measured)
 - Multimodal under ~4 s, re-measured 2026-12-13: OCR of the 900 x 520 sample screenshot takes
-  2.0-3.4 s once the model is loaded (≈ 9 s at start-up; was 7-36 s), so it is met for that size;
-  larger photos and multi-page scans are slower. Live link checks take 3.0-4.9 s (python.org 4.9 s,
+  2.0-3.7 s; the whole scan takes 3.2-5.5 s when warm and 11-12 s for the first one after start-up
+  (was 7-36 s), so the target is met only when warm; larger photos and multi-page scans are slower. Live link checks take 3.0-4.9 s (python.org 4.9 s,
   github.com 3.8 s, wikipedia.org 3.0 s; was ≈ 15 s): close, but not always met.
 - 50 concurrent scans: all 50 succeeded, but p50 end-to-end latency rose to ≈ 23 s (single AI
   process, 4 scan threads, 2-core CPU).

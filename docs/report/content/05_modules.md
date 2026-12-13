@@ -56,7 +56,8 @@ marks or capitals), which is only a weak sign.
 
 Two models read the message wording (full details in Chapter 6):
 
-- **Fraud model** (label: fraud vs. everything else; adverts are *not* fraud). It gives the
+- **Fraud model** (an ensemble of TF-IDF + logistic regression and a fine-tuned DistilBERT; label:
+  fraud vs. everything else; adverts are *not* fraud). It gives the
   calibrated **fraud probability** for short messages and a warning signal when the probability is
   0.5 or more, and highlights the phrases that influenced it most.
 - **Spam model** (label: spam vs. ham, trained on the UCI SMS Spam Collection). Honest advertising is
@@ -102,7 +103,7 @@ a user's link is never sent to the feed provider.
 | Feed | Licence | How a match is treated |
 |---|---|---|
 | OpenPhish community feed | Free, non-commercial | Exact link match: very strong evidence, risk at least 85 |
-| Phishing.Database active domains (about 500,000 domains) | MIT | Domain match: strong hint, risk at least 65; stored as 8-byte hashes (about 4 MB) |
+| Phishing.Database active domains (393,234 domains on 13 December 2026) | MIT | Domain match: strong hint, risk at least 65; stored as 8-byte hashes (3.2 MB) |
 | URLhaus (abuse.ch) | CC0, free key needed | Off until a free abuse.ch key is set |
 | Detecto blacklist | Two-person human review | Risk at least 80 |
 | Google Safe Browsing, VirusTotal, Spamhaus DBL | Need keys | Optional; every use is listed in the report |

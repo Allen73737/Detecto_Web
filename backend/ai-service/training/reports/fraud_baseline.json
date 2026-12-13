@@ -2,10 +2,10 @@
   "version": "fraud-lr-1.0.0",
   "model": "TF-IDF (word 1-2 + character 3-5 grams) + logistic regression",
   "label_semantics": "1 = fraud (smishing/scam), 0 = everything else, adverts included",
-  "trained_at": "2026-12-12T18:56:41+00:00",
+  "trained_at": "2026-12-13T11:02:58+00:00",
   "hardware": {
-    "platform": "Windows-10-10.0.26300-SP0",
-    "python": "3.11.9"
+    "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.43",
+    "python": "3.11.18"
   },
   "data": {
     "sources": [
@@ -22,266 +22,274 @@
         "licence": "CC BY 4.0",
         "url": "https://huggingface.co/datasets/Ridham115/indian-scam-sms-synthetic-audited",
         "kind": "synthetic, audited"
+      },
+      {
+        "name": "Indian adverts from Scam/Spam India Dataset (four brands only)",
+        "authors": "carnageiron (Hugging Face)",
+        "licence": "Apache-2.0",
+        "url": "https://huggingface.co/datasets/carnageiron/scam-ham-india",
+        "kind": "real SMS adverts, all labelled not fraud"
       }
     ],
-    "n": 7377,
-    "fraud": 1325,
-    "not_fraud": 6052,
+    "n": 7541,
+    "fraud": 1324,
+    "not_fraud": 6217,
     "by_source_and_label": {
+      "india_adverts:spam": 165,
       "india_synthetic:safe": 783,
       "india_synthetic:scam": 797,
       "smishing_5971:ham": 4834,
-      "smishing_5971:smishing": 528,
+      "smishing_5971:smishing": 527,
       "smishing_5971:spam": 435
     },
     "splits": {
       "train": {
-        "n": 5157,
-        "fraud": 921
+        "n": 5273,
+        "fraud": 923
       },
       "validation": {
-        "n": 1111,
-        "fraud": 203
+        "n": 1134,
+        "fraud": 202
       },
       "test": {
-        "n": 1109,
-        "fraud": 201
+        "n": 1134,
+        "fraud": 199
       }
     },
     "split_method": "grouped by near-duplicate cluster, stratified by source and label, seed 42",
-    "sha256": "cae239b53d4cef8e6f568c70fe9e99f551c44cf98feae2e0498e38370ad2cb0b"
+    "sha256": "8382c4b84f6444b387e321339e66413919e60707d4db3814f0dfc6141210a2ce"
   },
   "calibration": {
     "method": "Platt scaling on the validation split",
-    "a": 1.8436190543475353,
-    "b": 1.2653652825407604
+    "a": 1.3460519509421218,
+    "b": 0.23638400111868868
   },
   "validation": {
-    "n": 1111,
-    "fraud": 203,
-    "precision": 0.9552,
-    "recall": 0.9458,
-    "f1": 0.9505,
-    "accuracy": 0.982,
-    "pr_auc": 0.9892,
-    "roc_auc": 0.9967,
-    "brier": 0.0131,
-    "ece": 0.008,
+    "n": 1134,
+    "fraud": 202,
+    "precision": 0.9307,
+    "recall": 0.9307,
+    "f1": 0.9307,
+    "accuracy": 0.9753,
+    "pr_auc": 0.973,
+    "roc_auc": 0.9955,
+    "brier": 0.0185,
+    "ece": 0.0089,
     "confusion_matrix": {
-      "tn": 899,
-      "fp": 9,
-      "fn": 11,
-      "tp": 192
+      "tn": 918,
+      "fp": 14,
+      "fn": 14,
+      "tp": 188
     },
     "calibration_curve": [
       {
         "from": 0.0,
         "to": 0.1,
-        "n": 872,
-        "mean_predicted": 0.0029,
-        "actual_rate": 0.0011
+        "n": 888,
+        "mean_predicted": 0.004,
+        "actual_rate": 0.0023
       },
       {
         "from": 0.1,
         "to": 0.2,
         "n": 18,
-        "mean_predicted": 0.1411,
-        "actual_rate": 0.1111
+        "mean_predicted": 0.1377,
+        "actual_rate": 0.2778
       },
       {
         "from": 0.2,
         "to": 0.3,
-        "n": 4,
-        "mean_predicted": 0.235,
-        "actual_rate": 0.25
+        "n": 11,
+        "mean_predicted": 0.2384,
+        "actual_rate": 0.0909
       },
       {
         "from": 0.3,
         "to": 0.4,
-        "n": 8,
-        "mean_predicted": 0.3309,
-        "actual_rate": 0.25
+        "n": 5,
+        "mean_predicted": 0.361,
+        "actual_rate": 0.4
       },
       {
         "from": 0.4,
         "to": 0.5,
-        "n": 8,
-        "mean_predicted": 0.4617,
-        "actual_rate": 0.625
+        "n": 10,
+        "mean_predicted": 0.4535,
+        "actual_rate": 0.4
       },
       {
         "from": 0.5,
         "to": 0.6,
-        "n": 8,
-        "mean_predicted": 0.5494,
+        "n": 12,
+        "mean_predicted": 0.5423,
         "actual_rate": 0.5
       },
       {
         "from": 0.6,
         "to": 0.7,
-        "n": 9,
-        "mean_predicted": 0.6653,
-        "actual_rate": 1.0
+        "n": 7,
+        "mean_predicted": 0.6348,
+        "actual_rate": 0.8571
       },
       {
         "from": 0.7,
         "to": 0.8,
-        "n": 4,
-        "mean_predicted": 0.7331,
-        "actual_rate": 0.75
+        "n": 9,
+        "mean_predicted": 0.755,
+        "actual_rate": 0.6667
       },
       {
         "from": 0.8,
         "to": 0.9,
-        "n": 8,
-        "mean_predicted": 0.8564,
-        "actual_rate": 0.75
+        "n": 15,
+        "mean_predicted": 0.8423,
+        "actual_rate": 0.8667
       },
       {
         "from": 0.9,
         "to": 1.0,
-        "n": 172,
-        "mean_predicted": 0.9909,
-        "actual_rate": 0.9884
+        "n": 159,
+        "mean_predicted": 0.985,
+        "actual_rate": 0.9874
       }
     ]
   },
   "test": {
-    "n": 1109,
-    "fraud": 201,
-    "precision": 0.9105,
-    "recall": 0.8607,
-    "f1": 0.8849,
-    "accuracy": 0.9594,
-    "pr_auc": 0.9715,
-    "roc_auc": 0.9899,
-    "brier": 0.0273,
-    "ece": 0.0207,
+    "n": 1134,
+    "fraud": 199,
+    "precision": 0.9474,
+    "recall": 0.9045,
+    "f1": 0.9254,
+    "accuracy": 0.9744,
+    "pr_auc": 0.9777,
+    "roc_auc": 0.9939,
+    "brier": 0.0203,
+    "ece": 0.011,
     "confusion_matrix": {
-      "tn": 891,
-      "fp": 17,
-      "fn": 28,
-      "tp": 173
+      "tn": 925,
+      "fp": 10,
+      "fn": 19,
+      "tp": 180
     },
     "calibration_curve": [
       {
         "from": 0.0,
         "to": 0.1,
-        "n": 874,
-        "mean_predicted": 0.0035,
-        "actual_rate": 0.0069
+        "n": 903,
+        "mean_predicted": 0.0049,
+        "actual_rate": 0.0078
       },
       {
         "from": 0.1,
         "to": 0.2,
-        "n": 21,
-        "mean_predicted": 0.1477,
-        "actual_rate": 0.5238
+        "n": 20,
+        "mean_predicted": 0.1405,
+        "actual_rate": 0.25
       },
       {
         "from": 0.2,
         "to": 0.3,
-        "n": 16,
-        "mean_predicted": 0.2649,
-        "actual_rate": 0.4375
+        "n": 5,
+        "mean_predicted": 0.2336,
+        "actual_rate": 0.2
       },
       {
         "from": 0.3,
         "to": 0.4,
-        "n": 1,
-        "mean_predicted": 0.3955,
-        "actual_rate": 0.0
+        "n": 10,
+        "mean_predicted": 0.3444,
+        "actual_rate": 0.5
       },
       {
         "from": 0.4,
         "to": 0.5,
-        "n": 7,
-        "mean_predicted": 0.4703,
-        "actual_rate": 0.5714
+        "n": 6,
+        "mean_predicted": 0.4383,
+        "actual_rate": 0.1667
       },
       {
         "from": 0.5,
         "to": 0.6,
-        "n": 5,
-        "mean_predicted": 0.5405,
-        "actual_rate": 0.2
+        "n": 9,
+        "mean_predicted": 0.536,
+        "actual_rate": 0.5556
       },
       {
         "from": 0.6,
         "to": 0.7,
-        "n": 5,
-        "mean_predicted": 0.6491,
-        "actual_rate": 0.4
+        "n": 8,
+        "mean_predicted": 0.6272,
+        "actual_rate": 0.75
       },
       {
         "from": 0.7,
         "to": 0.8,
-        "n": 8,
-        "mean_predicted": 0.739,
-        "actual_rate": 0.5
+        "n": 6,
+        "mean_predicted": 0.7554,
+        "actual_rate": 0.6667
       },
       {
         "from": 0.8,
         "to": 0.9,
-        "n": 7,
-        "mean_predicted": 0.86,
-        "actual_rate": 0.4286
+        "n": 18,
+        "mean_predicted": 0.8663,
+        "actual_rate": 1.0
       },
       {
         "from": 0.9,
         "to": 1.0,
-        "n": 165,
-        "mean_predicted": 0.9903,
-        "actual_rate": 0.9879
+        "n": 149,
+        "mean_predicted": 0.9844,
+        "actual_rate": 0.9866
       }
     ]
   },
   "test_by_source": {
     "smishing_5971": {
       "n": 871,
-      "fraud": 81,
-      "precision": 0.9677,
-      "recall": 0.7407,
-      "f1": 0.8392,
-      "accuracy": 0.9736,
-      "pr_auc": 0.9537,
-      "roc_auc": 0.9867,
-      "brier": 0.0181,
-      "ece": 0.0164,
+      "fraud": 79,
+      "precision": 0.9459,
+      "recall": 0.8861,
+      "f1": 0.915,
+      "accuracy": 0.9851,
+      "pr_auc": 0.9695,
+      "roc_auc": 0.9947,
+      "brier": 0.0121,
+      "ece": 0.0107,
       "confusion_matrix": {
         "tn": 788,
-        "fp": 2,
-        "fn": 21,
-        "tp": 60
+        "fp": 4,
+        "fn": 9,
+        "tp": 70
       }
     },
     "india_synthetic": {
       "n": 238,
       "fraud": 120,
-      "precision": 0.8828,
-      "recall": 0.9417,
-      "f1": 0.9113,
-      "accuracy": 0.9076,
-      "pr_auc": 0.9856,
-      "roc_auc": 0.9838,
-      "brier": 0.061,
-      "ece": 0.0485,
+      "precision": 0.9483,
+      "recall": 0.9167,
+      "f1": 0.9322,
+      "accuracy": 0.9328,
+      "pr_auc": 0.9828,
+      "roc_auc": 0.9822,
+      "brier": 0.0524,
+      "ece": 0.0447,
       "confusion_matrix": {
-        "tn": 103,
-        "fp": 15,
-        "fn": 7,
-        "tp": 113
+        "tn": 112,
+        "fp": 6,
+        "fn": 10,
+        "tp": 110
       }
     }
   },
   "test_false_alarms": {
     "adverts (spam)": {
-      "n": 65,
-      "flagged": 2,
-      "rate": 0.0308
+      "n": 83,
+      "flagged": 4,
+      "rate": 0.0482
     },
     "chat (ham)": {
-      "n": 725,
+      "n": 734,
       "flagged": 0,
       "rate": 0.0
     }
@@ -289,98 +297,103 @@
   "india": {
     "n": 328,
     "fraud": 51,
-    "precision": 0.5059,
-    "recall": 0.8431,
-    "f1": 0.6324,
-    "accuracy": 0.8476,
-    "pr_auc": 0.7632,
-    "roc_auc": 0.934,
-    "brier": 0.108,
-    "ece": 0.1068,
+    "precision": 0.8333,
+    "recall": 0.6863,
+    "f1": 0.7527,
+    "accuracy": 0.9299,
+    "pr_auc": 0.8685,
+    "roc_auc": 0.9674,
+    "brier": 0.0509,
+    "ece": 0.0336,
     "confusion_matrix": {
-      "tn": 235,
-      "fp": 42,
-      "fn": 8,
-      "tp": 43
+      "tn": 270,
+      "fp": 7,
+      "fn": 16,
+      "tp": 35
     },
     "calibration_curve": [
       {
         "from": 0.0,
         "to": 0.1,
-        "n": 199,
-        "mean_predicted": 0.0123,
-        "actual_rate": 0.0101
+        "n": 250,
+        "mean_predicted": 0.0104,
+        "actual_rate": 0.02
       },
       {
         "from": 0.1,
         "to": 0.2,
-        "n": 17,
-        "mean_predicted": 0.1463,
-        "actual_rate": 0.1765
+        "n": 18,
+        "mean_predicted": 0.1487,
+        "actual_rate": 0.1667
       },
       {
         "from": 0.2,
         "to": 0.3,
-        "n": 16,
-        "mean_predicted": 0.2545,
-        "actual_rate": 0.125
+        "n": 10,
+        "mean_predicted": 0.2416,
+        "actual_rate": 0.6
       },
       {
         "from": 0.3,
         "to": 0.4,
-        "n": 8,
-        "mean_predicted": 0.3499,
-        "actual_rate": 0.125
+        "n": 2,
+        "mean_predicted": 0.3337,
+        "actual_rate": 0.0
       },
       {
         "from": 0.4,
         "to": 0.5,
-        "n": 3,
-        "mean_predicted": 0.4711,
-        "actual_rate": 0.0
+        "n": 6,
+        "mean_predicted": 0.4727,
+        "actual_rate": 0.3333
       },
       {
         "from": 0.5,
         "to": 0.6,
-        "n": 10,
-        "mean_predicted": 0.5459,
-        "actual_rate": 0.3
+        "n": 5,
+        "mean_predicted": 0.5386,
+        "actual_rate": 0.2
       },
       {
         "from": 0.6,
         "to": 0.7,
-        "n": 11,
-        "mean_predicted": 0.6508,
-        "actual_rate": 0.1818
+        "n": 2,
+        "mean_predicted": 0.6628,
+        "actual_rate": 1.0
       },
       {
         "from": 0.7,
         "to": 0.8,
-        "n": 12,
-        "mean_predicted": 0.7444,
-        "actual_rate": 0.3333
+        "n": 4,
+        "mean_predicted": 0.7385,
+        "actual_rate": 0.75
       },
       {
         "from": 0.8,
         "to": 0.9,
-        "n": 8,
-        "mean_predicted": 0.8621,
-        "actual_rate": 0.25
+        "n": 7,
+        "mean_predicted": 0.8313,
+        "actual_rate": 0.8571
       },
       {
         "from": 0.9,
         "to": 1.0,
-        "n": 44,
-        "mean_predicted": 0.9853,
-        "actual_rate": 0.7273
+        "n": 24,
+        "mean_predicted": 0.9843,
+        "actual_rate": 0.9583
       }
     ]
   },
   "india_by_kind": {
-    "advert_or_notice": {
-      "n": 178,
-      "flagged": 42,
-      "rate": 0.236
+    "advert_or_notice_seen_brand": {
+      "n": 98,
+      "flagged": 1,
+      "rate": 0.0102
+    },
+    "advert_or_notice_unseen_brand": {
+      "n": 80,
+      "flagged": 6,
+      "rate": 0.075
     },
     "chat": {
       "n": 99,
@@ -389,19 +402,19 @@
     },
     "scam_organic": {
       "n": 7,
-      "flagged": 3,
-      "rate": 0.4286
+      "flagged": 2,
+      "rate": 0.2857
     },
     "scam_template": {
       "n": 44,
-      "flagged": 40,
-      "rate": 0.9091
+      "flagged": 33,
+      "rate": 0.75
     }
   },
   "latency_ms": {
-    "single_median": 9.09,
-    "per_message_in_batch": 1.93
+    "single_median": 1.25,
+    "per_message_in_batch": 0.14
   },
-  "fit_seconds": 19.5,
-  "sha256": "1079af5646995af932dea12c26f98beba5a3571472d6b19c59bda681462bb94a"
+  "fit_seconds": 2.0,
+  "sha256": "9019416e7540e58789b579cb5ad784099a209b41c94e65605cd8d91a3579f820"
 }

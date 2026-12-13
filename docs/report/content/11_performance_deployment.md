@@ -12,9 +12,9 @@ All numbers were measured on the development laptop (Intel Core i3-1115G4, 2 cor
 | PDF offer letter (engine only) | about 0.2 s (median) | under 4 s | Met |
 | Phishing email (engine only) | about 0.3 s (median) | under 4 s | Met |
 | Link with live checks | python.org 15.1 s at first, now 4.9 s; github.com 3.8 s; wikipedia.org 3.0 s | under 4 s | Nearly met; depends on the website and the network |
-| Screenshot (900 x 520), reading the text | 7 to 36 s at first, now 2.0 to 3.4 s | under 4 s | Met once the OCR model is loaded (about 9 s, done at start-up) |
+| New screenshot (900 x 520), end to end | first check after start 11 to 12 s; then 5.5, 3.6 and 3.2 s | under 4 s | Met only when warm; reading the text is 2.0 to 3.7 s of it. Early versions took 7 to 36 s |
 | Same screenshot again | 7.0 s before, 1.7 s with the result cache | | Met for repeats |
-| Fraud model (baseline), one message | under 1 ms in CI | | See Chapter 6 for each model |
+| Fraud model (ensemble), one message | about 35 to 45 ms on the laptop, 9 ms on the CI machine | | The first message also loads the model |
 | 50 scans at the same time | all 50 succeeded; p50 about 23 s | | One AI process, 4 threads, 2 cores |
 
 ## 11.2 What was done to make it faster

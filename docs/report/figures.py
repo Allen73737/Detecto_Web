@@ -247,13 +247,13 @@ def build_all(folder: Path, data: dict[str, Any]) -> None:
         )
     sel = data.get("selection")
     if sel:
-        names = [c["model"].split(",")[0].split(" (")[0][:34] for c in sel["candidates"].values()]
+        names = [c["model"] for c in sel["candidates"].values()]
         bars(
             folder / "fraud_models.png",
             "Fraud model candidates: F1 on each test set",
             ["validation", "test", "Indian test"],
             {n: [c[p]["f1"] for p in ("validation", "test", "india")] for n, c in zip(names, sel["candidates"].values(), strict=True)},  # noqa: E501
         )
-    base = data.get("baseline")
+    base = data.get("shipped") or data.get("baseline")
     if base and "calibration_curve" in base.get("test", {}):
-        calibration(folder / "calibration.png", {"TF-IDF + logistic regression": base["test"]["calibration_curve"]})  # noqa: E501
+        calibration(folder / "calibration.png", {base["model"]: base["test"]["calibration_curve"]})  # noqa: E501

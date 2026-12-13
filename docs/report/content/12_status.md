@@ -52,8 +52,8 @@ but could not be run in the development environment; the reason is given.
 4. **Have a second person check the Indian test labels** and report agreement.
 5. **Collect a larger set of real, recent Indian scam messages** (with permission and masking),
    label them with two people, and retrain; this is the most valuable improvement to the models.
-6. **Measure OCR on large photos and Tesseract in Docker**; the sample screenshot already takes 2 to
-   3.4 s.
+6. **Measure OCR on large photos and Tesseract in Docker**; the sample screenshot takes 3 to
+   5.5 s end to end once the service is warm.
 7. **Fill in the report's personal details** (register number, department, college, guide) and the
    acknowledgement, and add screenshots of the running site after deployment.
 

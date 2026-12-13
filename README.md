@@ -64,6 +64,9 @@ Sample inputs are in [docs/samples](docs/samples) and the presentation flow is i
 `node scripts/e2e-smoke.mjs` checks every sample against the real stack.
 
 ## Documentation
+**Project report** (full, simple-English, with viva questions): [Word](docs/report/Detecto_Project_Report.docx) ·
+[PDF](docs/report/Detecto_Project_Report.pdf). Rebuild it with `docs/report/build_report.py`.
+
 [architecture](docs/architecture.md) · [api](docs/api.md) · [scoring & fusion](docs/scoring-and-fusion.md) ·
 [security](docs/security.md) · [privacy](docs/privacy.md) · [datasets & models](docs/datasets-and-models.md) ·
 [testing & performance](docs/testing.md) · [deployment](docs/deployment.md) · [roadmap](docs/roadmap.md) ·

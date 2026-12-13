@@ -12,7 +12,8 @@ Detecto is an AI-powered multi-modal fraud and scam detection system. Tagline: "
 7. The frontend is React + Vite (NOT Next.js). Do not introduce Next.js or server-side rendering.
 8. Prefer free, open-source, local options. Ask before adding any dependency that costs money or requires an account.
 9. Never implement deepfake, voice-scam, language-detection, phishing-simulator, or quiz features.
-10. Keep the four quantities (model confidence, fraud probability, risk score, external evidence strength) separate everywhere. A risk score is not a calibrated probability; `fraudProbability` is null unless a calibrated model supports it.
+10. Keep the four quantities (model confidence, fraud probability, risk score, external evidence strength) separate everywhere. A risk score is not a calibrated probability; `fraudProbability` comes only from the calibrated fraud model (short messages) and is null otherwise.
+11. After every change, update the chapters in `docs/report/content/` and rebuild the project report (DOCX + PDF) with `backend/ai-service/.venv/Scripts/python docs/report/build_report.py`; commit it with the change.
 
 ## Hard constraints (summary)
 - Fully free to build and run; optional free-tier providers only behind feature flags.
