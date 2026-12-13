@@ -47,8 +47,8 @@ export function About() {
           </li>
           <li>
             The risk score is a heuristic, not a probability. The fraud probability is a separate,
-            calibrated estimate from the wording of short messages only; links and files are
-            judged by other checks.
+            calibrated estimate from the wording of short messages only; links and files are judged
+            by other checks.
           </li>
           <li>
             The fraud model was trained on public SMS with fraud labels plus synthetic Indian
