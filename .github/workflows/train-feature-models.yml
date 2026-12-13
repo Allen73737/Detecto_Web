@@ -1,0 +1,38 @@
+# Trains the link, email, job-advert and scam-type models on a free GitHub runner and releases them.
+# Start it with a tag:  git tag feature-models-v1 && git push origin feature-models-v1
+name: Train feature models
+
+on:
+  push:
+    tags: ['feature-models-v*']
+
+permissions:
+  contents: write # only to create the release with the trained models
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: backend/ai-service
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      # Same scikit-learn and NumPy as the service, so the saved models load there.
+      - run: pip install -r requirements.txt pandas pyarrow
+      - run: python training/train_feature_models.py out
+        env:
+          PYTHONPATH: .
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tar -czf feature-models.tar.gz -C out .
+          cp out/meta.json feature_models.json
+          sha256sum feature-models.tar.gz > SHA256SUMS && cat SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --prerelease --title "Feature models ($GITHUB_REF_NAME)" \
+            --notes "Link, email, job-advert and scam-type models. Metrics and data sources: feature_models.json." \
+            feature-models.tar.gz feature_models.json SHA256SUMS

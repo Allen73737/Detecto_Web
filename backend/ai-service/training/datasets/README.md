@@ -20,3 +20,18 @@ language models and then audited; it is **not** real traffic.
 | Nithingayakwad/Indian_Cyber_Scam_PhoneCall_Hinglish_Dataset | 10,000 rows but only 743 distinct messages (digits masked): templates repeated, so scores would be falsely high |
 | sidzzz07/scamshield-dataset | Labels ordinary telemarketing as "scam" |
 | carnageiron/scam-ham-india (as training data) | `spam` mixes adverts and scams; a relabelled sample is used for testing only (`training/eval/`) |
+
+## Scam-type dataset made for this project
+`scam_types_authored.txt`: 160 scam messages in 10 types (16 each) that no public dataset covers:
+UPI, investment, task scams, impersonation / digital arrest, extortion, tech support, romance,
+marketplace, money mule and crypto. Written by an AI assistant (Claude) for Detecto in December 2026 and
+released with the project (MIT). They are **invented examples, not real messages**, and have not been
+reviewed by a second person, so scores measured on them are optimistic.
+
+## Downloaded at training time (not stored here)
+| Data | Use | Licence |
+|---|---|---|
+| [Web page phishing detection](https://data.mendeley.com/datasets/c2gw7fy2j4/3) (Hannousse & Yahiouche, 2021), from the `pirocheto/phishing-url` mirror | Link model | CC BY 4.0 |
+| [Phishing Email Curated Datasets](https://doi.org/10.5281/zenodo.8339691) (Champa, Rabbi & Zibran, 2024) | Email model | CC BY 4.0 |
+| [EMSCAD fake job postings](https://huggingface.co/datasets/victor/real-or-fake-fake-jobposting-prediction) (University of the Aegean) | Job-advert model | CC0 |
+| [Phishing.Database](https://github.com/Phishing-Database/Phishing.Database) | Testing the link model on current phishing links | MIT |
