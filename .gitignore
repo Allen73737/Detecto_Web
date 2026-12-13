@@ -48,3 +48,6 @@ Thumbs.db
 # Playwright
 frontend/test-results/
 frontend/playwright-report/
+
+# Report build cache
+docs/report/__pycache__/

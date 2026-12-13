@@ -77,6 +77,17 @@ def test_page_checks_inspect_sensitive_fields_and_visible_text(settings: Setting
     assert "page_rule:kyc_update:random-verify.example" in groups
 
 
+def test_single_keyword_on_an_ordinary_page_is_only_a_hint(settings: Settings) -> None:
+    # github.com's home page once listed "rustdesk" and was wrongly rated "limited".
+    ctx = AnalysisContext(settings=settings)
+    html = (
+        b"<html><title>Trending</title><body><p>rustdesk / rustdesk: open source</p></body></html>"
+    )
+    _page_checks(ctx, html, "code-host.example", "in-1", "url")
+    hits = [s for s in ctx.signals if s.group.startswith("page_rule:")]
+    assert hits and all(s.strength <= 0.08 and s.severity == "info" for s in hits)
+
+
 def test_compound_brand_phishing_chain(settings: Settings) -> None:
     rep = run_pipeline(
         settings,

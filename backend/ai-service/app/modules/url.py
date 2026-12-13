@@ -409,6 +409,10 @@ def _page_checks(
     # Inspect visible webpage text with the scam rule engine (catches landing pages without forms)
     visible_text, _ = html_to_text(html)
     page_hits = run_rules(visible_text[:8000])
+    # Ordinary sites mention scams too (news, bank safety advice, software listings). One pattern
+    # alone is only a hint; it counts fully with a second pattern or a request for secrets.
+    telling = {h.rule.id for h in page_hits if h.rule.severity not in ("info", "low")}
+    corroborated = len(telling) >= 2 or has_password or bool(sensitive_fields)
     seen_rules: set[str] = set()
     for hit in page_hits:
         if hit.rule.id in seen_rules:
@@ -421,8 +425,8 @@ def _page_checks(
             f"page_rule:{hit.rule.id}:{final_host}",
             f"Linked page: {hit.rule.title}",
             f'On "{final_host}", {hit.rule.description} Matched: "{hit.text[:100]}"',
-            min(0.45, hit.rule.weight),
-            hit.rule.severity,
+            min(0.45 if corroborated else 0.08, hit.rule.weight),
+            hit.rule.severity if corroborated else "info",
             source=f"Detecto webpage inspection ({RULESET_VERSION})",
             categories=dict(hit.rule.categories),
         )

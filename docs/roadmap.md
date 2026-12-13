@@ -203,9 +203,10 @@ Render/Vercel/Cloudflare configs, demo script and samples. Numbers: `docs/testin
 - **Browser extension in a browser**: not side-loaded in Chrome/Firefox here.
 
 ## Targets not met (measured)
-- Multimodal under ~4 s: **not met** for first-time images (OCR ≈ 7–36 s on this CPU) and for URLs
-  that need live DNS/RDAP/TLS (≈ 6–7 s here after parallelising, was ≈ 15 s). Repeat submissions
-  (result cache), text and documents are under target.
+- Multimodal under ~4 s, re-measured 2026-12-13: OCR of the 900 x 520 sample screenshot takes
+  2.0-3.4 s once the model is loaded (≈ 9 s at start-up; was 7-36 s), so it is met for that size;
+  larger photos and multi-page scans are slower. Live link checks take 3.0-4.9 s (python.org 4.9 s,
+  github.com 3.8 s, wikipedia.org 3.0 s; was ≈ 15 s): close, but not always met.
 - 50 concurrent scans: all 50 succeeded, but p50 end-to-end latency rose to ≈ 23 s (single AI
   process, 4 scan threads, 2-core CPU).
 

@@ -1,0 +1,446 @@
+"""Build the Detecto project report (DOCX + PDF) from docs/report/content/*.md.
+
+    backend/ai-service/.venv/Scripts/python docs/report/build_report.py          # DOCX + PDF
+    backend/ai-service/.venv/Scripts/python docs/report/build_report.py --no-pdf # DOCX only
+
+Run it after every change. Numbers come from the measured result files in the repository
+(training reports, test counts, git history), so the report never states a figure by hand.
+
+Markdown subset: # / ## / ### headings, paragraphs, - bullets, 1. numbers, | tables |, ``` code,
+> notes, **bold**, `code`, ![caption](figure-name), and {{PLACEHOLDERS}} filled from real data.
+The PDF is produced by Microsoft Word (Windows) so it matches the DOCX exactly.
+"""
+
+import json
+import re
+import subprocess
+import sys
+from datetime import date
+from pathlib import Path
+from typing import Any
+
+from docx import Document
+from docx.enum.section import WD_ORIENT  # noqa: F401  (kept for readers extending the layout)
+from docx.enum.table import WD_TABLE_ALIGNMENT
+from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_BREAK
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
+from docx.shared import Cm, Pt, RGBColor
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+AI = ROOT / "backend" / "ai-service"
+CONTENT = HERE / "content"
+FIGURES = HERE / "figures"
+OUT_DOCX = HERE / "Detecto_Project_Report.docx"
+OUT_PDF = HERE / "Detecto_Project_Report.pdf"
+GREEN = RGBColor(0x04, 0x78, 0x57)
+GREY = RGBColor(0x55, 0x5F, 0x5A)
+
+sys.path.insert(0, str(HERE))
+import figures  # noqa: E402
+
+
+# ------------------------------------------------------------------------------- live data
+
+
+def _json(path: Path) -> dict[str, Any] | None:
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+
+
+def _git(*args: str) -> str:
+    try:
+        return subprocess.run(
+            ["git", *args], cwd=ROOT, capture_output=True, text=True, check=True
+        ).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return ""
+
+
+def _count(pattern: str, folder: Path, glob: str) -> int:
+    rx = re.compile(pattern, re.MULTILINE)
+    return sum(len(rx.findall(p.read_text(encoding="utf-8"))) for p in folder.rglob(glob))
+
+
+def live_data() -> dict[str, Any]:
+    reports = AI / "training" / "reports"
+    return {
+        "spam": _json(AI / "models" / "text_model_meta.json"),
+        "experiments": _json(reports / "experiments.json"),
+        "selection": _json(reports / "fraud_selection.json"),
+        "baseline": _json(reports / "fraud_baseline.json"),
+        "tests": {
+            "AI service (pytest)": _count(r"^def test_", AI / "tests", "test_*.py"),
+            "Gateway (Vitest)": _count(r"^\s*it\(", ROOT / "backend/gateway/src/tests", "*.ts"),
+            "Frontend (Vitest)": _count(r"^\s*it\(", ROOT / "frontend/src/tests", "*.ts*"),
+            "Extension (node:test)": _count(r"^\s*(?:test|it)\(", ROOT / "extension", "*.test.*"),
+            "JS SDK (node:test)": _count(r"^\s*(?:test|it)\(", ROOT / "sdk/js", "*.test.*"),
+            "Python SDK (pytest)": _count(r"^def test_", ROOT / "sdk/python/tests", "test_*.py"),
+        },
+        "commit": _git("log", "-1", "--format=%h (%ad)", "--date=short"),
+        "commits": _git("rev-list", "--count", "HEAD"),
+        "history": _git("log", "--format=%ad|%s", "--date=short"),
+    }
+
+
+def _f(v: Any, digits: int = 3) -> str:
+    return f"{v:.{digits}f}" if isinstance(v, float) else str(v)
+
+
+def placeholder(name: str, data: dict[str, Any]) -> list[list[str]] | str:
+    """Tables (list of rows; first row = header) or text for {{NAME}} markers."""
+    sel, spam = data["selection"], data["spam"]
+    if name == "DATE":
+        return date.today().strftime("%d %B %Y")
+    if name == "COMMIT":
+        return f"{data['commit']}, {data['commits']} commits"
+    if name == "TEST_TABLE":
+        rows = [["Test suite", "Automated tests"]]
+        rows += [[k, str(v)] for k, v in data["tests"].items()]
+        rows.append(["Total", str(sum(data["tests"].values()))])
+        return rows
+    if name == "TEST_TOTAL":
+        return str(sum(data["tests"].values()))
+    if name == "SPAM_CANDIDATES" and data["experiments"]:
+        rows = [["Model", "Precision", "Recall", "F1", "PR-AUC", "Fit time (s)"]]
+        for e in data["experiments"]["candidates"]:
+            v = e["validation"]
+            rows.append(
+                [e["model"], _f(v["precision"]), _f(v["recall"]), _f(v["f1"]), _f(v["pr_auc"]),
+                 _f(e["fit_seconds"], 2)]
+            )  # fmt: skip
+        return rows
+    if name == "SPAM_TEST" and spam:
+        t = spam["test_metrics"]
+        cm = t["confusion_matrix"]
+        return [
+            ["Metric", "Value"],
+            ["Precision", _f(t["precision"])],
+            ["Recall", _f(t["recall"])],
+            ["F1", _f(t["f1"])],
+            ["PR-AUC", _f(t["pr_auc"])],
+            ["ROC-AUC", _f(t["roc_auc"])],
+            ["Brier score", _f(t["brier"], 4)],
+            ["Calibration error (ECE)", _f(t["ece"], 4)],
+            ["Confusion matrix (TN / FP / FN / TP)", f"{cm['tn']} / {cm['fp']} / {cm['fn']} / {cm['tp']}"],
+        ]  # fmt: skip
+    if name in ("FRAUD_VALIDATION", "FRAUD_TEST", "FRAUD_INDIA"):
+        part = {"FRAUD_VALIDATION": "validation", "FRAUD_TEST": "test", "FRAUD_INDIA": "india"}[name]
+        if not sel:
+            return "(Run the training workflow to fill this table.)"
+        rows = [["Model", "Precision", "Recall", "F1", "PR-AUC", "Brier"]]
+        for key, c in sel["candidates"].items():
+            m = c[part]
+            mark = " (chosen)" if key == sel["chosen"] else ""
+            rows.append(
+                [f"{c['model']}{mark}", _f(m["precision"]), _f(m["recall"]), _f(m["f1"]),
+                 _f(m["pr_auc"]), _f(m["brier"], 4)]
+            )  # fmt: skip
+        return rows
+    if name == "FRAUD_FALSE_ALARMS" and sel:
+        kinds = [
+            ("advert_or_notice_seen_brand", "Adverts, brands seen in training"),
+            ("advert_or_notice_unseen_brand", "Adverts, brands never seen"),
+            ("chat", "Personal and work chat"),
+            ("scam_template", "Scams (template style) caught"),
+            ("scam_organic", "Scams (organic style) caught"),
+        ]
+        rows = [["Indian test messages", *[c["model"].split(" (")[0] for c in sel["candidates"].values()]]]
+        for k, label in kinds:
+            row = [label]
+            for c in sel["candidates"].values():
+                v = c["india_by_kind"].get(k)
+                row.append(f"{v['flagged']} of {v['n']} ({v['rate']:.0%})" if v else "-")
+            rows.append(row)
+        return rows
+    if name == "FRAUD_COST" and sel:
+        rows = [["Model", "Size (MB)", "Latency, one message (ms)", "Per message in a batch (ms)"]]
+        for c in sel["candidates"].values():
+            lat = c["latency_ms"]
+            rows.append([c["model"], _f(c.get("size_mb") or "-"), _f(lat["single_median"], 2),
+                         _f(lat["per_message_in_batch"], 2)])  # fmt: skip
+        return rows
+    if name == "FRAUD_CHOSEN":
+        if not sel:
+            return "not yet selected"
+        return sel["candidates"][sel["chosen"]]["model"]
+    if name == "FRAUD_DATA" and data["baseline"]:
+        d = data["baseline"]["data"]
+        rows = [["Source", "Messages kept"]]
+        names = {
+            "smishing_5971:ham": "Real SMS, personal (ham)",
+            "smishing_5971:spam": "Real SMS, advertising spam (not fraud)",
+            "smishing_5971:smishing": "Real SMS, smishing (fraud)",
+            "india_synthetic:safe": "Indian synthetic, genuine look-alikes (not fraud)",
+            "india_synthetic:scam": "Indian synthetic, scams (fraud)",
+            "india_adverts:spam": "Indian real adverts, four brands (not fraud)",
+        }
+        for k, v in d["by_source_and_label"].items():
+            rows.append([names.get(k, k), str(v)])
+        rows.append(["Total after removing duplicates", f"{d['n']} ({d['fraud']} fraud)"])
+        for s, v in d["splits"].items():
+            rows.append([f"{s.capitalize()} split", f"{v['n']} ({v['fraud']} fraud)"])
+        return rows
+    if name == "HISTORY":
+        rows = [["Date", "Change"]]
+        for line in reversed(data["history"].splitlines()):
+            d, _, s = line.partition("|")
+            rows.append([d, s])
+        return rows
+    return f"[{name}: data not available yet]"
+
+
+# ------------------------------------------------------------------------------ rendering
+
+
+def _shade(cell: Any, hex_fill: str) -> None:
+    props = cell._tc.get_or_add_tcPr()
+    shd = OxmlElement("w:shd")
+    shd.set(qn("w:val"), "clear")
+    shd.set(qn("w:color"), "auto")
+    shd.set(qn("w:fill"), hex_fill)
+    props.append(shd)
+
+
+def _inline(par: Any, text: str, size: float | None = None) -> None:
+    """**bold** and `code` inside a paragraph."""
+    for part in re.split(r"(\*\*[^*]+\*\*|`[^`]+`)", text):
+        if not part:
+            continue
+        if part.startswith("**") and part.endswith("**"):
+            run = par.add_run(part[2:-2])
+            run.bold = True
+        elif part.startswith("`") and part.endswith("`"):
+            run = par.add_run(part[1:-1])
+            run.font.name = "Consolas"
+            run.font.size = Pt(9.5)
+            run.font.color.rgb = GREEN
+        else:
+            run = par.add_run(part)
+        if size and not (part.startswith("`") and part.endswith("`")):
+            run.font.size = Pt(size)
+
+
+def add_table(doc: Any, rows: list[list[str]]) -> None:
+    table = doc.add_table(rows=len(rows), cols=len(rows[0]))
+    table.style = "Table Grid"
+    table.alignment = WD_TABLE_ALIGNMENT.CENTER
+    for i, row in enumerate(rows):
+        for j, value in enumerate(row):
+            cell = table.cell(i, j)
+            cell.text = ""
+            p = cell.paragraphs[0]
+            _inline(p, value, 9.5)
+            p.paragraph_format.space_after = Pt(0)
+            if i == 0:
+                for run in p.runs:
+                    run.bold = True
+                    run.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
+                _shade(cell, "047857")
+            elif i % 2 == 0:
+                _shade(cell, "EEF6F2")
+    doc.add_paragraph()
+
+
+def add_toc(doc: Any) -> None:
+    p = doc.add_paragraph()
+    run = p.add_run()
+    begin, instr, sep, end = (OxmlElement("w:fldChar"), OxmlElement("w:instrText"),
+                              OxmlElement("w:fldChar"), OxmlElement("w:fldChar"))  # fmt: skip
+    begin.set(qn("w:fldCharType"), "begin")
+    instr.set(qn("xml:space"), "preserve")
+    instr.text = 'TOC \\o "1-2" \\h \\z \\u'
+    sep.set(qn("w:fldCharType"), "separate")
+    end.set(qn("w:fldCharType"), "end")
+    note = OxmlElement("w:t")
+    note.text = "Right-click and choose Update Field to refresh the table of contents."
+    for el in (begin, instr, sep, note, end):
+        run._r.append(el)
+
+
+def page_numbers(section: Any) -> None:
+    p = section.footer.paragraphs[0]
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    run = p.add_run()
+    for kind, text in (("begin", None), (None, "PAGE"), ("end", None)):
+        if kind:
+            el = OxmlElement("w:fldChar")
+            el.set(qn("w:fldCharType"), kind)
+        else:
+            el = OxmlElement("w:instrText")
+            el.set(qn("xml:space"), "preserve")
+            el.text = text
+        run._r.append(el)
+
+
+def setup(doc: Any) -> None:
+    st = doc.styles
+    st["Normal"].font.name = "Calibri"
+    st["Normal"].font.size = Pt(11)
+    st["Normal"].paragraph_format.space_after = Pt(6)
+    st["Normal"].paragraph_format.line_spacing = 1.15
+    for name, size in (("Heading 1", 18), ("Heading 2", 14), ("Heading 3", 12)):
+        st[name].font.name = "Calibri"
+        st[name].font.size = Pt(size)
+        st[name].font.color.rgb = GREEN
+    sec = doc.sections[0]
+    sec.page_height, sec.page_width = Cm(29.7), Cm(21.0)
+    for side in ("left_margin", "right_margin"):
+        setattr(sec, side, Cm(2.3))
+    sec.top_margin = sec.bottom_margin = Cm(2.2)
+    page_numbers(sec)
+
+
+def title_page(doc: Any, data: dict[str, Any]) -> None:
+    for _ in range(3):
+        doc.add_paragraph()
+    logo = FIGURES / "logo.png"
+    if logo.exists():
+        doc.add_picture(str(logo), width=Cm(3.2))
+        doc.paragraphs[-1].alignment = WD_ALIGN_PARAGRAPH.CENTER
+    for text, size, bold, color in (
+        ("DETECTO", 34, True, GREEN),
+        ("Check Before You Trust", 15, False, GREY),
+        ("An explainable, multi-modal fraud and scam detection system", 14, False, None),
+        ("Final-year B.Tech major project report", 13, True, None),
+        ("Submitted by: Allen Francis", 12, False, None),
+        ("[Register number]   [Department]   [College]", 11, False, GREY),
+        ("Project guide: [Guide's name]", 11, False, GREY),
+        (f"Report generated {placeholder('DATE', data)} from commit {data['commit']}", 9.5, False, GREY),
+    ):  # fmt: skip
+        p = doc.add_paragraph()
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        run = p.add_run(text)
+        run.font.size, run.bold = Pt(size), bold
+        if color:
+            run.font.color.rgb = color
+    doc.add_paragraph().add_run().add_break(WD_BREAK.PAGE)
+
+
+def render(doc: Any, md: str, data: dict[str, Any]) -> None:
+    lines = md.splitlines()
+    i = 0
+    def inline_value(m: re.Match[str]) -> str:
+        value = placeholder(m.group(1), data)
+        return value if isinstance(value, str) else m.group(0)
+
+    while i < len(lines):
+        line = lines[i].rstrip()
+        if "{{" in line and not re.fullmatch(r"\{\{\w+\}\}", line.strip()):
+            line = lines[i] = re.sub(r"\{\{(\w+)\}\}", inline_value, line)
+        if not line.strip():
+            i += 1
+            continue
+        if line.strip() == "<<PAGEBREAK>>":
+            doc.add_paragraph().add_run().add_break(WD_BREAK.PAGE)
+        elif line.strip() == "<<TOC>>":
+            add_toc(doc)
+        elif m := re.fullmatch(r"\{\{(\w+)\}\}", line.strip()):
+            value = placeholder(m.group(1), data)
+            if isinstance(value, list):
+                add_table(doc, value)
+            else:
+                _inline(doc.add_paragraph(), value)
+        elif line.startswith("#"):
+            level = len(line) - len(line.lstrip("#"))
+            doc.add_heading(line.lstrip("#").strip(), level=min(level, 3))
+        elif line.startswith("```"):
+            code = []
+            i += 1
+            while i < len(lines) and not lines[i].startswith("```"):
+                code.append(lines[i])
+                i += 1
+            p = doc.add_paragraph()
+            run = p.add_run("\n".join(code))
+            run.font.name, run.font.size = "Consolas", Pt(9)
+            p.paragraph_format.left_indent = Cm(0.5)
+        elif line.startswith("|"):
+            rows = []
+            while i < len(lines) and lines[i].startswith("|"):
+                cells = [c.strip() for c in lines[i].strip().strip("|").split("|")]
+                if not all(re.fullmatch(r":?-+:?", c) for c in cells):
+                    rows.append(cells)
+                i += 1
+            add_table(doc, rows)
+            continue
+        elif m := re.fullmatch(r"!\[(.*)\]\((.+)\)", line.strip()):
+            path = FIGURES / f"{m.group(2)}.png"
+            if path.exists():
+                doc.add_picture(str(path), width=Cm(15.5))
+                doc.paragraphs[-1].alignment = WD_ALIGN_PARAGRAPH.CENTER
+                cap = doc.add_paragraph()
+                cap.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                run = cap.add_run(m.group(1))
+                run.italic, run.font.size, run.font.color.rgb = True, Pt(9.5), GREY
+        elif line.startswith("> "):
+            p = doc.add_paragraph()
+            p.paragraph_format.left_indent = Cm(0.6)
+            _inline(p, line[2:])
+            for run in p.runs:
+                run.font.color.rgb = GREEN
+        elif re.match(r"^\s*[-*] ", line):
+            indent = (len(line) - len(line.lstrip())) // 2
+            p = doc.add_paragraph(style="List Bullet 2" if indent else "List Bullet")
+            _inline(p, re.sub(r"^\s*[-*] ", "", line))
+        elif re.match(r"^\d+\. ", line):
+            p = doc.add_paragraph(style="List Number")
+            _inline(p, re.sub(r"^\d+\. ", "", line))
+        else:
+            para = [line]
+            while (
+                i + 1 < len(lines)
+                and lines[i + 1].strip()
+                and not re.match(r"^(#|\||```|> |\s*[-*] |\d+\. |!\[|\{\{|<<)", lines[i + 1])
+            ):
+                i += 1
+                para.append(lines[i].strip())
+            p = doc.add_paragraph()
+            p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+            _inline(p, " ".join(para))
+        i += 1
+
+
+def to_pdf(docx: Path, pdf: Path) -> bool:
+    """Ask Microsoft Word to refresh the table of contents and export a PDF."""
+    script = f"""
+$ErrorActionPreference = 'Stop'
+$w = New-Object -ComObject Word.Application
+$w.Visible = $false; $w.DisplayAlerts = 0
+try {{
+  $d = $w.Documents.Open('{docx}', $false, $false)
+  foreach ($t in $d.TablesOfContents) {{ $t.Update() }}
+  $d.Fields.Update() | Out-Null
+  $d.Save()
+  $d.SaveAs2('{pdf}', 17)
+  $d.Close($false)
+}} finally {{ $w.Quit() }}
+"""
+    try:
+        subprocess.run(
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
+            check=True,
+            timeout=600,
+        )
+        return pdf.exists()
+    except (OSError, subprocess.SubprocessError) as exc:
+        print(f"PDF export skipped ({type(exc).__name__}); open the DOCX in Word and save as PDF.")
+        return False
+
+
+def main() -> int:
+    data = live_data()
+    figures.build_all(FIGURES, data)
+    doc = Document()
+    setup(doc)
+    title_page(doc, data)
+    for path in sorted(CONTENT.glob("*.md")):
+        render(doc, path.read_text(encoding="utf-8"), data)
+    doc.save(str(OUT_DOCX))
+    print(f"wrote {OUT_DOCX.relative_to(ROOT)}")
+    if "--no-pdf" not in sys.argv and to_pdf(OUT_DOCX, OUT_PDF):
+        print(f"wrote {OUT_PDF.relative_to(ROOT)}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

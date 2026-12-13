@@ -1,0 +1,284 @@
+# 13. Viva Preparation: Questions and Answers
+
+Short answers to questions an examiner is likely to ask. Each points to the chapter with details.
+
+## 13.1 The project in general
+
+**Q1. What is Detecto, in one sentence?**
+A free web system that checks suspicious messages, links, screenshots, QR codes and documents for
+fraud and explains its answer with evidence, next steps and honest limitations.
+
+**Q2. What problem does it solve that others do not?**
+It accepts every common scam channel in one place, explains every finding, combines many independent
+checks, focuses on Indian scams, and never pretends to be certain. (Chapter 1.)
+
+**Q3. Who are the users?**
+Ordinary people, their families, victims who need to report, investigators, developers and
+administrators. (Section 3.1.)
+
+**Q4. Why is it called "Check Before You Trust"?**
+Because the aim is to give people a habit and a tool for checking content before they act on it.
+
+**Q5. What is out of scope and why?**
+Deepfakes, voice scams, language detection, phishing simulators and quizzes. They need different data
+and doing them badly would reduce trust in the rest. (Section 1.5.)
+
+## 13.2 Architecture
+
+**Q6. Describe the architecture.**
+Three programs talking over HTTP: a React frontend, a Node.js/Express gateway, and a Python/FastAPI
+AI service. The browser can only reach the gateway; only the gateway can reach the AI service, using
+a secret internal token. (Chapter 4.)
+
+**Q7. Why not put everything in one program?**
+Python is best for ML and documents; Node/React for the web. Separation also limits damage: the
+analysis service is never exposed to the internet.
+
+**Q8. Why are scans asynchronous?**
+OCR and link checks can take seconds. The gateway returns 202 with a scan ID at once, and the page
+polls for real progress instead of freezing.
+
+**Q9. How do the three parts agree on the report format?**
+It is defined once as Pydantic models; a script generates the TypeScript types and a JSON Schema, and
+CI fails if they differ. (Section 4.2.)
+
+**Q10. What database do you use and how is data deleted?**
+MongoDB with TTL indexes: each record has an `expiresAt` date and MongoDB deletes it automatically
+(reports after 24 hours, cases after 30 days).
+
+## 13.3 Detection
+
+**Q11. How does Detecto know what kind of file it received?**
+From the file's first bytes (magic bytes), not its name. A program renamed `invoice.pdf` is still
+recognised and rejected.
+
+**Q12. What are the rules and why use them when you have ML?**
+39 hand-written patterns for known scam techniques. They are exact, fast and explainable, catch
+Indian-specific patterns that public datasets lack, and work even when the model is unsure.
+
+**Q13. How do you avoid flagging genuine bank messages that say "never share your OTP"?**
+Negation guards: if "never", "do not", or Hinglish "mat", "kabhi", "nahi" appear right before or inside
+the match, the OTP rule does not fire.
+
+**Q14. How do you handle "O.T.P" or hidden characters?**
+De-obfuscation removes zero-width characters and joins spaced-out letters before matching, and the
+trick itself becomes a warning sign.
+
+**Q15. How are links checked?**
+Look-alike checks without network access; feeds and blacklist; a safe fetch of the page through the
+SSRF guard; checks of password fields and forms on the page; site-icon checks; and, at the same time,
+DNS, RDAP registration date and TLS. (Section 5.5.)
+
+**Q16. What is a look-alike domain? How do you detect it?**
+A domain that imitates a brand (`paypa1.com`, `sbi-kyc-update.co`, letters from other alphabets). We
+normalise confusable characters, split the domain into words and measure edit distance to 28 brand
+names.
+
+**Q17. Is a new domain proof of fraud?**
+No. Many honest sites are new. Domain age under 30 days is only a weak signal.
+
+**Q18. What is the favicon check?**
+A fake page often copies a brand's icon. We flag pages that load the icon from the real brand's
+domain, and compare the page's own icon with the brand's icon using a 64-bit perceptual hash
+(dHash); at most 5 different bits counts as a match.
+
+**Q19. What threat feeds do you use and do you send users' links to them?**
+OpenPhish, Phishing.Database and optionally URLhaus. They are downloaded and matched on our server,
+so users' links are never sent to them.
+
+**Q20. How does the antivirus work?**
+Files are streamed to a ClamAV daemon using its INSTREAM command. A match is critical evidence and the
+file is never opened. If no engine is connected or the scan fails, the report says so. It is tested
+in CI against a real ClamAV with the EICAR test file.
+
+**Q21. How are emails checked?**
+SPF, DKIM and DMARC results from the receiving server's header; Reply-To and Return-Path mismatch;
+display names that claim a brand; link text that shows a different domain; attachments are analysed
+as separate inputs.
+
+**Q22. How are QR codes handled?**
+Decoded with OpenCV. UPI payment requests are explained (payee and amount), and links inside QR codes
+go through link analysis.
+
+## 13.4 Machine learning
+
+**Q23. What models are used?**
+A spam model (TF-IDF + logistic regression on the UCI SMS Spam Collection) for explanations, and a
+fraud model that gives the calibrated fraud probability. For the fraud model we compared TF-IDF +
+logistic regression, two fine-tuned DistilBERT models and an ensemble. (Chapter 6.)
+
+**Q24. Which fraud model is used and why?**
+{{FRAUD_CHOSEN}}. It had the highest validation PR-AUC, which was the selection rule we fixed before
+training.
+
+**Q25. Why did DistilBERT not win clearly?**
+With about 5,000 training messages, character n-grams already capture the key scam words; a
+transformer needs more data to add value. It was also worse on adverts from unseen Indian brands.
+This is a known effect on small datasets, and we reported it as measured.
+
+**Q26. What is TF-IDF?**
+A way to turn text into numbers: how often a word appears in this message, down-weighted if it
+appears in many messages.
+
+**Q27. Why logistic regression?**
+Fast, works well with TF-IDF, and its score is a sum of word weights, so explanations are exact.
+
+**Q28. What is fine-tuning?**
+Taking a model pre-trained on general text (DistilBERT) and training it a little more on our labelled
+messages.
+
+**Q29. Why quantise the transformer to 8-bit ONNX?**
+To make it about four times smaller and faster on a CPU, without needing PyTorch on the server. All
+results were measured on that 8-bit file.
+
+**Q30. Which datasets did you use and what are their licences?**
+The SMS Phishing Dataset (Mishra and Soni, CC BY 4.0, real SMS with smishing labels), an audited
+synthetic Indian scam dataset (CC BY 4.0), 165 real Indian adverts (Apache-2.0), and the UCI SMS Spam
+Collection (CC BY 4.0) for the spam model.
+
+**Q31. Why did you reject some datasets?**
+One had only 743 distinct messages in 10,000 rows (repeated templates would give falsely perfect
+scores); another labelled ordinary telemarketing as scams.
+
+**Q32. What is data leakage and how did you prevent it?**
+When the same or nearly the same message appears in training and test, the test score is falsely
+high. We grouped near-duplicates (character 4-gram cosine similarity of 0.75 or more) and kept each
+group inside one split.
+
+**Q33. Why mask phone numbers before training?**
+The service masks personal details before the model sees them, so training must see the same masked
+text; otherwise the model learns from patterns it will never see in real use.
+
+**Q34. Which metric did you use to choose models and why?**
+PR-AUC on the validation split. Fraud is the rarer class, and PR-AUC is not flattered by easy
+"not fraud" examples the way accuracy is.
+
+**Q35. Explain precision and recall with an example.**
+If the model flags 100 messages and 90 are really fraud, precision is 0.90. If there were 120 fraud
+messages and it caught 90, recall is 0.75.
+
+**Q36. What does "calibrated" mean?**
+Among messages given a probability of about 0.8, about 80% really are fraud.
+
+**Q37. How did you calibrate?**
+Platt scaling: fit p = 1 / (1 + e^-(a x margin + b)) on the validation split.
+
+**Q38. How do you measure calibration?**
+Brier score (average squared error of the probability) and expected calibration error (average gap
+between stated and actual rates in ten bins), plus a calibration chart.
+
+**Q39. Why is the fraud probability shown only for short messages?**
+The model was calibrated on SMS-length text. For long documents the number would not mean what it
+says, so we show no probability and use the model only as a hint.
+
+**Q40. How do you explain the transformer's decision?**
+Occlusion: remove one phrase at a time and measure how much the fraud log-odds drop; the phrases with
+the biggest drop are highlighted.
+
+**Q41. What is the separate Indian test set?**
+328 hand-labelled messages from a different source, never used for training or tuning. Adverts are
+split into brands seen in training and brands never seen, to test generalisation honestly.
+
+**Q42. What were the main results?**
+See Section 6.7. The key lessons: fixing the data (masking, Indian adverts) cut false alarms on
+Indian adverts from about 24% to about 9% for unseen brands; the transformer did not clearly beat the
+simpler model on this amount of data.
+
+**Q43. Does the system learn from users automatically?**
+No. Feedback goes to a human review queue; retraining is a deliberate manual step.
+
+**Q44. Where was the transformer trained?**
+On a free GitHub Actions runner (16 GB RAM, CPU only) by the `train-fraud-model.yml` workflow, because
+the laptop has no GPU and little free memory. The result is published as a GitHub release with
+checksums.
+
+## 13.5 Scoring
+
+**Q45. What are the four quantities and why keep them separate?**
+Risk score (severity of all evidence, not a probability), model confidence (how sure the model is of
+its own answer), fraud probability (calibrated, from wording only) and external evidence strength.
+Mixing them would mislead users, for example a 90 risk score is not a 90% chance of fraud.
+
+**Q46. Explain noisy-OR.**
+Each independent warning sign has a strength e. The combined risk is 1 - (1 - e1)(1 - e2)... It grows
+with each independent sign, never exceeds 100%, and the same sign counted twice is avoided by grouping.
+
+**Q47. What are hard-evidence floors?**
+Minimum risk scores for very strong evidence: antivirus match 95, phishing feed 85, Detecto blacklist
+80, VirusTotal (3+ engines) 70, community domain list 65.
+
+**Q48. When is the verdict "inconclusive"?**
+When nothing could be analysed, or too little readable content was found, or everything was only
+partly readable with no signals. It is never shown as "safe".
+
+**Q49. Can a message with a low fraud probability get a critical verdict?**
+Yes, for example if its link is on a phishing feed or its attachment contains malware. The fraud
+probability describes only the wording.
+
+## 13.6 Security and privacy
+
+**Q50. What is SSRF and how do you prevent it?**
+Tricking a server into visiting internal addresses. We allow only public addresses, re-check every
+redirect, connect only to the checked IP (against DNS rebinding), and limit time, size and redirects.
+
+**Q51. How do you handle malicious files?**
+Magic-byte type checks, size and zip-bomb limits, antivirus, and parsing in separate processes with
+time and memory limits. Nothing uploaded is ever executed.
+
+**Q52. How do you protect personal data?**
+Masking before storage, upload deletion, 24-hour report expiry, content-free logs, downloaded threat
+feeds, and a list of every outside call in each report.
+
+**Q53. Why check a checksum before loading a model?**
+joblib files are Python pickles and can run code when loaded. We only load files whose SHA-256 matches
+the value recorded at training time.
+
+**Q54. How are passwords and API keys stored?**
+Passwords with bcrypt; API keys as SHA-256 hashes, shown to the user only once.
+
+**Q55. How does the breached-password check keep the password private?**
+k-anonymity: the browser sends only the first five characters of the password's SHA-1 hash; the full
+password never leaves the device.
+
+## 13.7 Features, testing and deployment
+
+**Q56. What is the complaint pack?**
+A draft for cybercrime.gov.in built from an investigation case: suggested category, description,
+suspect identifiers, evidence list, checklist, and marked fields the victim must fill. Detecto never
+files anything itself.
+
+**Q57. What is a PWA and what does "Share to Detecto" do?**
+A Progressive Web App can be installed like an app. On Android, the installed Detecto appears in the
+share menu, so a WhatsApp message or screenshot can be sent straight into the scanner.
+
+**Q58. How many tests are there and what do they cover?**
+{{TEST_TOTAL}} automated tests across the AI service, gateway, frontend, extension and SDKs, run on
+every change, plus a live smoke test and model evaluations. (Chapter 10.)
+
+**Q59. What does the CI pipeline do?**
+On every push: lint, format check, type check, contract check, all tests (including a real ClamAV and
+a real MongoDB), production builds, and a dependency audit.
+
+**Q60. What are the main performance results?**
+On a 2-core laptop without a GPU: text in about 0.35 s; documents well under 4 s; links about 3 to
+5 s with live lookups; reading a screenshot about 2 to 3.4 s; repeat checks come from a cache.
+(Chapter 11.)
+
+**Q61. How would you deploy it for free?**
+Frontend on Vercel or Cloudflare Pages, gateway and AI service on Render, database on MongoDB Atlas M0;
+ClamAV optionally on a host with more memory. (Section 11.4.)
+
+**Q62. What are the biggest limitations?**
+Limited real Indian training data; OCR on large photos is slow without a GPU; the Indian test set was labelled by one pass; some
+parts (deployment, phone share, browser tests) still need to be verified outside the development
+machine. (Chapter 12.)
+
+**Q63. What would you improve with more time?**
+Collect and double-label real recent Indian scams and retrain; faster OCR; deployment with monitoring;
+regional languages with real data.
+
+**Q64. What did you learn?**
+Data quality matters more than model size; honest evaluation needs grouped splits and an independent
+test set; security must be designed in from the start for a system that handles hostile input.
+
+<<PAGEBREAK>>
