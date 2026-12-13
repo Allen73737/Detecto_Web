@@ -152,7 +152,7 @@ Render/Vercel/Cloudflare configs, demo script and samples. Numbers: `docs/testin
   fill (amount, UTR ID, date). Copy per field, download as text, call 1930. Detecto files nothing.
 - **Fake-login-page icons**: for fetched pages not on an official brand domain, Detecto flags
   pages that load their icon straight from a brand's official domain (hotlinking), and pages whose
-  own icon's 64-bit dHash is within 5 bits of a brand's official icon. Reference hashes for 23 of 28
+  own icon's 64-bit dHash is within 5 bits of a brand's official icon. Reference hashes for 30 of 45
   brands were built from the official sites (`scripts/build_favicon_refs.py`, `data/favicon_refs.json`;
   5 were skipped as SVG-only or unreachable); the closest two brands are 11 bits apart. Icons are
   fetched only from the page's own site (declared in external transmissions), bitmap only, ≤ 100 KB.
@@ -191,6 +191,9 @@ Render/Vercel/Cloudflare configs, demo script and samples. Numbers: `docs/testin
   regenerated from the measured result files after every change.
 
 ## Not verified on this machine (honest gaps)
+- **Real browser**: checked by hand in Chrome on 2026-12-13 (scan, report, case, complaint draft, main
+  pages, phone width); see Section 10.5 of the project report. PDF download, admin, sign-in and upload
+  were not clicked through.
 - **Playwright end-to-end suite** (`frontend/e2e/`): written, but every browser (installed Chrome,
   Edge, and Playwright's bundled Chromium) timed out at launch in this environment. Run it on your
   machine: start the AI service + gateway, then `cd frontend && npm run e2e`. The same five flows

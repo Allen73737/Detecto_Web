@@ -24,7 +24,7 @@ model is trained on masked text, so it sees exactly what it will see in real use
 
 ## 5.3 Rule layer
 
-File: `app/modules/rules.py`, version **rules-1.1.0**, **39 rules**. Each rule has a weight (a
+File: `app/modules/rules.py`, version **{{RULE_VERSION}}**, **{{RULE_COUNT}} rules**. Each rule has a weight (a
 documented, hand-set strength, not a learned value), categories and a severity. Some examples:
 
 | Rule | What it catches |
@@ -36,14 +36,19 @@ documented, hand-set strength, not a learned value), categories and a severity. 
 | authority_threat | Police, CBI, customs, court threats and "digital arrest" |
 | advance_fee, prize | Processing or release fees; lottery and "you have been selected" claims |
 | payment_redirection, gift_cards | Changed bank details; requests to buy gift cards |
-| courier_contraband | "Your parcel contains drugs / fake passports" (India, 1.1.0) |
-| apk_install | "Download the .apk" or "install the app from this link" (India, 1.1.0) |
-| challan_fastag | Unpaid e-challan and FASTag KYC messages (India, 1.1.0) |
-| sim_swap | "Upgrade your SIM to 5G", eSIM requests (India, 1.1.0) |
-| wrong_transfer | "I sent money to you by mistake, please return it" (India, 1.1.0) |
-| sextortion | Threats to leak private videos or morphed photos (India, 1.1.0) |
-| money_mule | "Rent your bank account / UPI ID / SIM for commission" (India, 1.1.0) |
-| hinglish_threat, hinglish_otp | "account band ho jayega", "OTP bata dijiye" (India, 1.1.0) |
+| courier_contraband | "Your parcel contains drugs / fake passports" (India) |
+| apk_install | "Download the .apk" or "install the app from this link" (India) |
+| challan_fastag | Unpaid e-challan and FASTag KYC messages (India) |
+| sim_swap | "Upgrade your SIM to 5G", eSIM requests (India) |
+| wrong_transfer | "I sent money to you by mistake, please return it" (India) |
+| sextortion | Threats to leak private videos or morphed photos (India) |
+| money_mule | "Rent your bank account / UPI ID / SIM for commission" (India) |
+| family_emergency | "Mum, I lost my phone, send money to this number" |
+| fake_debit_alert | Fake "money debited, call this number" alerts |
+| govt_subsidy_lure | Fake government scheme or subsidy payments (India) |
+| loan_harassment | Loan-app threats and harassment (India) |
+| crypto_recovery, telegram_channel_lure | "We recover lost crypto"; paid-tips Telegram channels |
+| hinglish_threat, hinglish_otp | "account band ho jayega", "OTP bata dijiye" (India) |
 
 Before matching, the text is **de-obfuscated**: invisible zero-width characters are removed and
 spaced-out keywords ("O.T.P", "K Y C") are joined, and this trick itself becomes a warning sign.
@@ -68,7 +73,7 @@ Two models read the message wording (full details in Chapter 6):
 
 File: `app/modules/url.py` and `url_features.py`. For each link (up to 10 per input, several at once):
 
-1. **Lexical checks** without any network access: look-alikes of 28 brands (character swaps such as
+1. **Lexical checks** without any network access: look-alikes of {{BRAND_COUNT}} brands (character swaps such as
    `paypa1`, brand plus other words such as `sbi-kyc-update`, edit distance), raw IP addresses,
    punycode and non-Latin letters, the `@` trick, URL shorteners, abused top-level domains, sensitive
    words in the path, very deep subdomains, missing HTTPS, brand names in the path and dangerous file
@@ -79,7 +84,7 @@ File: `app/modules/url.py` and `url_features.py`. For each link (up to 10 per in
    forms that send data to another domain, and sensitive fields (card, CVV, Aadhaar, OTP).
 4. **Site icon (favicon) checks**: whether the page loads its icon straight from an official brand
    domain (hotlinking), and whether its own icon is a perceptual-hash match for a brand's icon
-   (reference hashes for 23 of the 28 brands, built from their official sites).
+   (reference hashes for {{ICON_BRANDS}} of the {{BRAND_COUNT}} brands, built from their official sites).
 5. **Domain intelligence**, run at the same time as the page fetch: DNS (address, mail servers,
    SPF, DMARC), RDAP registration date and registrar, hosting network, and the TLS certificate. A
    domain younger than 30 days is a *weak* signal only. Results are cached for six hours.

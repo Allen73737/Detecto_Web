@@ -20,7 +20,7 @@
 | F3 | Show real progress of each analysis stage | Scan page, live step notes |
 | F4 | Produce a verdict, risk score, findings with evidence, next steps and limitations | Report page, PDF |
 | F5 | Keep risk score, model confidence, fraud probability and external evidence separate | Fusion engine, report UI |
-| F6 | Detect Indian scam types and Hinglish wording | Rule set 1.1.0 |
+| F6 | Detect Indian scam types and Hinglish wording | Rule set {{RULE_VERSION}} |
 | F7 | Give a calibrated fraud probability for short messages | Fraud model (Chapter 6) |
 | F8 | Check links safely: look-alikes, redirects, page, domain age, TLS, icons, feeds | URL module |
 | F9 | Scan files with an antivirus engine | ClamAV module |

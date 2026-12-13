@@ -1,5 +1,5 @@
 {
-  "builtAt": "2026-12-04T07:47:54+00:00",
+  "builtAt": "2026-12-13T18:07:39+00:00",
   "method": "dHash 9x8 of the official site icon (bitmap only)",
   "brands": {
     "airtel": {
@@ -23,6 +23,26 @@
         "10b2b262e4cc8c8e"
       ]
     },
+    "canarabank": {
+      "hashes": [
+        "10291974aae66680"
+      ]
+    },
+    "coinbase": {
+      "hashes": [
+        "30f0cc8686ccf030"
+      ]
+    },
+    "delhivery": {
+      "hashes": [
+        "90e874ba5d2e1309"
+      ]
+    },
+    "discord": {
+      "hashes": [
+        "f0cc962b2bb2c4f0"
+      ]
+    },
     "facebook": {
       "hashes": [
         "f0c68ecc968eccc8"
@@ -36,6 +56,11 @@
     "google": {
       "hashes": [
         "1070c9989ccc7112"
+      ]
+    },
+    "groww": {
+      "hashes": [
+        "f0cca6d899a6ccf0"
       ]
     },
     "hdfc": {
@@ -114,22 +139,53 @@
     },
     "sbi": {
       "hashes": [
-        "f0cca2ccccaacce8",
-        "f0ccb2cccc8ecce8"
+        "f0ccb2cccc8ecce8",
+        "f0cca2ccccaacce8"
+      ]
+    },
+    "telegram": {
+      "hashes": [
+        "f0dc821626a6d4f0"
       ]
     },
     "whatsapp": {
       "hashes": [
         "e88e6b4369390e28"
       ]
+    },
+    "zerodha": {
+      "hashes": [
+        "cc86b2a9a4a4a4a4"
+      ]
     }
   },
   "skipped": {
+    "amazon.com": "no bitmap icon found",
+    "bankofbaroda.in": "no bitmap icon found",
     "binance.com": "no bitmap icon found",
+    "bluedart.com": "no bitmap icon found",
     "dhl.com": "ReadTimeout",
+    "epfindia.gov.in": "no bitmap icon found",
     "fedex.com": "no bitmap icon found",
+    "icicibank.com": "no bitmap icon found",
+    "idfcfirstbank.com": "no bitmap icon found",
     "irctc.co.in": "no bitmap icon found",
+    "kotak.com": "timeout",
+    "metamask.io": "no bitmap icon found",
+    "live.com": "timeout",
+    "microsoft.com": "timeout",
+    "office.com": "no bitmap icon found",
     "naukri.com": "no bitmap icon found",
-    "sbi.co.in": "no bitmap icon found"
+    "netflix.com": "timeout",
+    "npci.org.in": "no bitmap icon found",
+    "parivahan.gov.in": "no bitmap icon found",
+    "paypal.com": "timeout",
+    "paytm.com": "no bitmap icon found",
+    "phonepe.com": "no bitmap icon found",
+    "pnbindia.in": "ConnectError",
+    "onlinesbi.sbi": "no bitmap icon found",
+    "sbi.co.in": "no bitmap icon found",
+    "uidai.gov.in": "ConnectError",
+    "yesbank.in": "ReadTimeout"
   }
 }

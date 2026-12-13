@@ -111,7 +111,7 @@ export function Cases() {
             </span>
             <Link
               to={`/cases/${c.id}`}
-              className="link-underline min-w-0 flex-1 truncate font-medium"
+              className="link-underline min-w-[55%] flex-1 truncate font-medium sm:min-w-0"
             >
               {c.title}
             </Link>

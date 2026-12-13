@@ -78,6 +78,7 @@ def test_infected_file_is_critical_and_never_opened(
     assert rep.external_evidence_strength == "strong"
     assert rep.inputs[0].redacted_text in (None, "")  # contents were not read
     assert any("not opened" in lim for lim in rep.limitations)
+    assert "known malware" in rep.executive_summary and "link" not in rep.executive_summary
     assert rep.technical.model_versions["antivirus"].startswith("ClamAV")
 
 

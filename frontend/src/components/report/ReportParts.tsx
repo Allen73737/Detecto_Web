@@ -344,7 +344,11 @@ export function FeatureContributions({
             />
           </span>
           <span className="w-24 text-right text-xs text-muted-foreground">
-            {i.contribution > 0 ? 'towards spam' : 'towards normal'}
+            {i.contribution <= 0
+              ? 'towards normal'
+              : i.module === 'text.fraud_model'
+                ? 'towards fraud'
+                : 'towards spam'}
           </span>
         </li>
       ))}

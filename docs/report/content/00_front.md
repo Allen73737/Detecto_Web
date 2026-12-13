@@ -12,7 +12,7 @@ with OCR), runs many independent checks, combines the evidence, and returns an *
 a verdict, the reasons, the exact evidence behind each reason, what to do next, and an honest list of
 what could not be checked.
 
-The checks include 39 hand-written scam rules (11 of them for Indian scams such as fake KYC,
+The checks include {{RULE_COUNT}} hand-written scam rules (many of them for Indian scams such as fake KYC,
 "digital arrest", courier-contraband calls and Hinglish OTP requests), two machine-learning text
 models, link analysis (look-alike domains, redirects, the page itself, domain age, TLS, site icons),
 threat-intelligence feeds, email authentication results, document risks (macros, scripts), QR

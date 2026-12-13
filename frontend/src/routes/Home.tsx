@@ -80,8 +80,8 @@ function SectionHeading({
 /* ---------------------------------- Hero --------------------------------- */
 
 const STATS = [
-  { value: 28, decimals: 0, suffix: '', label: 'detection rules' },
-  { value: 0.951, decimals: 3, suffix: '', label: 'text-model F1 (UCI SMS)' },
+  { value: 45, decimals: 0, suffix: '', label: 'detection rules' },
+  { value: 0.927, decimals: 3, suffix: '', label: 'fraud-model F1 (held-out test)' },
   { value: 24, decimals: 0, suffix: 'h', label: 'until reports are deleted' },
 ];
 

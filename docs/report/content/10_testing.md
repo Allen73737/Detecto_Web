@@ -54,10 +54,21 @@ critical; UPI QR code flagged; fake offer-letter PDF critical (training-fee scam
 critical (DMARC fail, display-name spoof, link mismatch); corrupt image inconclusive; PDF download
 valid; disguised executable rejected.
 
-## 10.5 What could not be tested here
+## 10.5 Manual check in a real browser (Chrome, 13 December 2026)
 
-- The Playwright browser suite is written but no browser could be launched on the development
-  machine; it should be run on another machine.
+The running site was clicked through in Google Chrome: home page, a scam example scanned to a full
+report, the report added to a new investigation case, the complaint draft, the safety, intelligence,
+developers, FAQ and share pages, and the home, report and case pages at phone width (390 pixels).
+All worked. The check also found mistakes that the automated tests had missed, all now fixed: the
+fraud model's words were labelled "towards spam", the home page showed an old rule count, case
+titles were cut off on phones, and the summary for an infected file mentioned a link. A new test now
+compares the home-page numbers with the code. Not clicked through: PDF download, admin console,
+sign-in and file upload (these are covered by automated or smoke tests).
+
+## 10.6 What could not be tested here
+
+- The automated Playwright suite is written but has not been run: it could not launch a browser on
+  the development machine.
 - Docker images have not been built locally (Docker is not installed on the development machine).
 - "Share to Detecto" has not been tried on a real Android phone, and the extension has not been
   loaded into a real browser.

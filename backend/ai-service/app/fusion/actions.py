@@ -211,14 +211,14 @@ def template_summary(fusion: Any, limitations: list[str], scope: str = "") -> st
     v = fusion.verdict
     cat = label(fusion.category["primary"])
     secondary = [label(c) for c in fusion.category.get("secondary", [])[:2]]
-    sec_txt = f" (secondary signals: {', '.join(secondary)})" if secondary else ""
+    sec_txt = f"; also signs of: {', '.join(secondary)}" if secondary else ""
     titles = [f["title"].lower() for f in fusion.findings[:4]]
     joined = "; ".join(titles)
-    ext = (
-        " Independent threat-intelligence sources list at least one link in it."
-        if fusion.external_evidence_strength == "strong"
-        else ""
-    )
+    ext = ""
+    if any(f["title"] == "Known malware detected" for f in fusion.findings):
+        ext = " The antivirus engine recognised a file as known malware."
+    elif fusion.external_evidence_strength == "strong":
+        ext = " Independent threat-intelligence sources list at least one link in it."
     scope_note = f" Detecto {scope}." if scope else ""
     if v == "inconclusive":
         return (

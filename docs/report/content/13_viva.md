@@ -53,7 +53,7 @@ From the file's first bytes (magic bytes), not its name. A program renamed `invo
 recognised and rejected.
 
 **Q12. What are the rules and why use them when you have ML?**
-39 hand-written patterns for known scam techniques. They are exact, fast and explainable, catch
+{{RULE_COUNT}} hand-written patterns for known scam techniques. They are exact, fast and explainable, catch
 Indian-specific patterns that public datasets lack, and work even when the model is unsure.
 
 **Q13. How do you avoid flagging genuine bank messages that say "never share your OTP"?**
@@ -71,7 +71,7 @@ DNS, RDAP registration date and TLS. (Section 5.5.)
 
 **Q16. What is a look-alike domain? How do you detect it?**
 A domain that imitates a brand (`paypa1.com`, `sbi-kyc-update.co`, letters from other alphabets). We
-normalise confusable characters, split the domain into words and measure edit distance to 28 brand
+normalise confusable characters, split the domain into words and measure edit distance to {{BRAND_COUNT}} brand
 names.
 
 **Q17. Is a new domain proof of fraud?**

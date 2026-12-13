@@ -34,16 +34,28 @@ def icon_hashes(domain: str) -> tuple[list[str], str | None]:
     return hashes, None if hashes else (page.error or "no bitmap icon found")
 
 
+SAME_ICON = {"googlepay": "google"}  # shares its owner's icon, so it adds no information
+
+
 def main() -> None:
+    previous: dict[str, dict[str, list[str]]] = (
+        json.loads(fav.REFS_PATH.read_text(encoding="utf-8"))["brands"]
+        if fav.REFS_PATH.exists()
+        else {}
+    )
     out: dict[str, dict[str, object]] = {}
     skipped: dict[str, str] = {}
     for brand, domains in sorted(BRANDS.items()):
+        if brand in SAME_ICON:
+            continue
         all_hashes: list[str] = []
         for domain in sorted(domains):
             hashes, err = icon_hashes(domain)
             all_hashes += [h for h in hashes if h not in all_hashes]
             if err and not hashes:
                 skipped[domain] = err
+        if not all_hashes:  # a timeout today must not erase a known icon
+            all_hashes = list(previous.get(brand, {}).get("hashes", []))
         if all_hashes:
             out[brand] = {"hashes": all_hashes}
         print(f"{brand:12} {len(all_hashes)} hash(es)")

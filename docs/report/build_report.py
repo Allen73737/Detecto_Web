@@ -80,6 +80,21 @@ def live_data() -> dict[str, Any]:
     return data
 
 
+def _counts() -> dict[str, str]:
+    """Rule and brand counts, read from the running code so the report cannot go stale."""
+    sys.path.insert(0, str(AI))
+    from app.modules.rules import RULES, RULESET_VERSION
+    from app.modules.url_features import BRANDS
+
+    icons = _json(AI / "data" / "favicon_refs.json") or {"brands": {}}
+    return {
+        "RULE_COUNT": str(len(RULES)),
+        "RULE_VERSION": RULESET_VERSION,
+        "BRAND_COUNT": str(len(BRANDS)),
+        "ICON_BRANDS": str(len(icons["brands"])),
+    }
+
+
 def _collect(reports: Path) -> dict[str, Any]:
     return {
         "spam": _json(AI / "models" / "text_model_meta.json"),
@@ -87,6 +102,7 @@ def _collect(reports: Path) -> dict[str, Any]:
         "selection": _json(reports / "fraud_selection.json"),
         "baseline": _json(reports / "fraud_baseline.json"),
         "shipped": _json(reports / "fraud_model_meta.json"),
+        "counts": _counts(),
         "tests": {
             "AI service (pytest)": _count(r"^def test_", AI / "tests", "test_*.py"),
             "Gateway (Vitest)": _count(r"^\s*it\(", ROOT / "backend/gateway/src/tests", "*.ts"),
@@ -110,6 +126,8 @@ def placeholder(name: str, data: dict[str, Any]) -> list[list[str]] | str:
     sel, spam = data["selection"], data["spam"]
     if name == "DATE":
         return date.today().strftime("%d %B %Y")
+    if name in ("RULE_COUNT", "RULE_VERSION", "BRAND_COUNT", "ICON_BRANDS"):
+        return data["counts"][name]
     if name == "COMMIT":
         return f"{data['commit']}, {data['commits']} commits"
     if name == "TEST_TABLE":
@@ -359,6 +377,9 @@ def render(doc: Any, md: str, data: dict[str, Any]) -> None:
         value = placeholder(m.group(1), data)
         return value if isinstance(value, str) else m.group(0)
 
+    lines = [
+        re.sub(r"\{\{(RULE_COUNT|RULE_VERSION|BRAND_COUNT|ICON_BRANDS)\}\}", inline_value, x) for x in lines
+    ]
     while i < len(lines):
         line = lines[i].rstrip()
         if "{{" in line and not re.fullmatch(r"\{\{\w+\}\}", line.strip()):

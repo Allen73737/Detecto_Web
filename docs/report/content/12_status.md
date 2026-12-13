@@ -11,7 +11,7 @@ but could not be run in the development environment; the reason is given.
 | Scanner for text, links, screenshots, QR, PDF, DOCX, EML, ZIP; paste screenshots | Done |
 | Recognition by magic bytes; upload limits; zip-bomb protection | Done |
 | Personal-data masking before storage | Done |
-| Rule layer, 39 rules including 11 Indian rules and Hinglish | Done |
+| Rule layer, {{RULE_COUNT}} rules including Indian scams and Hinglish | Done |
 | Spam model (TF-IDF + logistic regression, calibrated) | Done |
 | Fraud model with calibrated fraud probability; DistilBERT trained and compared | Done |
 | Separate Indian test set with brand-held-out adverts | Done (one labeller) |
@@ -36,7 +36,7 @@ but could not be run in the development environment; the reason is given.
 
 | Item | Why not verified | How to verify |
 |---|---|---|
-| Playwright browser tests | No browser could be launched on the development machine | `cd frontend && npm run e2e` on another machine |
+| Automated Playwright tests | Could not launch a browser on the development machine (a manual Chrome check was done, Section 10.5) | `cd frontend && npm run e2e` on another machine |
 | Docker images and Compose | Docker is not installed on the development machine | `docker compose up --build` |
 | Deployment | Needs free accounts that only the student can create | Follow Section 11.4 |
 | "Share to Detecto" on a phone | Needs the deployed HTTPS site and an Android phone | Install the app, share a message to it |
