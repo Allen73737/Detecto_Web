@@ -58,8 +58,8 @@ Source of truth: `backend/ai-service/app/schemas/report.py`. Generated mirrors:
 `backend/ai-service/contract/report.schema.json` (`python scripts/gen_contract.py --check` in CI).
 
 Key fields: `verdict` (low…critical | inconclusive), `riskScore` (0–100 heuristic, **not a
-probability**), `modelConfidence`, `fraudProbability` (null unless calibrated — currently always
-null), `externalEvidenceStrength`, `category`, `executiveSummary`, `findings[]`, `evidence[]` (each
+probability**), `modelConfidence`, `fraudProbability` (calibrated estimate for short messages from the fraud model; null for
+links, images without text and long documents), `externalEvidenceStrength`, `category`, `executiveSummary`, `findings[]`, `evidence[]` (each
 with `kind`: verified_external | model_inference | rule_match, source, timestamp, confidence),
 `explanations` (highlighted spans, feature and modality contributions), `technical`,
 `limitations[]`, `recommendedActions[]`, `externalTransmissions[]`, `entities[]`, `inputs[]`

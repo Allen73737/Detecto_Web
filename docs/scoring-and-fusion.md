@@ -7,7 +7,7 @@ Implemented in `backend/ai-service/app/fusion/engine.py` (version `fusion-1.0.0`
 |---|---|---|---|
 | `riskScore` | 0–100 or null | Heuristic severity from fusing all signals. **Not a probability.** | Fusion |
 | `modelConfidence` | 0–1 or null | How sure the text classifier is of its own prediction: max(p, 1−p) | Text classifier |
-| `fraudProbability` | 0–1 or null | Calibrated probability of fraud. **Always null today**: no model is calibrated on fraud outcomes. | — |
+| `fraudProbability` | 0–1 or null | Calibrated probability that a short message is fraud, from its wording only. Null for links, images without text, long documents and unsupported scripts. Never derived from the risk score. | Fraud model (`app/modules/fraud_model.py`) |
 | `externalEvidenceStrength` | none/weak/moderate/strong | Independent external evidence | Feed listings, blacklist, RDAP, key-gated sources |
 
 A 90/100 risk score does **not** mean a 90% chance of fraud. The report UI and PDF say this.

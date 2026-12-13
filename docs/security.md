@@ -37,4 +37,5 @@
 - The 1.5 GB memory limit for parsers applies only on Linux (Windows has no `RLIMIT_AS`).
 - JWTs cannot be revoked before expiry (disabling a user blocks new requests, because the user is
   re-checked on each request).
-- ClamAV is not integrated.
+- ClamAV is optional (it needs about 1.5 GB of RAM). When it is not connected, every report says
+  that files were not scanned for viruses; a failed scan is never treated as clean.

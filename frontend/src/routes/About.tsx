@@ -46,12 +46,14 @@ export function About() {
             reported as “could not analyze”.
           </li>
           <li>
-            The risk score is a heuristic, not a probability. Fraud probability is left empty
-            because no model here is calibrated on real fraud outcomes.
+            The risk score is a heuristic, not a probability. The fraud probability is a separate,
+            calibrated estimate from the wording of short messages only; links and files are
+            judged by other checks.
           </li>
           <li>
-            The text model was trained on a public English SMS spam dataset; its performance on
-            other languages and regional scams has not been measured.
+            The fraud model was trained on public SMS with fraud labels plus synthetic Indian
+            examples. It was tested on a separate set of Indian messages, where it makes more
+            mistakes than on its own test data; rules and link checks cover the gaps.
           </li>
           <li>Detecto does not do deepfake detection, voice analysis or language detection.</li>
         </ul>

@@ -2,7 +2,7 @@
 
 Honest status of every feature. **Completed** = built, covered by automated tests, and run.
 **Built, unverified** = code exists but could not be run on the development machine (reason given).
-Last updated: 2026-11-29.
+Last updated: 2026-12-13.
 
 Development machine for every measurement below: Intel Core i3-1115G4 (2 cores / 4 threads),
 7.7 GB RAM, Windows 11, no GPU, no Docker.
@@ -172,13 +172,30 @@ Render/Vercel/Cloudflare configs, demo script and samples. Numbers: `docs/testin
     every 400 ms (was 700 ms), route chunks preload on idle, nav hover/focus and on submit (skipped
     on data-saver / 2G), queries stay fresh for 30 s, and an unused italic font file set was dropped.
 
+### Fraud probability, antivirus and more threat intelligence (Dec 2026)
+- **Calibrated fraud model**: fraud vs. not fraud (adverts are not fraud), trained on real SMS with
+  smishing labels (CC BY 4.0) plus audited synthetic Indian scams and 165 real Indian adverts; masked
+  text; near-duplicate-grouped 70/15/15 split; TF-IDF logistic regression, two fine-tuned DistilBERT
+  models (int8 ONNX, trained on GitHub Actions) and an equal-weight ensemble compared by a rule fixed
+  in advance (validation PR-AUC); Platt calibration; tested once on the held-out split and on a
+  separate hand-labelled Indian set with seen/unseen brands. `fraudProbability` is now filled for
+  short messages (4-120 words, Latin or Devanagari script) and null otherwise. Occlusion
+  explanations. Results: `backend/ai-service/training/reports/` and Chapter 6 of the project report.
+  The Indian set was labelled in one AI-assisted pass, not double-checked.
+- **ClamAV antivirus** over clamd INSTREAM; infected files are never opened (risk floor 95); a
+  missing or failed scan is a limitation, never clean. CI runs it against a real ClamAV container
+  with the EICAR test file.
+- **Phishing.Database** (MIT, no key): about 500,000 active phishing domains stored as 8-byte hashes;
+  a match is strong but not proof (floor 65); official brand and shared-hosting domains are ignored.
+- **MIT licence**, dataset credits, and a full project report (DOCX + PDF) in `docs/report/`,
+  regenerated from the measured result files after every change.
+
 ## Not verified on this machine (honest gaps)
 - **Playwright end-to-end suite** (`frontend/e2e/`): written, but every browser (installed Chrome,
   Edge, and Playwright's bundled Chromium) timed out at launch in this environment. Run it on your
   machine: start the AI service + gateway, then `cd frontend && npm run e2e`. The same five flows
   were exercised against the real stack by `scripts/e2e-smoke.mjs` (all passed).
 - **Docker / docker-compose**: Docker is not installed here; images have never been built.
-- **GitHub Actions**: no remote repository yet; CI has never run.
 - **Deployment**: nothing is deployed (needs free accounts on Render/Vercel/Atlas).
 - **URLhaus**: since 21 Oct 2026 its exports need a free abuse.ch Auth-Key; the feed is off until
   `DETECTO_ABUSECH_AUTH_KEY` and `DETECTO_URLHAUS_EXPORT_URL` are set.
@@ -193,10 +210,9 @@ Render/Vercel/Cloudflare configs, demo script and samples. Numbers: `docs/testin
   process, 4 scan threads, 2-core CPU).
 
 ## Planned (not built)
-Fine-tuned DistilBERT text model; calibrated fraud-probability model (needs labelled fraud
-outcomes); per-organisation data partitioning beyond shared cases; email-address
+Per-organisation data partitioning beyond shared cases; email-address
 breach lookup (HIBP's email API needs a paid key); Safari extension; Redis-backed shared rate
-limits for multi-instance deployments; ClamAV.
+limits for multi-instance deployments.
 
 ## Out of scope (will not be built)
 Deepfake detection, voice-scam detection, language detection, phishing simulator, security quiz.

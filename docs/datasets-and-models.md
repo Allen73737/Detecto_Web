@@ -33,13 +33,25 @@ Selection rule, fixed before training: highest validation PR-AUC, preferring a l
 PR-AUC **0.979**, ROC-AUC 0.993, Brier 0.0105, ECE 0.0072. Confusion matrix at 0.5:
 TN 677, FP 1, FN 8, TP 88. Latency ≈ 6 ms/message on the i3-1115G4.
 
-**Not evaluated**: fine-tuned DistilBERT (needs PyTorch + GPU-scale compute; planned) and XGBoost
-(sklearn gradient boosting used as the boosted-tree baseline instead).
+XGBoost was not evaluated (sklearn gradient boosting is the boosted-tree baseline). Fine-tuned
+DistilBERT was evaluated for the **fraud** model below.
 
 **Calibration and the four quantities**: scores are Platt-calibrated on the validation split, so the
 model's *confidence* is meaningful on SMS-spam-like data. Because the label is spam, not fraud,
-Detecto reports it only as `modelConfidence` and a model-inference signal; `fraudProbability` stays
-`null`.
+this spam model gives no fraud probability. When the fraud model is installed, the spam score is
+only a weak "bulk message" hint and its word contributions are still shown as highlights.
+
+## Fraud model (calibrated fraud probability)
+Label: fraud (smishing / scam) vs. everything else; honest adverts are **not** fraud. Data: the SMS
+Phishing Dataset (Mishra & Soni 2022, CC BY 4.0, real SMS), an audited synthetic Indian scam set
+(CC BY 4.0) and 165 real Indian adverts from four brands (Apache-2.0); see
+`training/datasets/README.md`. Text is masked exactly as the service masks it; near-duplicates are
+grouped so they never cross splits (70/15/15). Candidates: TF-IDF (word + character) logistic
+regression, fine-tuned DistilBERT (English and multilingual, int8 ONNX) and their ensemble, all
+Platt-calibrated; the winner is chosen by validation PR-AUC (fixed in advance). A separate,
+hand-labelled Indian set (`training/eval/`) is used for testing only. Training of the transformers
+runs on GitHub Actions (`train-fraud-model.yml`); results are in `training/reports/` and the full
+write-up is Chapter 6 of the project report (`docs/report/`).
 
 ## Rule layer
 39 hand-written rules (`app/modules/rules.py`, version `rules-1.1.0`) covering urgency, account
