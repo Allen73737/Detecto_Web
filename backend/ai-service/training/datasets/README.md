@@ -35,3 +35,10 @@ reviewed by a second person, so scores measured on them are optimistic.
 | [Phishing Email Curated Datasets](https://doi.org/10.5281/zenodo.8339691) (Champa, Rabbi & Zibran, 2024) | Email model | CC BY 4.0 |
 | [EMSCAD fake job postings](https://huggingface.co/datasets/victor/real-or-fake-fake-jobposting-prediction) (University of the Aegean) | Job-advert model | CC0 |
 | [Phishing.Database](https://github.com/Phishing-Database/Phishing.Database) | Testing the link model on current phishing links | MIT |
+
+## Honest-link dataset made for this project
+`honest_urls.csv`: genuine pages of 148 reputable sites (banks, government, shops, universities,
+news), about two thirds of them login, account or payment pages. Collected by `build_honest_urls.py`
+from the open [Common Crawl](https://commoncrawl.org/terms-of-use) index (CC-MAIN-2026-43). Addresses
+only, no page content; links with email addresses, long queries or session IDs were left out. It
+exists because the first link model flagged 39% of genuine bank and government pages.

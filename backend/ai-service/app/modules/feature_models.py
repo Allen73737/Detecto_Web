@@ -68,14 +68,14 @@ def email_text(subject: str, body: str) -> str:
     t = f"{subject} \n {body}"[: MAX_EMAIL_CHARS * 2].lower()
     t = _ADDRESS.sub(" emailaddr ", _URL.sub(" weblink ", t))
     t = re.sub(r"<[^>]{1,300}>", " ", t)
-    t = re.sub(r"\d+", "0", t)
+    t = re.sub(r"[\d\u2022]+", "0", t)  # real digits, or digits masked by redaction
     return re.sub(r"\s+", " ", t).strip()[:MAX_EMAIL_CHARS]
 
 
 def job_text(text: str) -> str:
     t = re.sub(r"#?(?:url|email|phone)_[0-9a-f]+#?", " ", text.lower())
     t = _ADDRESS.sub(" emailaddr ", _URL.sub(" weblink ", t))
-    return re.sub(r"\s+", " ", re.sub(r"\d+", "0", t)).strip()[:8000]
+    return re.sub(r"\s+", " ", re.sub(r"[\d\u2022]+", "0", t)).strip()[:8000]
 
 
 _JOB_WORDS = re.compile(

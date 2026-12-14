@@ -50,11 +50,13 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     if settings.feeds_enabled and settings.network_lookups:
         start_feed_refresher(settings.feeds_dir, settings.feeds_refresh_hours)
     get_runner().warmup()
+    from app.modules.feature_models import load_feature_models
     from app.modules.fraud_model import load_fraud_model
     from app.modules.text_model import load_text_model
 
     load_text_model(settings.models_dir)
     load_fraud_model(settings.models_dir)
+    load_feature_models(settings.models_dir)
     if not settings.internal_token:
         logger.warning("DETECTO_INTERNAL_TOKEN is not set; internal API is unauthenticated")
     yield

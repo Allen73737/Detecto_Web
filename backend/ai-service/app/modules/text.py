@@ -4,6 +4,7 @@ import re
 
 from app.core.context import AnalysisContext, Signal, Span
 from app.modules import fraud_model as fm
+from app.modules.feature_models import job_text, load_feature_models, looks_like_job
 from app.modules.rules import RULESET_VERSION, run_rules
 from app.modules.text_model import load_text_model
 from app.modules.url_features import BRANDS
@@ -187,6 +188,54 @@ def analyze_text(ctx: AnalysisContext, input_id: str, text: str, modality: str =
 
     fraud_p = _fraud_model(ctx, input_id, text, modality)
     _spam_model(ctx, input_id, text, modality, fraud_p)
+    _job_model(ctx, input_id, text, modality)
+
+
+def _scam_type(ctx: AnalysisContext, input_id: str, text: str) -> dict[str, float]:
+    """Category votes for a message the fraud model flagged: the likeliest scam types."""
+    model = load_feature_models(ctx.settings.models_dir).get("scam_type")
+    if model is None:
+        return {"communication.phishing": 0.6}
+    ranked = model.ranked(re.sub(r"\s+", " ", text).strip())[:3]
+    ctx.model_versions["scam_type_model"] = model.version
+    ctx.output(
+        "text.scam_type",
+        input_id,
+        {"ranked": [[c, round(p, 3)] for c, p in ranked], "version": model.version},
+    )
+    return {c: round(p, 3) for c, p in ranked if p >= 0.1} or {"communication.phishing": 0.6}
+
+
+def _job_model(ctx: AnalysisContext, input_id: str, text: str, modality: str) -> None:
+    """Fake-job model, for full job adverts and offer letters only (it was trained on those)."""
+    model = load_feature_models(ctx.settings.models_dir).get("jobs")
+    if model is None or fm.word_count(text) < 60 or not looks_like_job(text):
+        return
+    p = model.probability(job_text(text))
+    ctx.model_versions["job_model"] = model.version
+    ctx.output("text.job_model", input_id, {"probability": round(p, 4), "version": model.version})
+    if p < 0.5:
+        ctx.limit(
+            "The job-advert model did not recognise a known fake-job pattern. It misses about half "
+            "of fake adverts, so this is not a sign that the job is genuine."
+        )
+        return
+    ctx.add_signal(
+        Signal(
+            module="text.job_model",
+            kind="model_inference",
+            group=f"text.job_model:{input_id}",
+            title="Job advert resembles known fake job adverts",
+            reason=f"The job model gives this text a {p:.0%} likelihood of being a fake advert.",
+            source=f"Detecto job model {model.version}",
+            strength=0.35,
+            confidence=p,
+            severity="medium",
+            modality=modality,
+            input_id=input_id,
+            categories={"recruitment.job_offer": 1.0},
+        )
+    )
 
 
 def _fraud_model(ctx: AnalysisContext, input_id: str, text: str, modality: str) -> float | None:
@@ -272,7 +321,7 @@ def _fraud_model(ctx: AnalysisContext, input_id: str, text: str, modality: str) 
                 severity="high" if p >= 0.85 else "medium",
                 modality=modality,
                 input_id=input_id,
-                categories={"communication.phishing": 0.6},
+                categories=_scam_type(ctx, input_id, best),
             )
         )
     return p

@@ -15,6 +15,7 @@ from app.investigation.agent import investigate
 from app.jobs import jobs
 from app.modules import antivirus
 from app.modules.domain import domain_intel
+from app.modules.feature_models import load_feature_models
 from app.modules.fraud_model import load_fraud_model
 from app.modules.rules import RULES, RULESET_VERSION
 from app.modules.text_model import load_text_model
@@ -187,6 +188,7 @@ def models(settings: Auth) -> dict[str, Any]:
     fraud = load_fraud_model(settings.models_dir)
     return {
         "fraudModel": fraud.meta if fraud else None,
+        "featureModels": {k: m.meta for k, m in load_feature_models(settings.models_dir).items()},
         "textClassifier": model.meta if model else None,
         "rules": {
             "version": RULESET_VERSION,

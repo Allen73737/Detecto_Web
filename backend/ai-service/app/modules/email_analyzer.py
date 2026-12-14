@@ -9,9 +9,10 @@ from typing import Any
 import httpx
 
 from app.core.context import AnalysisContext, Signal
+from app.modules.feature_models import email_text, load_feature_models
 from app.modules.url_features import BRANDS
 from app.recognition.entities import registered_domain
-from app.security.redaction import redact_value
+from app.security.redaction import redact, redact_value
 
 AUTH_RE = re.compile(
     r"\b(spf|dkim|dmarc)=(pass|fail|softfail|neutral|none|temperror|permerror|"
@@ -69,8 +70,40 @@ def _sig(
     )
 
 
+def _email_model(ctx: AnalysisContext, input_id: str, subject: str, body: str) -> None:
+    """Machine-learning opinion on the wording of the whole email."""
+    model = load_feature_models(ctx.settings.models_dir).get("email")
+    if model is None or len(body.split()) < 15:
+        return
+    text = email_text(subject, redact(body).text)
+    p = model.probability(text)
+    ctx.model_versions["email_model"] = model.version
+    ctx.output("email.model", input_id, {"probability": round(p, 4), "version": model.version})
+    if p < 0.5:
+        return
+    words = ", ".join(f"'{w}'" for w in model.top_words(text))
+    ctx.add_signal(
+        Signal(
+            module="email.model",
+            kind="model_inference",
+            group=f"email.model:{input_id}",
+            title="Email is worded like known phishing emails",
+            reason=f"The email model gives this wording a {p:.0%} likelihood of phishing or "
+            f"advance-fee fraud. Most telling words: {words}.",
+            source=f"Detecto email model {model.version}",
+            strength=min(0.5, (p - 0.5) * 1.0),
+            confidence=p,
+            severity="high" if p >= 0.9 else "medium",
+            modality="email",
+            input_id=input_id,
+            categories={"communication.phishing": 1.0},
+        )
+    )
+
+
 def analyze_email(ctx: AnalysisContext, input_id: str, ex: dict[str, Any]) -> None:
     hdr = ex.get("headers", {})
+    _email_model(ctx, input_id, str(hdr.get("Subject", "")), str(ex.get("body", "")))
     from_name, from_addr = parseaddr(hdr.get("From", ""))
     from_dom = _domain(hdr.get("From", ""))
     reply_dom = _domain(hdr.get("Reply-To", ""))

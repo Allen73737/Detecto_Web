@@ -13,6 +13,7 @@ from app.modules import favicon as fav
 from app.modules import threat_intel as ti
 from app.modules.domain import DomainIntel, domain_intel
 from app.modules.extractors import html_to_text
+from app.modules.feature_models import load_feature_models
 from app.modules.rules import RULESET_VERSION, run_rules
 from app.modules.url_features import BRANDS, UrlFeatures, url_features
 from app.recognition.entities import registered_domain
@@ -506,6 +507,41 @@ def _favicon_checks(
     return out
 
 
+# Only organisations verified by a registry can get these, so the model is not asked about them.
+RESTRICTED_SUFFIXES = (".gov.in", ".nic.in", ".bank.in", ".gov", ".ac.in")
+
+
+def _link_model(
+    ctx: AnalysisContext, f: UrlFeatures, input_id: str, modality: str
+) -> dict[str, Any]:
+    """Machine-learning opinion on how the link is written (no network access)."""
+    model = load_feature_models(ctx.settings.models_dir).get("url")
+    if model is None:
+        return {"available": False}
+    if fav.official_brand(f.host) or f.host.endswith(RESTRICTED_SUFFIXES):
+        return {"skipped": "official or registry-restricted domain"}
+    p = model.probability(f.normalized)
+    ctx.model_versions["link_model"] = model.version
+    warn_at = float(model.meta["warn_at"])
+    if p >= warn_at:
+        _sig(
+            ctx,
+            input_id,
+            modality,
+            f"url.model:{f.host}",
+            "Link is built like known phishing links",
+            f"The link model gives '{f.host}' a {p:.0%} phishing likelihood from the way the link is "
+            "written (words, length, symbols). It has not looked at the page itself.",
+            0.35,
+            "medium",
+            kind="model_inference",
+            source=f"Detecto link model {model.version}",
+            categories={"other.fake_website": 0.8},
+            confidence=p,
+        )
+    return {"probability": round(p, 4), "warnAt": warn_at, "version": model.version}
+
+
 def analyze_url(
     ctx: AnalysisContext, url: str, input_id: str, modality: str = "url", depth: int = 0
 ) -> None:
@@ -520,6 +556,7 @@ def analyze_url(
     lexical_signals(ctx, f, input_id, modality)
     _intel(ctx, f.normalized, f.host, input_id, modality)
     out: dict[str, Any] = {"features": asdict(f)}
+    out["model"] = _link_model(ctx, f, input_id, modality)
 
     s = ctx.settings
     if not s.network_lookups:

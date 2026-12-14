@@ -118,6 +118,42 @@ def word_model(vocabulary: list[str] | None = None, c: float = 5.0) -> Any:
 # ------------------------------------------------------------------------------------- links
 
 
+def site_of(url: str) -> str:
+    return registered_domain(fm.url_text(url).split("/")[0].split(":")[0])
+
+
+def current_phishing(exclude: set[str], count: int) -> list[str]:
+    """Current phishing links from Phishing.Database, at most one per website."""
+    raw = fetch(
+        "https://raw.githubusercontent.com/Phishing-Database/Phishing.Database/master/"
+        "phishing-links-ACTIVE.txt"
+    ).decode("utf-8", "replace")
+    pool = [
+        ln.strip()
+        for ln in raw.splitlines()
+        if ln.startswith("http") and "@" not in ln and len(ln) < 400
+    ]
+    random.Random(SEED).shuffle(pool)  # noqa: S311
+    out, used = [], set(exclude)
+    for u in pool:
+        d = site_of(u)
+        if d not in used:
+            used.add(d)
+            out.append(u)
+        if len(out) == count:
+            break
+    return out
+
+
+def warn_threshold(y: np.ndarray, p: np.ndarray, precision: float = 0.97) -> float:
+    """Lowest probability at which warnings on the validation split are right 97% of the time."""
+    for t in np.arange(0.5, 0.99, 0.01):
+        hit = p >= t
+        if hit.any() and y[hit].mean() >= precision:
+            return round(float(t), 2)
+    return 0.99
+
+
 def train_url() -> tuple[Any, dict[str, Any]]:
     import pandas as pd
 
@@ -131,6 +167,16 @@ def train_url() -> tuple[Any, dict[str, Any]]:
     rows = {
         u: int(s == "phishing") for f in frames for u, s in zip(f["url"], f["status"], strict=True)
     }
+    # Version 1 flagged 39% of genuine bank and government pages: the public data has almost no
+    # honest login pages. Version 2 adds real ones (training/build_honest_urls.py) and the same
+    # number of current phishing links, one per website. Test websites stay separate.
+    with (DATASETS / "honest_urls.csv").open(encoding="utf-8") as fh:
+        honest = [r["url"] for r in csv.DictReader(fh)]
+    rows |= dict.fromkeys(honest, 0)
+    taken = {site_of(u) for u in rows}
+    current = current_phishing(taken, len(honest) + 3000)
+    recent, extra = current[:3000], current[3000:]
+    rows |= dict.fromkeys(extra, 1)
     urls = sorted(rows)
     y = np.array([rows[u] for u in urls])
     domains = [registered_domain(fm.url_text(u).split("/")[0].split(":")[0]) for u in urls]
@@ -172,31 +218,24 @@ def train_url() -> tuple[Any, dict[str, Any]]:
         for ln in (EVAL / "official_urls.txt").read_text(encoding="utf-8").splitlines()
         if ln.startswith("http")
     ]
-    recent_raw = fetch(
-        "https://raw.githubusercontent.com/Phishing-Database/Phishing.Database/master/"
-        "phishing-links-ACTIVE.txt"
-    ).decode("utf-8", "replace")
-    seen = set(domains)
-    pool = [
-        ln.strip()
-        for ln in recent_raw.splitlines()
-        if ln.startswith("http") and "@" not in ln and len(ln) < 400
-    ]
-    random.Random(SEED).shuffle(pool)  # noqa: S311
-    recent, used = [], set()
-    for u in pool:  # one link per unseen website
-        d = registered_domain(fm.url_text(u).split("/")[0].split(":")[0])
-        if d not in seen and d not in used:
-            used.add(d)
-            recent.append(u)
-        if len(recent) == 3000:
-            break
+    p_val = p_of([urls[i] for i in sp["validation"]])
+    warn = warn_threshold(y[sp["validation"]], p_val)
+
+    def warned(p: np.ndarray) -> dict[str, Any]:
+        return {
+            "n": len(p),
+            "flagged": int((p >= warn).sum()),
+            "rate": round(float((p >= warn).mean()), 4),
+        }
+
     off_p = p_of(official)
     return parts, {
-        "version": "url-1.0.0",
+        "version": "url-2.0.0",
+        "warn_at": warn,
         "model": best,
         "label": "phishing link vs. honest link",
-        "data": "Web page phishing detection (Hannousse & Yahiouche), CC BY 4.0",
+        "data": "Web page phishing detection (Hannousse & Yahiouche, CC BY 4.0) + honest pages from "
+        "Common Crawl + current links from Phishing.Database (MIT)",
         "n": len(urls),
         "splits": splits_info(sp, y),
         "calibration": cal,
@@ -204,10 +243,13 @@ def train_url() -> tuple[Any, dict[str, Any]]:
         "validation": results[best]["validation"],
         "test": results[best]["test"],
         "unseen": {
-            "current phishing links from Phishing.Database caught": flagged(p_of(recent)),
-            "official Indian and well-known addresses wrongly flagged": flagged(off_p),
+            "current phishing links from Phishing.Database caught": warned(p_of(recent)),
+            "official Indian and well-known addresses wrongly flagged": warned(off_p),
+            "honest public-dataset test links wrongly flagged": warned(
+                p_of([urls[i] for i in sp["test"] if y[i] == 0])
+            ),
         },
-        "official_flagged": [u for u, p in zip(official, off_p, strict=True) if p >= 0.5],
+        "official_flagged": [u for u, p in zip(official, off_p, strict=True) if p >= warn],
     }
 
 
