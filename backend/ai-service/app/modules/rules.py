@@ -480,8 +480,8 @@ RULES: list[Rule] = [
         "Accounts used this way are frozen and the holder can face criminal charges.",
         _r(
             r"\b(rent|sell|lend|give|provide)\b.{0,25}\b(your )?(bank account|savings account|"
-            r"current account|upi id|sim card|atm card)\b.{0,50}\b(earn|commission|per month|"
-            r"monthly|₹|rs\.?|income)\b|\baccount (on|for) rent\b"
+            r"current account|upi id|sim card|atm card)\b.{0,50}\b(earn|commission|(?:per|every|each|a) "
+            r"(?:month|week|day)|monthly|weekly|₹|rs\.?|income)\b|\baccount (on|for) rent\b"
         ),
         0.5,
         {"financial.money_mule": 1.0},

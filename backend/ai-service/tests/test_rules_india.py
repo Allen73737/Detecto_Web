@@ -29,6 +29,7 @@ def ids(text: str) -> set[str]:
         ("sextortion", "I have recorded your video call. Pay or it goes viral to your contacts"),
         ("sextortion", "Your morphed photos will be sent to your family"),
         ("money_mule", "Rent your bank account to us and earn Rs 15,000 per month commission"),
+        ("money_mule", "Rent your bank account to us and get 20000 every month"),
         ("insurance_bonus", "Your LIC policy bonus of Rs 2.4 lakh is pending, pay GST first"),
         ("hinglish_threat", "Aapka account band ho jayega aaj raat tak, turant KYC karein"),
         ("hinglish_threat", "Bijli connection kat diya jayega, is number par call karein"),

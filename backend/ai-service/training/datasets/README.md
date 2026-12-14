@@ -28,6 +28,10 @@ marketplace, money mule and crypto. Written by an AI assistant (Claude) for Dete
 released with the project (MIT). They are **invented examples, not real messages**, and have not been
 reviewed by a second person, so scores measured on them are optimistic.
 
+`honest_lookalikes_authored.txt`: 100 honest messages on the same ten topics (a real UPI receipt, a real
+technician visit...), written the same way, so the fraud model learns the difference between a scam and
+a topic.
+
 ## Downloaded at training time (not stored here)
 | Data | Use | Licence |
 |---|---|---|

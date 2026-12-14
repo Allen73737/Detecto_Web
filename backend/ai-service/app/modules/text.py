@@ -191,6 +191,13 @@ def analyze_text(ctx: AnalysisContext, input_id: str, text: str, modality: str =
     _job_model(ctx, input_id, text, modality)
 
 
+def _job_category(ctx: AnalysisContext, input_id: str) -> str:
+    """The models know only "job scam"; if a rule saw a fee being asked, use that exact type."""
+    fee = "recruitment.training_fee"
+    asked = any(s.input_id == input_id and s.categories.get(fee, 0) >= 1 for s in ctx.signals)
+    return fee if asked else "recruitment.job_offer"
+
+
 def _scam_type(ctx: AnalysisContext, input_id: str, text: str) -> dict[str, float]:
     """Category votes for a message the fraud model flagged: the likeliest scam types."""
     model = load_feature_models(ctx.settings.models_dir).get("scam_type")
@@ -203,7 +210,11 @@ def _scam_type(ctx: AnalysisContext, input_id: str, text: str) -> dict[str, floa
         input_id,
         {"ranked": [[c, round(p, 3)] for c, p in ranked], "version": model.version},
     )
-    return {c: round(p, 3) for c, p in ranked if p >= 0.1} or {"communication.phishing": 0.6}
+    votes = {c: round(p, 3) for c, p in ranked if p >= 0.1}
+    if "recruitment.job_offer" in votes:
+        share = votes.pop("recruitment.job_offer")
+        votes[_job_category(ctx, input_id)] = share
+    return votes or {"communication.phishing": 0.6}
 
 
 def _job_model(ctx: AnalysisContext, input_id: str, text: str, modality: str) -> None:
@@ -233,7 +244,7 @@ def _job_model(ctx: AnalysisContext, input_id: str, text: str, modality: str) ->
             severity="medium",
             modality=modality,
             input_id=input_id,
-            categories={"recruitment.job_offer": 1.0},
+            categories={_job_category(ctx, input_id): 1.0},
         )
     )
 

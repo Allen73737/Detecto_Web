@@ -35,10 +35,10 @@ REPORTS = ROOT / "training" / "reports"
 SEED = 42
 MAX_TOKENS = 128
 THRESHOLD = 0.5
-BASELINE_VERSION = "fraud-lr-1.0.0"
+BASELINE_VERSION = "fraud-lr-1.1.0"
 TRANSFORMERS = {
-    "distilbert": ("distilbert-base-uncased", "fraud-distilbert-1.0.0"),
-    "distilmbert": ("distilbert-base-multilingual-cased", "fraud-distilmbert-1.0.0"),
+    "distilbert": ("distilbert-base-uncased", "fraud-distilbert-1.1.0"),
+    "distilmbert": ("distilbert-base-multilingual-cased", "fraud-distilmbert-1.1.0"),
 }
 Margins = Callable[[list[str]], np.ndarray]
 
@@ -132,7 +132,7 @@ def evaluate(
     test_rows = [rows[i] for i in sp["test"]]
     by_source = {
         src: metrics(y_te[mask], p_te[mask])
-        for src in ("smishing_5971", "india_synthetic")
+        for src in ("smishing_5971", "india_synthetic", "detecto_authored")
         if (mask := np.array([r["source"] == src for r in test_rows])).any()
     }
     spam = np.array([r["origin"] == "spam" for r in test_rows])
@@ -434,7 +434,7 @@ def run_select(out_root: Path) -> None:
         return np.asarray((lr + ta * tf(texts) + tb) / 2)
 
     ens = base_meta(
-        f"fraud-ensemble-{best_tf}-1.0.0",
+        f"fraud-ensemble-{best_tf}-1.1.0",
         f"Ensemble: TF-IDF logistic regression + {best_tf} (equal weights)",
         evaluate(ensemble, rows, sp),
         fraud_data.describe(rows, sp),

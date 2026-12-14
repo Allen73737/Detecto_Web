@@ -7,8 +7,9 @@ Sources
   2. Ridham115/indian-scam-sms-synthetic-audited (Hugging Face), CC BY 4.0. LLM-written, audited
      Indian scam messages and their genuine look-alikes (English, Hindi, Hinglish, code-mixed).
   3. 165 real Indian adverts from four brands (carnageiron/scam-ham-india, Apache-2.0): not fraud.
+  4. 160 scams and 100 honest look-alikes written for Detecto, for scam types no dataset covers.
 Evaluation only
-  4. training/eval/india_messages.csv (see its README).
+  5. training/eval/india_messages.csv (see its README).
 
 Splits are GROUPED: near-duplicate messages always land in the same split. Template families are
 common in SMS data, and a plain random split would leak them into the test set.
@@ -62,6 +63,13 @@ SOURCES: list[dict[str, Any]] = [
         "url": "https://huggingface.co/datasets/carnageiron/scam-ham-india",
         "kind": "real SMS adverts, all labelled not fraud",
     },
+    {
+        "name": "Detecto scam types and honest look-alikes",
+        "authors": "written for this project with an AI assistant (2026)",
+        "licence": "MIT",
+        "url": "https://github.com/Allen73737/Detecto_Web/tree/main/backend/ai-service/training/datasets",
+        "kind": "invented messages, not real traffic",
+    },
 ]
 
 
@@ -101,6 +109,17 @@ def load() -> list[dict[str, Any]]:
         rows.append(
             {"text": clean(r["text"]), "label": 0, "source": "india_adverts", "origin": "spam"}
         )
+    for name, label in (("scam_types_authored.txt", 1), ("honest_lookalikes_authored.txt", 0)):
+        for line in (DATASETS / name).read_text(encoding="utf-8").splitlines():
+            if line.strip() and not line.startswith("#"):
+                rows.append(
+                    {
+                        "text": clean(line),
+                        "label": label,
+                        "source": "detecto_authored",
+                        "origin": "scam" if label else "safe",
+                    }
+                )
     seen: dict[str, int] = {}
     conflicts: set[str] = set()
     for r in rows:
@@ -162,7 +181,8 @@ def splits(rows: list[dict[str, Any]]) -> dict[str, list[int]]:
         by_stratum.setdefault(top[0][0], []).append(idx)
     out: dict[str, list[int]] = {"train": [], "validation": [], "test": []}
     rng = np.random.default_rng(SEED)
-    for key in sorted(by_stratum):
+    # Project-written data goes last, so the other sources keep the split they had before it existed.
+    for key in sorted(by_stratum, key=lambda k: (k.startswith("detecto"), k)):
         clusters = by_stratum[key]
         order = [clusters[i] for i in rng.permutation(len(clusters))]
         target = 0.15 * sum(len(c) for c in clusters)

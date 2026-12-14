@@ -15,7 +15,7 @@ from app.modules.domain import DomainIntel, domain_intel
 from app.modules.extractors import html_to_text
 from app.modules.feature_models import load_feature_models
 from app.modules.rules import RULESET_VERSION, run_rules
-from app.modules.url_features import BRANDS, UrlFeatures, url_features
+from app.modules.url_features import BRANDS, RELATED_OFFICIAL, UrlFeatures, url_features
 from app.recognition.entities import registered_domain
 from app.security.safe_fetch import safe_fetch
 from app.security.ssrf_guard import SSRFBlocked, validate_url
@@ -518,7 +518,11 @@ def _link_model(
     model = load_feature_models(ctx.settings.models_dir).get("url")
     if model is None:
         return {"available": False}
-    if fav.official_brand(f.host) or f.host.endswith(RESTRICTED_SUFFIXES):
+    if (
+        fav.official_brand(f.host)
+        or f.registered_domain in RELATED_OFFICIAL
+        or f".{f.host}".endswith(RESTRICTED_SUFFIXES)
+    ):
         return {"skipped": "official or registry-restricted domain"}
     p = model.probability(f.normalized)
     ctx.model_versions["link_model"] = model.version

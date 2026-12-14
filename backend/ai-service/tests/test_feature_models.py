@@ -133,10 +133,19 @@ def test_everything_works_without_the_bundle(settings: Settings, tmp_path: Path)
 
 
 @pytest.mark.skipif(not REAL.exists(), reason="released bundle not installed")
-def test_released_models_meet_the_bar() -> None:
+def test_released_models_meet_the_bar(settings: Settings) -> None:
+    """The service as a whole must not accuse genuine sites (model 1 alone flagged 39%)."""
     meta = json.loads(REAL.read_text(encoding="utf-8"))["models"]
-    official = meta["url"]["unseen"]["official Indian and well-known addresses wrongly flagged"]
-    assert official["rate"] <= 0.10  # version 1 had 0.39 and was not shipped
+    settings.models_dir = REAL.parents[1]
+    fm.reset_cache()
+    listing = REAL.parents[2] / "training" / "eval" / "official_urls.txt"
+    urls = [u for u in listing.read_text(encoding="utf-8").splitlines() if u.startswith("http")]
+    flagged = []
+    for u in urls:
+        ctx = AnalysisContext(settings=settings)
+        _link_model(ctx, url_features(u), "in-1", "url")
+        flagged += [u] * bool(ctx.signals)
+    assert len(urls) >= 60 and len(flagged) <= 1, flagged
     assert (
         meta["scam_type"]["unseen"]["model_accuracy"]
         > meta["scam_type"]["unseen"]["rules_accuracy"]
