@@ -43,6 +43,7 @@ documented, hand-set strength, not a learned value), categories and a severity. 
 | wrong_transfer | "I sent money to you by mistake, please return it" (India) |
 | sextortion | Threats to leak private videos or morphed photos (India) |
 | money_mule | "Rent your bank account / UPI ID / SIM for commission" (India) |
+| inheritance_lure, army_seller_hinglish | "My late husband left 4 million dollars"; army seller asking for a gate-pass fee |
 | family_emergency | "Mum, I lost my phone, send money to this number" |
 | fake_debit_alert | Fake "money debited, call this number" alerts |
 | govt_subsidy_lure | Fake government scheme or subsidy payments (India) |
@@ -68,6 +69,10 @@ Two models read the message wording (full details in Chapter 6):
 - **Spam model** (label: spam vs. ham, trained on the UCI SMS Spam Collection). Honest advertising is
   spam-like, so when the fraud model is present the spam model only adds a weak "looks like a bulk
   message" hint. Its exact word contributions are still shown as highlights.
+
+Four specialised models support them: a **link model**, an **email model**, a **job-advert model** and a
+**scam-type model** (Section 6.11). Each adds one warning signal or category votes; none can decide a
+verdict alone, and everything still works if a model is missing.
 
 ## 5.5 Link (URL) analysis
 

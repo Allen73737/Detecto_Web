@@ -1,6 +1,7 @@
 # 6. Machine Learning
 
-Detecto has two text models. This chapter explains the data, how the models were trained and
+Detecto has two general text models and four specialised models (links, emails, job adverts and scam
+type, Section 6.11). This chapter explains the data, how the models were trained and
 chosen, the measured results, and what those results do and do not mean.
 
 ## 6.1 Why two models?
@@ -36,6 +37,7 @@ Many public datasets were examined by reading their actual rows, not only their 
 | SMS Phishing Dataset (Mishra and Soni, 2022, Mendeley, CC BY 4.0) | **Used** | 5,971 real SMS with three labels: ham, spam and **smishing** (fraud) |
 | Indian Scam SMS, synthetic and audited (Hugging Face, CC BY 4.0) | **Used** | 1,580 Indian scams and genuine look-alikes in English, Hindi, Hinglish and code-mixed styles, written by language models and then audited for label noise |
 | Scam/Spam India dataset (Hugging Face, Apache-2.0) | **Partly used** | Its "spam" label mixes honest adverts with scams. 165 adverts from four brands were added to training as "not fraud"; a separate sample was relabelled by hand for testing only |
+| Detecto scam types and honest look-alikes (made for this project) | **Used** | 160 scams in ten types and 100 honest messages on the same topics, written with an AI assistant; invented, not real traffic |
 | Indian cyber-scam phone-call dataset (10,000 rows) | Rejected | Only 743 distinct messages: templates repeated, which would give falsely perfect scores |
 | ScamShield dataset (86,000 rows) | Rejected | Labels ordinary telemarketing as "scam" |
 
@@ -115,20 +117,24 @@ Size and speed:
 
 ## 6.8 What the results mean
 
-- **Bigger is not automatically better.** With about 5,000 training messages, neither DistilBERT
-  model beat the simple TF-IDF model on its own. Character n-grams already capture the strongest
-  scam cues (OTP, KYC, fee, links), and a transformer needs more data to add much more.
-- **Together they are slightly better.** The two models make different mistakes, so averaging them
-  gave the best PR-AUC and F1 on validation and the best PR-AUC on the held-out test split. That is
-  why the rule chose the ensemble. The gain is small (under 0.01), so it should not be oversold.
-- **On the Indian test set the simple model alone did slightly better** than the ensemble (fewer
-  false alarms on adverts from unseen brands). The choice was **not** changed after seeing this:
-  picking a model by its test result would make the test result meaningless. It is a clear pointer
-  for future work (more real Indian data for the transformer).
-- **Fixing the data mattered more than changing the model.** At first the TF-IDF model wrongly
-  flagged 42 of the 178 Indian adverts (24%). After training on masked text and adding adverts from
-  four Indian brands it flagged 7 of 178 (4%), and 6 of 80 (8%) for brands it had never seen. The
-  shipped ensemble flags 12 of 178 (7%), and 10 of 80 (13%) for unseen brands.
+- **Bigger is not automatically better.** With about 5,400 training messages, DistilBERT (English) and
+  the simple TF-IDF model are almost equal on their own, and the simple model is better on the
+  separate Indian set. Character n-grams already capture the strongest scam cues (OTP, KYC, fee).
+- **Together they are slightly better.** The two make different mistakes, so their average had the best
+  PR-AUC and F1 on validation, and the rule chose it. It also has the best F1 on the test split. The
+  gain is small, so it should not be oversold.
+- **The choice was not changed after seeing the Indian results**, where the simple model has fewer
+  false alarms. Picking a model by its test result would make that result meaningless.
+- **Data mattered more than the model.** Three data steps changed the results most. (1) Masked text and
+  adverts from four Indian brands cut the simple model's false alarms on Indian adverts from 42 to 7 of
+  178. (2) After release a probe showed that "rent your bank account to us" was rated low risk: no
+  dataset contained that scam. (3) Adding 160 scams in ten missing types with 100 honest look-alikes
+  raised the share of Indian scams caught from 69% to 88%, and F1 from 0.71 to 0.80.
+- **That last step had a cost and a caveat.** False alarms on adverts from unseen brands rose from 10 to
+  14 of 80. And the new examples were written after the Indian test messages had been read, so the
+  gain may be somewhat optimistic; only a new, independent set can confirm it.
+- **The test split also became harder**: it now contains the new scam types, where the model is weakest,
+  so F1 moved from 0.927 to 0.904. The two numbers are not directly comparable.
 - **Calibration is good on similar data** (low Brier score and ECE on the test split) and worse on
   the Indian set, because that data is different. This is why the fraud probability is shown only
   for short messages and is described in the report as an estimate from wording alone.
@@ -158,11 +164,60 @@ File: `app/modules/fraud_model.py`.
   recent Indian scams, WhatsApp chats and regional languages are under-represented.
 - The Indian test set was labelled by one AI-assisted pass and is small.
 - The 8-bit transformer rounds numbers slightly differently on different processors. On the
-  development laptop the shipped model caught 34 of 51 Indian scams with 14 false alarms; on the
-  GitHub machine it caught 35 with 12. Differences of one or two messages are therefore noise.
+  development laptop the shipped model caught 45 of 51 Indian scams with 17 false alarms, the same as
+  on the GitHub machine; the previous version differed by one or two messages.
 - The fraud probability describes the wording of the message, not its links or files; those are
   judged by other modules and appear in the risk score.
 - Nothing is learned automatically from users. Feedback is reviewed by a person and exported for a
   deliberate retraining.
+
+## 6.11 Specialised models for links, emails, job adverts and scam type
+
+Files: `training/train_feature_models.py`, `app/modules/feature_models.py`. They were trained on
+GitHub Actions and are installed as one bundle with pinned checksums. Results on held-out test data:
+
+{{FEATURE_TABLE}}
+
+A score inside one dataset is flattering, so each model was also tested on a source it never saw:
+
+{{FEATURE_UNSEEN}}
+
+**Link model.** Two members are averaged: character groups of 2 to 5 letters with logistic
+regression, and 23 numbers describing the link's shape (length, dots, digits, look-alike brand...)
+with gradient boosting. Every website is kept in only one split, and "https://www." is removed because
+in public data it gives the answer away. The first version scored 0.90 but **flagged 39% of genuine
+bank and government pages**, because public datasets contain almost no honest login pages, so it
+had learned "login means phishing". It was not shipped. A new dataset of about 4,000 genuine pages from
+148 reputable sites was built from the open Common Crawl archive, and the model was retrained. It
+warns only above the probability at which 97% of its validation warnings were right, and the service
+never asks it about official brand domains or registry-restricted ones such as .gov.in.
+
+**Email model.** Phishing and honest emails in public collections come from different archives, so a
+model can cheat by recognising the archive. Words found in only one archive were therefore removed,
+addresses, links and numbers were replaced by placeholders, and false alarms were measured on an
+archive that was never used in training. Its weak point: when trained without any advance-fee
+("Nigerian prince") emails, it recognised almost none of them, so it knows the kinds of fraud it was
+shown, not every new kind.
+
+**Job-advert model.** It is right in most of its warnings but misses about half of fake adverts, and it
+does not work on short messages. It is used only for job texts of 60 words or more, and when it finds
+nothing the report says that this is not a sign that the job is genuine.
+
+**Scam-type model.** It chooses among 17 types when the fraud model has raised a warning. No public
+dataset covers UPI, investment, task, impersonation, extortion, tech-support, romance, marketplace,
+money-mule and crypto scams together, so 160 example scams were written for this project, plus 100
+honest messages on the same topics for the fraud model. They are invented examples written with an AI
+assistant, not real messages. Rules and the model vote together; if a rule saw a fee being asked, the
+more exact type "training-fee scam" is kept.
+
+## 6.12 Where machine learning is not used, and why
+
+| Part | Why not |
+|---|---|
+| Antivirus, SPF/DKIM/DMARC, TLS, domain age, threat feeds | These are exact facts. A model could only guess what can be looked up |
+| SSRF guard, upload checks, masking | Security needs fixed, testable rules, never probabilities |
+| QR decoding | A solved problem; the text or link inside goes to the models |
+| Final risk score | No public data links complete multi-part cases to outcomes, so a learned score could not be tested honestly |
+| Images | The OCR engine is itself a pre-trained neural network; the text it reads goes to the models |
 
 <<PAGEBREAK>>

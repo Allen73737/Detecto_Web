@@ -53,7 +53,8 @@ export function About() {
           <li>
             The fraud model was trained on public SMS with fraud labels plus synthetic Indian
             examples. It was tested on a separate set of Indian messages, where it makes more
-            mistakes than on its own test data; rules and link checks cover the gaps.
+            mistakes than on its own test data; rules and link checks cover the gaps. Separate
+            models look at links, emails, job adverts and the type of scam.
           </li>
           <li>Detecto does not do deepfake detection, voice analysis or language detection.</li>
         </ul>

@@ -182,6 +182,9 @@ Render/Vercel/Cloudflare configs, demo script and samples. Numbers: `docs/testin
   short messages (4-120 words, Latin or Devanagari script) and null otherwise. Occlusion
   explanations. Results: `backend/ai-service/training/reports/` and Chapter 6 of the project report.
   The Indian set was labelled in one AI-assisted pass, not double-checked.
+- **Specialised models** (release `feature-models-v2`, Dec 2026): link, email, job-advert and scam-type
+  models with three new datasets; numbers and limits in Section 6.11 of the project report. ML is
+  deliberately not used for look-up facts, security checks or the final risk score (Section 6.12).
 - **ClamAV antivirus** over clamd INSTREAM; infected files are never opened (risk floor 95); a
   missing or failed scan is a limitation, never clean. CI runs it against a real ClamAV container
   with the EICAR test file.

@@ -107,14 +107,29 @@ A spam model (TF-IDF + logistic regression on the UCI SMS Spam Collection) for e
 fraud model that gives the calibrated fraud probability. For the fraud model we compared TF-IDF +
 logistic regression, two fine-tuned DistilBERT models and an ensemble. (Chapter 6.)
 
+**Q23b. Does every feature have its own machine-learning model?**
+No, on purpose. Message text, links, emails, job adverts, scam type and OCR use models. Facts that can be
+looked up (virus signatures, SPF/DKIM, domain age, feeds) and security checks use exact rules, because
+a model could only make them less reliable. (Section 6.12.)
+
+**Q23c. Tell me about a model that failed.**
+The first link model scored 0.90 on its own test but flagged 39% of genuine bank and government pages,
+because public data has almost no honest login pages. We built a new dataset of about 4,000 genuine
+pages from Common Crawl and retrained; in the running service at most 1 of 66 genuine addresses in our
+test list is flagged.
+
+**Q23d. Which datasets did you create yourselves?**
+Genuine links of 148 reputable sites (from Common Crawl), 160 scam messages in ten types with 100 honest
+look-alikes (written with an AI assistant), and a hand-labelled Indian test set of 328 messages.
+
 **Q24. Which fraud model is used and why?**
 {{FRAUD_CHOSEN}}. It had the highest validation PR-AUC, which was the selection rule we fixed before
 training.
 
 **Q25. Did DistilBERT beat the simple model?**
-Not on its own. With about 5,000 training messages, character n-grams already capture the key scam
-words, and a transformer needs more data. But the two make different mistakes, so their average (the
-ensemble) was slightly better than either one on validation and test, and our rule chose it.
+They are nearly equal. DistilBERT is slightly ahead on validation and test PR-AUC, the simple model is
+better on the separate Indian set. Because they make different mistakes, their average (the ensemble)
+was best on validation, and our rule, fixed in advance, chose it.
 
 **Q26. What is TF-IDF?**
 A way to turn text into numbers: how often a word appears in this message, down-weighted if it
@@ -180,10 +195,10 @@ the biggest drop are highlighted.
 split into brands seen in training and brands never seen, to test generalisation honestly.
 
 **Q42. What were the main results?**
-The exact tables are in Section 6.7. Three lessons: (1) fixing the data (masking, Indian adverts) cut
-the simple model's false alarms on Indian adverts from 24% to 4%; (2) DistilBERT alone did not beat the
-simple model, but the ensemble was slightly better; (3) every model is weaker on the separate Indian
-set than on its own test data, which shows why an independent test set is needed.
+The exact tables are in Section 6.7. Lessons: (1) better data helped more than a bigger model: masking and
+Indian adverts cut false alarms, and adding missing scam types raised the Indian scams caught from 69%
+to 88%; (2) the ensemble was slightly better than either model alone; (3) every model is weaker on
+the separate Indian set than on its own test data, which is why an independent test is needed.
 
 **Q42b. The simple model did better on the Indian set. Why did you not switch to it?**
 Because the rule (best validation PR-AUC) was fixed before training. Choosing a model by its test

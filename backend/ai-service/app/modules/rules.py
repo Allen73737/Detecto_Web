@@ -8,7 +8,7 @@ Weights are hand-set, documented heuristics, not learned probabilities.
 import re
 from dataclasses import dataclass, field
 
-RULESET_VERSION = "rules-1.2.0"
+RULESET_VERSION = "rules-1.3.0"
 _F = re.IGNORECASE | re.UNICODE | re.DOTALL  # windows are bounded by {0,N}
 
 # Includes Hinglish "mat" / "kabhi" / "nahi(n)" ("OTP kisi ko mat batao" = never share the OTP).
@@ -485,6 +485,33 @@ RULES: list[Rule] = [
         ),
         0.5,
         {"financial.money_mule": 1.0},
+        severity="high",
+    ),
+    Rule(
+        "inheritance_lure",
+        "Stranger offering a share of a fortune",
+        "Letters about a dead relative's millions, an unclaimed fund or a secret transfer are the "
+        "oldest advance-fee scam. The fortune does not exist; the fees are real.",
+        _r(
+            r"\b(late (husband|father|wife|client)|next of kin|inheritance|unclaimed (fund|estate|"
+            r"deposit)|deceased (client|customer))\b.{0,160}\b(million|lakh|crore|dollars?|pounds?|"
+            r"fund|transfer|share|percent)\b"
+        ),
+        0.5,
+        {"financial.advance_fee": 1.0},
+        severity="high",
+    ),
+    Rule(
+        "army_seller_hinglish",
+        "'Army' seller asking for a gate-pass fee (Hinglish)",
+        "Fake sellers claim to be in the army and ask for a gate-pass, transport or token fee "
+        "before delivery. The vehicle or phone does not exist.",
+        _r(
+            r"\b(army|fauji|crpf|bsf)\b.{0,120}\b(gate ?pass|token|transport|advance|paisa|paise)\b"
+            r".{0,60}\b(bhej\w*|jama|de do|kar ?do|karein|send|pay)\b"
+        ),
+        0.5,
+        {"other.marketplace": 1.0},
         severity="high",
     ),
     Rule(

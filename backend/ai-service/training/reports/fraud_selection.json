@@ -3,199 +3,28 @@
   "chosen": "ensemble",
   "candidates": {
     "baseline": {
-      "version": "fraud-lr-1.0.0",
+      "version": "fraud-lr-1.1.0",
       "model": "TF-IDF (word 1-2 + character 3-5 grams) + logistic regression",
       "validation": {
-        "precision": 0.9307,
-        "recall": 0.9307,
-        "f1": 0.9307,
-        "pr_auc": 0.973,
-        "brier": 0.0185
+        "precision": 0.9369,
+        "recall": 0.9123,
+        "f1": 0.9244,
+        "pr_auc": 0.9808,
+        "brier": 0.0219
       },
       "test": {
-        "precision": 0.9474,
-        "recall": 0.9045,
-        "f1": 0.9254,
-        "pr_auc": 0.9777,
-        "brier": 0.0203
+        "precision": 0.935,
+        "recall": 0.8386,
+        "f1": 0.8842,
+        "pr_auc": 0.9385,
+        "brier": 0.0338
       },
       "india": {
-        "precision": 0.8333,
-        "recall": 0.6863,
-        "f1": 0.7527,
-        "pr_auc": 0.8685,
-        "brier": 0.0509
-      },
-      "india_by_kind": {
-        "advert_or_notice_seen_brand": {
-          "n": 98,
-          "flagged": 1,
-          "rate": 0.0102
-        },
-        "advert_or_notice_unseen_brand": {
-          "n": 80,
-          "flagged": 6,
-          "rate": 0.075
-        },
-        "chat": {
-          "n": 99,
-          "flagged": 0,
-          "rate": 0.0
-        },
-        "scam_organic": {
-          "n": 7,
-          "flagged": 2,
-          "rate": 0.2857
-        },
-        "scam_template": {
-          "n": 44,
-          "flagged": 33,
-          "rate": 0.75
-        }
-      },
-      "latency_ms": {
-        "single_median": 1.25,
-        "per_message_in_batch": 0.14
-      },
-      "size_mb": null
-    },
-    "distilbert": {
-      "version": "fraud-distilbert-1.0.0",
-      "model": "distilbert-base-uncased, fine-tuned, int8 ONNX",
-      "validation": {
-        "precision": 0.9347,
-        "recall": 0.9208,
-        "f1": 0.9277,
-        "pr_auc": 0.9693,
-        "brier": 0.0201
-      },
-      "test": {
-        "precision": 0.9516,
-        "recall": 0.8894,
-        "f1": 0.9195,
-        "pr_auc": 0.9695,
-        "brier": 0.0229
-      },
-      "india": {
-        "precision": 0.7083,
-        "recall": 0.6667,
-        "f1": 0.6869,
-        "pr_auc": 0.774,
-        "brier": 0.077
-      },
-      "india_by_kind": {
-        "advert_or_notice_seen_brand": {
-          "n": 98,
-          "flagged": 3,
-          "rate": 0.0306
-        },
-        "advert_or_notice_unseen_brand": {
-          "n": 80,
-          "flagged": 11,
-          "rate": 0.1375
-        },
-        "chat": {
-          "n": 99,
-          "flagged": 0,
-          "rate": 0.0
-        },
-        "scam_organic": {
-          "n": 7,
-          "flagged": 1,
-          "rate": 0.1429
-        },
-        "scam_template": {
-          "n": 44,
-          "flagged": 33,
-          "rate": 0.75
-        }
-      },
-      "latency_ms": {
-        "single_median": 6.89,
-        "per_message_in_batch": 19.88
-      },
-      "size_mb": 67.4
-    },
-    "distilmbert": {
-      "version": "fraud-distilmbert-1.0.0",
-      "model": "distilbert-base-multilingual-cased, fine-tuned, int8 ONNX",
-      "validation": {
-        "precision": 0.8436,
-        "recall": 0.8812,
-        "f1": 0.862,
-        "pr_auc": 0.9509,
-        "brier": 0.0343
-      },
-      "test": {
-        "precision": 0.9005,
-        "recall": 0.9095,
-        "f1": 0.905,
-        "pr_auc": 0.9541,
-        "brier": 0.026
-      },
-      "india": {
-        "precision": 0.72,
-        "recall": 0.7059,
-        "f1": 0.7129,
-        "pr_auc": 0.6573,
-        "brier": 0.0752
-      },
-      "india_by_kind": {
-        "advert_or_notice_seen_brand": {
-          "n": 98,
-          "flagged": 5,
-          "rate": 0.051
-        },
-        "advert_or_notice_unseen_brand": {
-          "n": 80,
-          "flagged": 9,
-          "rate": 0.1125
-        },
-        "chat": {
-          "n": 99,
-          "flagged": 0,
-          "rate": 0.0
-        },
-        "scam_organic": {
-          "n": 7,
-          "flagged": 2,
-          "rate": 0.2857
-        },
-        "scam_template": {
-          "n": 44,
-          "flagged": 34,
-          "rate": 0.7727
-        }
-      },
-      "latency_ms": {
-        "single_median": 7.71,
-        "per_message_in_batch": 21.03
-      },
-      "size_mb": 135.8
-    },
-    "ensemble": {
-      "version": "fraud-ensemble-distilbert-1.0.0",
-      "model": "Ensemble: TF-IDF logistic regression + distilbert (equal weights)",
-      "validation": {
-        "precision": 0.9444,
-        "recall": 0.9257,
-        "f1": 0.935,
-        "pr_auc": 0.9755,
-        "brier": 0.0164
-      },
-      "test": {
-        "precision": 0.9572,
-        "recall": 0.8995,
-        "f1": 0.9275,
-        "pr_auc": 0.9806,
-        "brier": 0.0196
-      },
-      "india": {
-        "precision": 0.7447,
-        "recall": 0.6863,
-        "f1": 0.7143,
-        "pr_auc": 0.849,
-        "brier": 0.0625
+        "precision": 0.7895,
+        "recall": 0.8824,
+        "f1": 0.8333,
+        "pr_auc": 0.9219,
+        "brier": 0.0391
       },
       "india_by_kind": {
         "advert_or_notice_seen_brand": {
@@ -215,18 +44,189 @@
         },
         "scam_organic": {
           "n": 7,
+          "flagged": 2,
+          "rate": 0.2857
+        },
+        "scam_template": {
+          "n": 44,
+          "flagged": 43,
+          "rate": 0.9773
+        }
+      },
+      "latency_ms": {
+        "single_median": 0.76,
+        "per_message_in_batch": 0.1
+      },
+      "size_mb": null
+    },
+    "distilbert": {
+      "version": "fraud-distilbert-1.1.0",
+      "model": "distilbert-base-uncased, fine-tuned, int8 ONNX",
+      "validation": {
+        "precision": 0.9292,
+        "recall": 0.9211,
+        "f1": 0.9251,
+        "pr_auc": 0.9831,
+        "brier": 0.0221
+      },
+      "test": {
+        "precision": 0.9369,
+        "recall": 0.8655,
+        "f1": 0.8998,
+        "pr_auc": 0.9594,
+        "brier": 0.0304
+      },
+      "india": {
+        "precision": 0.6984,
+        "recall": 0.8627,
+        "f1": 0.7719,
+        "pr_auc": 0.8505,
+        "brier": 0.0679
+      },
+      "india_by_kind": {
+        "advert_or_notice_seen_brand": {
+          "n": 98,
+          "flagged": 3,
+          "rate": 0.0306
+        },
+        "advert_or_notice_unseen_brand": {
+          "n": 80,
+          "flagged": 16,
+          "rate": 0.2
+        },
+        "chat": {
+          "n": 99,
+          "flagged": 0,
+          "rate": 0.0
+        },
+        "scam_organic": {
+          "n": 7,
           "flagged": 1,
           "rate": 0.1429
         },
         "scam_template": {
           "n": 44,
-          "flagged": 34,
-          "rate": 0.7727
+          "flagged": 43,
+          "rate": 0.9773
         }
       },
       "latency_ms": {
-        "single_median": 8.72,
-        "per_message_in_batch": 19.39
+        "single_median": 3.09,
+        "per_message_in_batch": 5.43
+      },
+      "size_mb": 67.4
+    },
+    "distilmbert": {
+      "version": "fraud-distilmbert-1.1.0",
+      "model": "distilbert-base-multilingual-cased, fine-tuned, int8 ONNX",
+      "validation": {
+        "precision": 0.8686,
+        "recall": 0.8991,
+        "f1": 0.8836,
+        "pr_auc": 0.9598,
+        "brier": 0.033
+      },
+      "test": {
+        "precision": 0.8739,
+        "recall": 0.87,
+        "f1": 0.8719,
+        "pr_auc": 0.9517,
+        "brier": 0.0391
+      },
+      "india": {
+        "precision": 0.6825,
+        "recall": 0.8431,
+        "f1": 0.7544,
+        "pr_auc": 0.7969,
+        "brier": 0.0643
+      },
+      "india_by_kind": {
+        "advert_or_notice_seen_brand": {
+          "n": 98,
+          "flagged": 9,
+          "rate": 0.0918
+        },
+        "advert_or_notice_unseen_brand": {
+          "n": 80,
+          "flagged": 11,
+          "rate": 0.1375
+        },
+        "chat": {
+          "n": 99,
+          "flagged": 0,
+          "rate": 0.0
+        },
+        "scam_organic": {
+          "n": 7,
+          "flagged": 1,
+          "rate": 0.1429
+        },
+        "scam_template": {
+          "n": 44,
+          "flagged": 42,
+          "rate": 0.9545
+        }
+      },
+      "latency_ms": {
+        "single_median": 3.15,
+        "per_message_in_batch": 5.86
+      },
+      "size_mb": 135.8
+    },
+    "ensemble": {
+      "version": "fraud-ensemble-distilbert-1.1.0",
+      "model": "Ensemble: TF-IDF logistic regression + distilbert (equal weights)",
+      "validation": {
+        "precision": 0.9425,
+        "recall": 0.9342,
+        "f1": 0.9383,
+        "pr_auc": 0.9881,
+        "brier": 0.0176
+      },
+      "test": {
+        "precision": 0.9461,
+        "recall": 0.8655,
+        "f1": 0.904,
+        "pr_auc": 0.9525,
+        "brier": 0.0275
+      },
+      "india": {
+        "precision": 0.7258,
+        "recall": 0.8824,
+        "f1": 0.7965,
+        "pr_auc": 0.9218,
+        "brier": 0.0522
+      },
+      "india_by_kind": {
+        "advert_or_notice_seen_brand": {
+          "n": 98,
+          "flagged": 3,
+          "rate": 0.0306
+        },
+        "advert_or_notice_unseen_brand": {
+          "n": 80,
+          "flagged": 14,
+          "rate": 0.175
+        },
+        "chat": {
+          "n": 99,
+          "flagged": 0,
+          "rate": 0.0
+        },
+        "scam_organic": {
+          "n": 7,
+          "flagged": 1,
+          "rate": 0.1429
+        },
+        "scam_template": {
+          "n": 44,
+          "flagged": 44,
+          "rate": 1.0
+        }
+      },
+      "latency_ms": {
+        "single_median": 4.23,
+        "per_message_in_batch": 5.43
       },
       "size_mb": null
     }

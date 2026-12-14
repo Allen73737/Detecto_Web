@@ -44,7 +44,8 @@ only a weak "bulk message" hint and its word contributions are still shown as hi
 ## Fraud model (calibrated fraud probability)
 Label: fraud (smishing / scam) vs. everything else; honest adverts are **not** fraud. Data: the SMS
 Phishing Dataset (Mishra & Soni 2022, CC BY 4.0, real SMS), an audited synthetic Indian scam set
-(CC BY 4.0) and 165 real Indian adverts from four brands (Apache-2.0); see
+(CC BY 4.0) 165 real Indian adverts from four brands (Apache-2.0) and
+260 messages written for this project (160 scams, 100 honest look-alikes); see
 `training/datasets/README.md`. Text is masked exactly as the service masks it; near-duplicates are
 grouped so they never cross splits (70/15/15). Candidates: TF-IDF (word + character) logistic
 regression, fine-tuned DistilBERT (English and multilingual, int8 ONNX) and their ensemble, all
@@ -52,11 +53,16 @@ Platt-calibrated; the winner is chosen by validation PR-AUC (fixed in advance). 
 hand-labelled Indian set (`training/eval/`) is used for testing only. Training of the transformers
 runs on GitHub Actions (`train-fraud-model.yml`); results are in `training/reports/` and the full
 write-up is Chapter 6 of the project report (`docs/report/`). **Shipped: the ensemble** of TF-IDF
-logistic regression and DistilBERT (release `fraud-model-v3`, SHA-256 pinned in
+logistic regression and DistilBERT (release `fraud-model-v4`, SHA-256 pinned in
 `training/fraud_model_release.json`; install with `python scripts/download_fraud_model.py`).
 
+## Specialised models
+Link, email, job-advert and scam-type models (`training/train_feature_models.py`, workflow
+`train-feature-models.yml`, release pinned in `training/feature_models_release.json`). Measured results:
+`training/reports/feature_models.json`; write-up: Section 6.11 of the project report.
+
 ## Rule layer
-45 hand-written rules (`app/modules/rules.py`, version `rules-1.2.0`) covering urgency, account
+47 hand-written rules (`app/modules/rules.py`, version `rules-1.3.0`) covering urgency, account
 threats, KYC, OTP/PIN/CVV requests (with negation guards for "do not share your OTP"), UPI-PIN-to-
 receive, prizes, advance fees, job/training fees, task scams, investment returns, crypto, loans,
 payment redirection, gift cards, authority/"digital arrest" threats, tech support, romance,

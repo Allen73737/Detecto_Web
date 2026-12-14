@@ -102,6 +102,7 @@ def _collect(reports: Path) -> dict[str, Any]:
         "selection": _json(reports / "fraud_selection.json"),
         "baseline": _json(reports / "fraud_baseline.json"),
         "shipped": _json(reports / "fraud_model_meta.json"),
+        "features": (_json(reports / "feature_models.json") or {}).get("models"),
         "counts": _counts(),
         "tests": {
             "AI service (pytest)": _count(r"^def test_", AI / "tests", "test_*.py"),
@@ -216,6 +217,24 @@ def placeholder(name: str, data: dict[str, Any]) -> list[list[str]] | str:
         rows.append(["Total after removing duplicates", f"{d['n']} ({d['fraud']} fraud)"])
         for s, v in d["splits"].items():
             rows.append([f"{s.capitalize()} split", f"{v['n']} ({v['fraud']} fraud)"])
+        return rows
+    feats = data["features"]
+    titles = {"url": "Link model", "email": "Email model", "jobs": "Job-advert model"}
+    if name == "FEATURE_TABLE" and feats:
+        rows = [["Model", "Method", "Examples", "Precision", "Recall", "F1", "PR-AUC"]]
+        for k, title in titles.items():
+            m, t = feats[k], feats[k]["test"]
+            rows.append([title, m["model"], f"{m['n']:,}", _f(t["precision"]), _f(t["recall"]),
+                         _f(t["f1"]), _f(t["pr_auc"])])  # fmt: skip
+        return rows
+    if name == "FEATURE_UNSEEN" and feats:
+        rows = [["Model", "Test on data from a source it never saw", "Result"]]
+        for k, title in titles.items():
+            for what, v in feats[k]["unseen"].items():
+                rows.append([title, what, f"{v['flagged']:,} of {v['n']:,} ({v['rate']:.1%})"])
+        u = feats["scam_type"]["unseen"]
+        rows.append(["Scam-type model", f"right type on {u['n']} unseen Indian scams",
+                     f"{u['model_accuracy']:.0%} (rules alone {u['rules_accuracy']:.0%})"])  # fmt: skip
         return rows
     if name == "HISTORY":
         rows = [["Date", "Change"]]

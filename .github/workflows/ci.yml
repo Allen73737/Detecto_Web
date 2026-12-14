@@ -78,6 +78,8 @@ jobs:
         run: python scripts/gen_contract.py --check
       - name: Train the text model from the public dataset
         run: python training/download_data.py && python training/train_text_model.py --quick
+      - name: Install the released link, email, job and scam-type models (checksum pinned)
+        run: python scripts/download_fraud_model.py feature_models
       - name: Train the fraud baseline from the bundled CC BY 4.0 datasets
         run: python training/train_fraud_model.py baseline
       - run: python ../../docs/samples/generate_samples.py

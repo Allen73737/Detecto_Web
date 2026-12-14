@@ -30,6 +30,8 @@ def ids(text: str) -> set[str]:
         ("sextortion", "Your morphed photos will be sent to your family"),
         ("money_mule", "Rent your bank account to us and earn Rs 15,000 per month commission"),
         ("money_mule", "Rent your bank account to us and get 20000 every month"),
+        ("inheritance_lure", "My late husband left 4 million dollars, help me move it for a share"),
+        ("army_seller_hinglish", "Main army mein hoon, pehle gate pass ka paisa bhej do"),
         ("insurance_bonus", "Your LIC policy bonus of Rs 2.4 lakh is pending, pay GST first"),
         ("hinglish_threat", "Aapka account band ho jayega aaj raat tak, turant KYC karein"),
         ("hinglish_threat", "Bijli connection kat diya jayega, is number par call karein"),
@@ -49,6 +51,8 @@ def test_india_rules_fire(rule: str, text: str) -> None:
         ("sim_swap", "Your SIM card is now active. Welcome to our network."),
         ("wrong_transfer", "Rs 500 credited to your account from Rahul. Ref 4821."),
         ("money_mule", "Open a savings account online in 5 minutes."),
+        ("inheritance_lure", "My late father loved this song. See you at the prayer meet."),
+        ("army_seller_hinglish", "Mera bhai army mein hai, Diwali par ghar aa raha hai."),
         ("hinglish_otp", "Yeh OTP kisi ko mat batao. Bank kabhi OTP nahi maangta."),
     ],
 )
