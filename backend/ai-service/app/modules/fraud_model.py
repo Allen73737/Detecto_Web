@@ -160,12 +160,39 @@ def _joblib_margins(path: Path) -> Callable[[list[str]], np.ndarray]:
     return lambda texts: np.asarray(pipe.decision_function(texts))
 
 
+def _members_margins(
+    folder: Path, members: list[dict[str, Any]]
+) -> Callable[[list[str]], np.ndarray]:
+    """Equal-weight mean of each member's calibrated log-odds (every file checksum-verified)."""
+    parts: list[tuple[Callable[[list[str]], np.ndarray], float, float]] = []
+    for m in members:
+        if m["type"] == "joblib":
+            fn = _joblib_margins(_verified(folder / m["file"], m["sha256"]))
+        elif m["type"] == "onnx":
+            fn = _onnx_margins(
+                _verified(folder / m["file"], m["sha256"]),
+                _verified(folder / m["tokenizer"], m["tokenizer_sha256"]),
+            )
+        else:
+            raise ValueError(f"unknown member type {m['type']}")
+        parts.append((fn, float(m["calibration"]["a"]), float(m["calibration"]["b"])))
+    if not parts:
+        raise ValueError("bundle has no members")
+
+    def margins(texts: list[str]) -> np.ndarray:
+        return np.asarray(sum(a * fn(texts) + b for fn, a, b in parts) / len(parts))
+
+    return margins
+
+
 def _load_bundle(folder: Path) -> FraudModel | None:
     """The released bundle (scripts/download_fraud_model.py): baseline, transformer or ensemble."""
     meta_path = folder / "meta.json"
     if not meta_path.exists():
         return None
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    if "members" in meta:  # v5+: any number of models, averaged on the calibrated log-odds scale
+        return _build(meta, _members_margins(folder, meta["members"]))
     kind = meta["kind"]
     if kind == "baseline":
         return _build(meta, _joblib_margins(_verified(folder / "baseline.joblib", meta["sha256"])))

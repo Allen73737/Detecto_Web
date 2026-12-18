@@ -8,8 +8,10 @@ Sources
      Indian scam messages and their genuine look-alikes (English, Hindi, Hinglish, code-mixed).
   3. 165 real Indian adverts from four brands (carnageiron/scam-ham-india, Apache-2.0): not fraud.
   4. 160 scams and 100 honest look-alikes written for Detecto, for scam types no dataset covers.
+  5. Up to 2,500 real reported scams and all real honest/advert SMS from Scam Shield (CC BY 4.0).
 Evaluation only
-  5. training/eval/india_messages.csv (see its README).
+  6. Scam Shield's held-out real test split (near-copies of training messages removed).
+  7. training/eval/india_messages.csv (see its README).
 
 Splits are GROUPED: near-duplicate messages always land in the same split. Template families are
 common in SMS data, and a plain random split would leak them into the test set.
@@ -17,6 +19,7 @@ common in SMS data, and a plain random split would leak them into the test set.
 
 import csv
 import hashlib
+import random
 import re
 import sys
 from collections import Counter
@@ -36,6 +39,9 @@ SEED = 42
 SMISHING = DATASETS / "smishing_5971.csv"
 INDIA = DATASETS / "india_synthetic_audited.csv"
 ADVERTS = DATASETS / "india_adverts.csv"
+# Real reported SMS (rasheq/scam-shield-sms, CC BY 4.0): only its real SMS rows, vendored.
+SCAMSHIELD = DATASETS / "scamshield_real_sms.csv"
+SCAMSHIELD_MAX_SCAMS = 2500  # it holds 9,000+ scams; more would drown every other source
 # Brands whose adverts are in the training data. Every other brand in the evaluation set is
 # unseen, so false alarms on those show whether the model generalises.
 SEEN_BRANDS = re.compile(
@@ -64,6 +70,13 @@ SOURCES: list[dict[str, Any]] = [
         "kind": "real SMS adverts, all labelled not fraud",
     },
     {
+        "name": "Scam Shield SMS, real reports only (IMC 2025 smishing study and NCSU)",
+        "authors": "rasheq (Hugging Face), from Agarwal et al. (IMC 2025) and NCSU releases",
+        "licence": "CC BY 4.0 (NCSU part MIT)",
+        "url": "https://huggingface.co/datasets/rasheq/scam-shield-sms",
+        "kind": "real SMS reported by people; its held-out test split is used only for testing",
+    },
+    {
         "name": "Detecto scam types and honest look-alikes",
         "authors": "written for this project with an AI assistant (2026)",
         "licence": "MIT",
@@ -71,6 +84,28 @@ SOURCES: list[dict[str, Any]] = [
         "kind": "invented messages, not real traffic",
     },
 ]
+
+
+def scamshield(split: str) -> list[dict[str, str]]:
+    """Real SMS rows of one split ("train" or "test"), placeholders turned into ordinary text.
+
+    The CSV holds only the dataset's real SMS from the IMC 2025 smishing study and NCSU
+    (its emails, written, translated and Mendeley-copied rows were left out when vendoring).
+    """
+    with SCAMSHIELD.open(encoding="utf-8", newline="") as f:
+        rows = [r for r in csv.DictReader(f) if r["split"] == split]
+    return [
+        {
+            "text": r["text"]
+            .replace("<PHONE_NUMBER>", "98765432 10")
+            .replace("<EMAIL_ADDRESS>", "contact@mail.com")
+            .replace("<NUMBER>", "4821")
+            .replace("<URL>", "http://link.example"),
+            "label": r["label"],
+            "family": r["family"],
+        }
+        for r in rows
+    ]
 
 
 def clean(text: str) -> str:
@@ -109,6 +144,22 @@ def load() -> list[dict[str, Any]]:
         rows.append(
             {"text": clean(r["text"]), "label": 0, "source": "india_adverts", "origin": "spam"}
         )
+    shield = scamshield("train")
+    random.Random(SEED).shuffle(shield)  # noqa: S311 - reproducible sample
+    scams = 0
+    for r in shield:
+        if r["label"] == "scam":
+            scams += 1
+            if scams > SCAMSHIELD_MAX_SCAMS:
+                continue
+        rows.append(
+            {
+                "text": clean(r["text"]),
+                "label": int(r["label"] == "scam"),
+                "source": "scamshield_real",
+                "origin": r["label"],
+            }
+        )
     for name, label in (("scam_types_authored.txt", 1), ("honest_lookalikes_authored.txt", 0)):
         for line in (DATASETS / name).read_text(encoding="utf-8").splitlines():
             if line.strip() and not line.startswith("#"):
@@ -145,6 +196,28 @@ def load_eval() -> list[dict[str, Any]]:
             kind += "_seen_brand" if SEEN_BRANDS.search(r["text"]) else "_unseen_brand"
         out.append({"text": clean(r["text"]), "label": int(r["label"]), "kind": kind})
     return out
+
+
+def load_real_test(train_texts: list[str]) -> list[dict[str, Any]]:
+    """Scam Shield's held-out REAL test messages, minus near-copies of any training message."""
+    from sklearn.feature_extraction.text import TfidfVectorizer
+
+    test = [
+        {"text": clean(r["text"]), "label": int(r["label"] == "scam"), "kind": r["label"],
+         "family": r["family"]}
+        for r in scamshield("test")
+    ]  # fmt: skip
+    vec = TfidfVectorizer(analyzer="char_wb", ngram_range=(4, 4), dtype=np.float32).fit(
+        [_normalised(t) for t in train_texts]
+    )
+    a = vec.transform([_normalised(r["text"]) for r in test])
+    b = vec.transform([_normalised(t) for t in train_texts])
+    near = np.zeros(len(test), dtype=bool)
+    for start in range(0, a.shape[0], 400):
+        near[start : start + 400] = (a[start : start + 400] @ b.T).max(
+            axis=1
+        ).toarray().ravel() >= 0.75
+    return [r for r, n in zip(test, near, strict=True) if not n]
 
 
 def _normalised(text: str) -> str:

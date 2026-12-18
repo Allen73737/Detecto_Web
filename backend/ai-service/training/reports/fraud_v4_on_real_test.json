@@ -1,0 +1,38 @@
+{
+  "model": "fraud-ensemble-distilbert-1.1.0",
+  "real_test": {
+    "n": 972,
+    "fraud": 867,
+    "precision": 0.9441,
+    "recall": 0.6228,
+    "f1": 0.7505,
+    "accuracy": 0.6307,
+    "pr_auc": 0.9586,
+    "roc_auc": 0.745,
+    "brier": 0.3025,
+    "ece": 0.3173,
+    "confusion_matrix": {
+      "tn": 73,
+      "fp": 32,
+      "fn": 327,
+      "tp": 540
+    }
+  },
+  "by_kind": {
+    "safe": {
+      "n": 28,
+      "flagged": 9,
+      "rate": 0.3214
+    },
+    "scam": {
+      "n": 867,
+      "flagged": 540,
+      "rate": 0.6228
+    },
+    "spam": {
+      "n": 77,
+      "flagged": 23,
+      "rate": 0.2987
+    }
+  }
+}

@@ -7,9 +7,16 @@ Redistributed under their licences. The first two files are unchanged except for
 | `smishing_5971.csv` | [SMS Phishing Dataset for Machine Learning and Pattern Recognition](https://data.mendeley.com/datasets/f45bkkt8pr/1), doi:10.17632/f45bkkt8pr.1 | Sandhya Mishra, Devpriya Soni (2022) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `india_synthetic_audited.csv` | [Indian Scam SMS (synthetic, audited)](https://huggingface.co/datasets/Ridham115/indian-scam-sms-synthetic-audited) | Ridham115 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `india_adverts.csv` | 165 adverts and notices from Airtel, Vi, Shoppers Stop and Lenskart, from [scam-ham-india](https://huggingface.co/datasets/carnageiron/scam-ham-india) | carnageiron | Apache-2.0 |
+| `scamshield_real_sms.csv` | Real SMS rows of [Scam Shield SMS](https://huggingface.co/datasets/rasheq/scam-shield-sms), which gathers the IMC 2025 smishing study (Agarwal et al.) and NCSU releases | rasheq (compiler); original authors as above | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (NCSU part MIT) |
 
 Changes to the third file: filtered to those four brands, look-alikes of the evaluation set removed,
 full mobile numbers replaced with 9000000000, all labelled 0 (not fraud).
+Changes to the fourth file: only rows with `origin=real`, `channel=sms` and source `imc2025` or
+`ncsu` were kept (10,481 of 48,382). Its emails, its written/translated rows and its copy of the
+Mendeley data were left out. The text is unchanged; the dataset's own `<PHONE_NUMBER>`, `<URL>`
+etc. placeholders are turned into ordinary text when loading. Its `test` split is used **only**
+for testing (near-copies of training messages removed); at most 2,500 of its training-split scams
+go into fraud training, and at most 600 per scam type into the scam-type model.
 
 How they are cleaned, labelled and split: `training/fraud_data.py`. The second file was written by
 language models and then audited; it is **not** real traffic.

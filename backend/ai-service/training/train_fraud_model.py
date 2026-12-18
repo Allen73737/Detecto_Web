@@ -28,6 +28,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fraud_data  # noqa: E402
+import model_info  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 MODELS = ROOT / "models"
@@ -35,11 +36,15 @@ REPORTS = ROOT / "training" / "reports"
 SEED = 42
 MAX_TOKENS = 128
 THRESHOLD = 0.5
-BASELINE_VERSION = "fraud-lr-1.1.0"
+BASELINE_VERSION = "fraud-lr-1.2.0"
 TRANSFORMERS = {
-    "distilbert": ("distilbert-base-uncased", "fraud-distilbert-1.1.0"),
-    "distilmbert": ("distilbert-base-multilingual-cased", "fraud-distilmbert-1.1.0"),
+    "distilbert": ("distilbert-base-uncased", "fraud-distilbert-1.2.0"),
+    "distilmbert": ("distilbert-base-multilingual-cased", "fraud-distilmbert-1.2.0"),
+    # Added in v5 to strengthen, not replace: a multilingual sentence encoder (12 layers, 384 wide)
+    "minilm": ("sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2", "fraud-minilm-1.2.0"),
 }
+ENSEMBLE_VERSION = "1.2.0"
+_real_cache: dict[int, list[dict[str, Any]]] = {}
 Margins = Callable[[list[str]], np.ndarray]
 
 
@@ -132,7 +137,7 @@ def evaluate(
     test_rows = [rows[i] for i in sp["test"]]
     by_source = {
         src: metrics(y_te[mask], p_te[mask])
-        for src in ("smishing_5971", "india_synthetic", "detecto_authored")
+        for src in ("smishing_5971", "india_synthetic", "scamshield_real", "detecto_authored")
         if (mask := np.array([r["source"] == src for r in test_rows])).any()
     }
     spam = np.array([r["origin"] == "spam" for r in test_rows])
@@ -141,6 +146,16 @@ def evaluate(
     y_in = np.array([r["label"] for r in india])
     p_in = sigmoid(a * margins([r["text"] for r in india]) + b)
     kinds = np.array([r["kind"] for r in india])
+    if (
+        id(rows) not in _real_cache
+    ):  # independent real test: near-copies of ANY training row removed
+        _real_cache[id(rows)] = fraud_data.load_real_test([r["text"] for r in rows])
+    real = _real_cache[id(rows)]
+    y_re = np.array([r["label"] for r in real])
+    p_re = sigmoid(a * margins([r["text"] for r in real]) + b)
+    k_re = np.array([r["kind"] for r in real])
+    fam = np.array([r["family"] for r in real])
+    scam = k_re == "scam"
     for part_metrics in by_source.values():
         part_metrics.pop("calibration_curve")
     return {
@@ -155,6 +170,15 @@ def evaluate(
         "india": metrics(y_in, p_in),
         "india_by_kind": {
             k: false_alarm_rate(p_in[kinds == k]) for k in sorted({str(v) for v in kinds})
+        },
+        "real_test": metrics(y_re, p_re),
+        "real_test_by_kind": {
+            k: false_alarm_rate(p_re[k_re == k]) for k in sorted({str(v) for v in k_re})
+        },
+        "real_test_scams_caught_by_family": {
+            f: false_alarm_rate(p_re[scam & (fam == f)])
+            for f in sorted({str(v) for v in fam[scam]})
+            if (scam & (fam == f)).sum() >= 10
         },
         "latency_ms": {
             "single_median": round(float(np.median(single)), 2),
@@ -219,7 +243,11 @@ def run_baseline() -> None:
         result,
         fraud_data.describe(rows, sp),
     )
-    meta |= {"fit_seconds": fit_s, "sha256": hashlib.sha256(art.read_bytes()).hexdigest()}
+    meta |= {
+        "fit_seconds": fit_s,
+        "components": model_info.describe(model),
+        "sha256": hashlib.sha256(art.read_bytes()).hexdigest(),
+    }
     text = json.dumps(meta, indent=2)
     (MODELS / "fraud_baseline_meta.json").write_text(text, encoding="utf-8")
     REPORTS.mkdir(parents=True, exist_ok=True)
@@ -411,9 +439,10 @@ def run_transformers(out_root: Path) -> None:
 def run_select(out_root: Path) -> None:
     """Compare every candidate by ONE rule and package the winner as the shipped bundle.
 
-    Candidates: the baseline, each fine-tuned transformer, and an equal-weight ensemble of the
-    baseline and the best transformer (mean of their calibrated log-odds; the weights are fixed,
-    not tuned, so the validation split is not over-used). Rule: highest validation PR-AUC.
+    Candidates: the baseline, each fine-tuned transformer, and two equal-weight ensembles: the
+    baseline + the best transformer, and the baseline + the two best transformers. An ensemble
+    averages its members' calibrated log-odds; the weights are fixed, not tuned, so the
+    validation split is not over-used. Rule (fixed before training): highest validation PR-AUC.
     """
     import shutil
 
@@ -423,24 +452,39 @@ def run_select(out_root: Path) -> None:
     sp = fraud_data.splits(rows)
     base_meta_ = json.loads((MODELS / "fraud_baseline_meta.json").read_text(encoding="utf-8"))
     report = json.loads((out_root / "fraud_transformers.json").read_text(encoding="utf-8"))
-    best_tf = report["chosen"]
+    tfs = report["candidates"]
+    ranked = sorted(tfs, key=lambda k: -tfs[k]["validation"]["pr_auc"])
     pipe = joblib.load(MODELS / "fraud_baseline.joblib")
-    tf = onnx_margins(out_root / best_tf)
-    ca, cb = base_meta_["calibration"]["a"], base_meta_["calibration"]["b"]
-    ta, tb = (report["candidates"][best_tf]["calibration"][k] for k in ("a", "b"))
+    fns: dict[str, Margins] = {"baseline": lambda t: np.asarray(pipe.decision_function(t))}
+    cals = {"baseline": base_meta_["calibration"]}
+    for k in ranked[:2]:
+        fns[k] = onnx_margins(out_root / k)
+        cals[k] = tfs[k]["calibration"]
 
-    def ensemble(texts: list[str]) -> np.ndarray:
-        lr = ca * np.asarray(pipe.decision_function(texts)) + cb
-        return np.asarray((lr + ta * tf(texts) + tb) / 2)
+    def ensemble_of(keys: list[str]) -> Margins:
+        def run(texts: list[str]) -> np.ndarray:
+            return np.asarray(
+                sum(cals[k]["a"] * fns[k](texts) + cals[k]["b"] for k in keys) / len(keys)
+            )
 
-    ens = base_meta(
-        f"fraud-ensemble-{best_tf}-1.1.0",
-        f"Ensemble: TF-IDF logistic regression + {best_tf} (equal weights)",
-        evaluate(ensemble, rows, sp),
-        fraud_data.describe(rows, sp),
-    )
-    summary(ens)
-    candidates = {"baseline": base_meta_, **report["candidates"], "ensemble": ens}
+        return run
+
+    candidates: dict[str, dict[str, Any]] = {"baseline": base_meta_, **tfs}
+    members_of: dict[str, list[str]] = {"baseline": ["baseline"], **{k: [k] for k in tfs}}
+    for name, keys in (
+        ("ensemble", ["baseline", ranked[0]]),
+        ("ensemble3", ["baseline", *ranked[:2]]),
+    ):
+        ens = base_meta(
+            f"fraud-ensemble-{'-'.join(keys[1:])}-{ENSEMBLE_VERSION}",
+            "Ensemble: TF-IDF logistic regression + "
+            + " + ".join(keys[1:])
+            + " (equal weights on calibrated log-odds)",
+            evaluate(ensemble_of(keys), rows, sp),
+            fraud_data.describe(rows, sp),
+        )
+        summary(ens)
+        candidates[name], members_of[name] = ens, keys
     chosen = max(candidates, key=lambda k: candidates[k]["validation"]["pr_auc"])
     print("chosen overall:", chosen)
 
@@ -448,29 +492,44 @@ def run_select(out_root: Path) -> None:
     shutil.rmtree(bundle, ignore_errors=True)
     bundle.mkdir(parents=True)
     meta = dict(candidates[chosen])
-    if chosen in ("baseline", "ensemble"):
-        shutil.copy(MODELS / "fraud_baseline.joblib", bundle / "baseline.joblib")
-        meta["baseline_sha256"] = base_meta_["sha256"]
-        meta["baseline_calibration"] = base_meta_["calibration"]
-    if chosen != "baseline":
-        name = best_tf if chosen == "ensemble" else chosen
+    members = []
+    for k in members_of[chosen]:
+        if k == "baseline":
+            shutil.copy(MODELS / "fraud_baseline.joblib", bundle / "baseline.joblib")
+            members.append(
+                {
+                    "name": "baseline",
+                    "model": base_meta_["model"],
+                    "version": base_meta_["version"],
+                    "type": "joblib",
+                    "file": "baseline.joblib",
+                    "sha256": base_meta_["sha256"],
+                    "calibration": base_meta_["calibration"],
+                }
+            )
+            continue
+        (bundle / k).mkdir()
         for f in ("model.onnx", "tokenizer.json"):
-            shutil.copy(out_root / name / f, bundle / f)
-        tf_meta = report["candidates"][name]
-        meta |= {
-            "transformer": tf_meta["base_model"],
-            "transformer_sha256": tf_meta["sha256"],
-            "tokenizer_sha256": tf_meta["tokenizer_sha256"],
-            "transformer_calibration": tf_meta["calibration"],
-        }
+            shutil.copy(out_root / k / f, bundle / k / f)
+        members.append(
+            {
+                "name": k,
+                "model": tfs[k]["base_model"],
+                "version": tfs[k]["version"],
+                "type": "onnx",
+                "file": f"{k}/model.onnx",
+                "sha256": tfs[k]["sha256"],
+                "tokenizer": f"{k}/tokenizer.json",
+                "tokenizer_sha256": tfs[k]["tokenizer_sha256"],
+                "calibration": tfs[k]["calibration"],
+            }
+        )
+    meta["members"] = members
     meta["kind"] = (
-        "ensemble"
-        if chosen == "ensemble"
-        else "baseline"
-        if chosen == "baseline"
-        else "transformer"
+        "baseline" if chosen == "baseline" else "ensemble" if len(members) > 1 else "transformer"
     )
     (bundle / "meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    parts = ("validation", "test", "india", "real_test")
     comparison = {
         "rule": "highest validation PR-AUC across all candidates (fixed before training)",
         "chosen": chosen,
@@ -478,11 +537,13 @@ def run_select(out_root: Path) -> None:
             k: {
                 "version": v["version"],
                 "model": v["model"],
+                "members": members_of[k],
                 **{
                     part: {m: v[part][m] for m in ("precision", "recall", "f1", "pr_auc", "brier")}
-                    for part in ("validation", "test", "india")
+                    for part in parts
                 },
                 "india_by_kind": v["india_by_kind"],
+                "real_test_by_kind": v["real_test_by_kind"],
                 "latency_ms": v["latency_ms"],
                 "size_mb": v.get("size_mb"),
             }
@@ -495,11 +556,12 @@ def run_select(out_root: Path) -> None:
 def summary(meta: dict[str, Any]) -> None:
     keys = ("precision", "recall", "f1", "pr_auc", "brier", "ece")
     print(f"\n== {meta['version']} ({meta['model']})")
-    for name in ("validation", "test", "india"):
+    for name in ("validation", "test", "india", "real_test"):
         print(f"  {name:10s}", {k: meta[name][k] for k in keys}, meta[name]["confusion_matrix"])
     for src, m in meta["test_by_source"].items():
         print(f"  test/{src}", {k: m[k] for k in keys})
     print("  false alarms", meta["test_false_alarms"], "\n  india", meta["india_by_kind"])
+    print("  real test by kind", meta["real_test_by_kind"])
     print("  calibration", meta["calibration"], "latency", meta["latency_ms"], flush=True)
 
 

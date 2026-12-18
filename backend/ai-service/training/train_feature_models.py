@@ -32,6 +32,7 @@ from sklearn.pipeline import make_pipeline, make_union
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fraud_data  # noqa: E402
+import model_info  # noqa: E402
 from train_fraud_model import metrics, sigmoid  # noqa: E402
 
 from app.modules import feature_models as fm  # noqa: E402
@@ -446,6 +447,30 @@ INDIA_TYPES = {
 }
 
 
+# Real reported SMS families (Scam Shield, CC BY 4.0) mapped onto Detecto's categories. Left out:
+# job_task (mixes honest-looking job offers with task scams), other, charity_health, business_email.
+REAL_FAMILIES = {
+    "bank_account": "financial.banking",
+    "delivery": "other.delivery",
+    "utility_telecom": "other.utility",
+    "government_tax": "other.impersonation",
+    "toll_fine": "other.impersonation",
+    "police_legal": "other.impersonation",
+    "family_impersonation": "other.impersonation",
+    "prize_lottery": "financial.lottery",
+    "login_alert": "communication.credential_theft",
+    "subscription": "communication.credential_theft",
+    "otp_theft": "communication.credential_theft",
+    "romance_wrong_number": "other.romance",
+    "advance_fee_refund": "financial.advance_fee",
+    "investment_crypto": "financial.investment",
+    "marketplace_shopping": "other.marketplace",
+    "tech_support": "other.tech_support",
+    "loan_debt": "financial.loan",
+}
+REAL_PER_TYPE = 600  # so the big real families (banking: 3,600+) do not drown the rest
+
+
 def rule_type(text: str) -> str:
     """The scam type the rule layer alone would choose (the baseline to beat)."""
     from app.modules.rules import run_rules
@@ -471,6 +496,15 @@ def train_scam_type() -> tuple[Any, dict[str, Any]]:
         elif ln.strip():
             texts.append(fraud_data.clean(ln))
             labels.append(current)
+    real = [r for r in fraud_data.scamshield("train") if r["label"] == "scam"]
+    random.Random(SEED).shuffle(real)  # noqa: S311 - reproducible sample
+    taken: Counter[str] = Counter()
+    for r in real:
+        cat = REAL_FAMILIES.get(r["family"])
+        if cat and taken[cat] < REAL_PER_TYPE:
+            taken[cat] += 1
+            texts.append(fraud_data.clean(r["text"]))
+            labels.append(cat)
 
     def build() -> Any:
         return make_pipeline(
@@ -503,11 +537,23 @@ def train_scam_type() -> tuple[Any, dict[str, Any]]:
     def acc(a: np.ndarray, b: np.ndarray) -> float:
         return round(float((a == b).mean()), 4)
 
+    # Real held-out test: Scam Shield's test split, near-copies of any training message removed
+    real_test = [
+        r for r in fraud_data.load_real_test(texts)
+        if r["kind"] == "scam" and r["family"] in REAL_FAMILIES
+    ]  # fmt: skip
+    xr = [r["text"] for r in real_test]
+    yr = np.array([REAL_FAMILIES[r["family"]] for r in real_test])
+    pmr = model.predict(xr)
+    prr = np.array([rule_type(t) for t in xr], dtype=object)
+
     return model, {
-        "version": "scam-type-1.0.0",
+        "version": "scam-type-1.1.0",
         "model": "TF-IDF words + characters, multinomial logistic regression",
         "label": f"one of {len(set(labels))} scam types",
-        "data": "Indian Scam SMS (synthetic, audited, CC BY 4.0) + 160 messages written for Detecto",
+        "data": "Indian Scam SMS (synthetic, audited, CC BY 4.0) + 160 messages written for Detecto"
+        f" + {sum(taken.values())} real reported scam SMS (Scam Shield, CC BY 4.0, at most"
+        f" {REAL_PER_TYPE} per type)",
         "n": len(texts),
         "by_type": dict(Counter(labels)),
         "cross_validation": {
@@ -522,6 +568,19 @@ def train_scam_type() -> tuple[Any, dict[str, Any]]:
             "model_accuracy": acc(pm, yt),
             "rules_accuracy": acc(pr, yt),
             "either_right": round(float(((pm == yt) | (pr == yt)).mean()), 4),
+        },
+        "real_unseen": {
+            "n": len(yr),
+            "model_accuracy": acc(pmr, yr),
+            "rules_accuracy": acc(prr, yr),
+            "either_right": round(float(((pmr == yr) | (prr == yr)).mean()), 4),
+            "per_type": {
+                t: {
+                    "n": int((yr == t).sum()),
+                    "model_recall": round(float((pmr[yr == t] == t).mean()), 3),
+                }
+                for t in sorted(set(yr))
+            },
         },
         "per_type_recall_cv": {
             t: round(float((pred[y == t] == t).mean()), 3) for t in sorted(set(labels))
@@ -539,6 +598,7 @@ def main(out: Path) -> None:
         path = out / f"{name}.joblib"
         joblib.dump(model, path, compress=3)
         meta |= {
+            "components": model_info.describe(model),
             "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
             "size_mb": round(path.stat().st_size / 1e6, 2),
             "trained_at": datetime.now(UTC).isoformat(timespec="seconds"),

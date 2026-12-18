@@ -69,6 +69,45 @@ def test_tampered_model_file_is_refused(models_dir: Path) -> None:
     assert fm.load_fraud_model(models_dir) is None
 
 
+def _members_bundle(models_dir: Path, cals: list[dict[str, float]]) -> Path:
+    """A v5-style bundle: the same joblib twice as two members, files in a sub-folder."""
+    bundle = models_dir / "fraud_model"
+    (bundle / "m2").mkdir(parents=True)
+    src = (models_dir / "fraud_baseline.joblib").read_bytes()
+    (bundle / "baseline.joblib").write_bytes(src)
+    (bundle / "m2" / "copy.joblib").write_bytes(src)
+    sha = hashlib.sha256(src).hexdigest()
+    members = [
+        {"name": n, "type": "joblib", "file": f, "sha256": sha, "calibration": c}
+        for n, f, c in (("baseline", "baseline.joblib", cals[0]), ("m2", "m2/copy.joblib", cals[1]))
+    ]
+    meta = {
+        "version": "fraud-ens-test",
+        "model": "two members",
+        "kind": "ensemble",
+        "calibration": {"a": 1.0, "b": 0.0},
+        "members": members,
+    }
+    (bundle / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
+    return bundle
+
+
+def test_members_bundle_averages_calibrated_log_odds(models_dir: Path) -> None:
+    _members_bundle(models_dir, [{"a": 1.0, "b": 0.0}, {"a": 3.0, "b": 1.0}])
+    model = fm.load_fraud_model(models_dir)
+    assert model is not None and model.version == "fraud-ens-test"
+    text = "share the OTP now or your account will be blocked"
+    raw = float(fm._joblib_margins(models_dir / "fraud_baseline.joblib")([text])[0])
+    assert float(model.margins([text])[0]) == pytest.approx((raw + 3 * raw + 1) / 2, rel=1e-5)
+
+
+def test_members_bundle_with_a_tampered_member_is_refused(models_dir: Path) -> None:
+    bundle = _members_bundle(models_dir, [{"a": 1.0, "b": 0.0}, {"a": 1.0, "b": 0.0}])
+    with (bundle / "m2" / "copy.joblib").open("ab") as f:
+        f.write(b"x")
+    assert fm.load_fraud_model(models_dir) is None
+
+
 def test_influential_phrases_point_at_the_fraud_wording(models_dir: Path) -> None:
     model = fm.load_fraud_model(models_dir)
     assert model is not None

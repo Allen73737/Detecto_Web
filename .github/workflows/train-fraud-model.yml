@@ -1,4 +1,4 @@
-# Fine-tunes DistilBERT on a free GitHub runner (16 GB RAM, no GPU) and publishes the int8 ONNX
+# Fine-tunes DistilBERT, multilingual DistilBERT and multilingual MiniLM on a free GitHub runner (16 GB RAM, no GPU) and publishes the int8 ONNX
 # model as a release asset. Start it by pushing a tag:  git tag fraud-model-v1 && git push origin fraud-model-v1
 name: Train fraud model
 
@@ -30,7 +30,7 @@ jobs:
         run: |
           pip freeze > out/training-environment.txt
           cp training/reports/fraud_baseline.json out/
-          for m in distilbert distilmbert; do tar -czf "out/fraud-$m.tar.gz" -C "out/$m" .; done
+          for m in distilbert distilmbert minilm; do tar -czf "out/fraud-$m.tar.gz" -C "out/$m" .; done
           tar -czf out/fraud-model.tar.gz -C out/bundle .
           (cd out && sha256sum fraud-*.tar.gz > SHA256SUMS && cat SHA256SUMS && ls -la)
       - name: Publish release
@@ -38,5 +38,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" --prerelease --title "Fraud text model ($GITHUB_REF_NAME)" \
-            --notes "fraud-model.tar.gz is the shipped bundle (chosen by validation PR-AUC, see fraud_selection.json). Also: fine-tuned DistilBERT candidates as int8 ONNX. Training data: see backend/ai-service/training/datasets/README.md (CC BY 4.0)." \
+            --notes "fraud-model.tar.gz is the shipped bundle (chosen by validation PR-AUC, see fraud_selection.json). Also: each fine-tuned transformer candidate as int8 ONNX. Training data: see backend/ai-service/training/datasets/README.md." \
             out/fraud-*.tar.gz out/fraud_transformers.json out/fraud_baseline.json out/fraud_selection.json out/SHA256SUMS out/training-environment.txt

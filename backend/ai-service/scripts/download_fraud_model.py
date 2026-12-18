@@ -18,7 +18,18 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 BUNDLES = {
-    "fraud_model": {"meta.json", "baseline.joblib", "model.onnx", "tokenizer.json"},
+    "fraud_model": {
+        "meta.json",
+        "baseline.joblib",
+        "model.onnx",  # v4 and earlier: one transformer at the top level
+        "tokenizer.json",
+        # v5+: one folder per ensemble member
+        *(
+            f"{m}/{f}"
+            for m in ("distilbert", "distilmbert", "minilm")
+            for f in ("model.onnx", "tokenizer.json")
+        ),
+    },
     "feature_models": {
         "meta.json",
         "url.joblib",
@@ -44,18 +55,15 @@ def install(bundle: str) -> int:
     staging.mkdir(parents=True)
     with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tar:
         for member in tar.getmembers():
-            name = Path(member.name).name
             if member.isdir():
                 continue
-            if (
-                not member.isfile()
-                or name not in BUNDLES[bundle]
-                or member.name.lstrip("./") != name
-            ):
+            name = member.name.removeprefix("./")
+            if not member.isfile() or name not in BUNDLES[bundle]:  # exact allow-list: no ../
                 print(f"Unexpected archive member {member.name!r}. Not installed.")
                 return 1
             src = tar.extractfile(member)
             assert src is not None  # noqa: S101 - regular file
+            (staging / name).parent.mkdir(parents=True, exist_ok=True)
             (staging / name).write_bytes(src.read())
     shutil.rmtree(dest, ignore_errors=True)
     staging.rename(dest)
