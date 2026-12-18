@@ -105,12 +105,14 @@ go through link analysis.
 **Q23. What models are used?**
 A spam model (TF-IDF + logistic regression on the UCI SMS Spam Collection) for explanations, and a
 fraud model that gives the calibrated fraud probability. For the fraud model we compared TF-IDF +
-logistic regression, two fine-tuned DistilBERT models and an ensemble. (Chapter 6.)
+logistic regression, three fine-tuned transformers (DistilBERT, multilingual DistilBERT, multilingual
+MiniLM) and two ensembles; the shipped one averages TF-IDF, DistilBERT and MiniLM. Four specialised
+models handle links, emails, job adverts and scam type. Each has a model card in Section 6.13.
 
 **Q23b. Does every feature have its own machine-learning model?**
 No, on purpose. Message text, links, emails, job adverts, scam type and OCR use models. Facts that can be
 looked up (virus signatures, SPF/DKIM, domain age, feeds) and security checks use exact rules, because
-a model could only make them less reliable. (Section 6.12.)
+a model could only make them less reliable. (Section 6.14.)
 
 **Q23c. Tell me about a model that failed.**
 The first link model scored 0.90 on its own test but flagged 39% of genuine bank and government pages,
@@ -128,8 +130,29 @@ training.
 
 **Q25. Did DistilBERT beat the simple model?**
 They are nearly equal. DistilBERT is slightly ahead on validation and test PR-AUC, the simple model is
-better on the separate Indian set. Because they make different mistakes, their average (the ensemble)
-was best on validation, and our rule, fixed in advance, chose it.
+better on the separate Indian set. Because they make different mistakes, averaging them works better
+than either alone, and in version 5 the average of three (with MiniLM) had the best validation PR-AUC,
+so our rule, fixed in advance, chose it.
+
+**Q25b. Why add MiniLM instead of replacing the old models?**
+A different kind of model makes different mistakes, and averaging models whose mistakes differ cancels
+some of them. MiniLM is multilingual and trained to understand meaning, unlike DistilBERT's English
+word pieces. Alone it was not better (it flagged 31% of real adverts), but inside the ensemble it
+raised validation PR-AUC from 0.972 to 0.976. Nothing was removed; the rule decided what ships.
+
+**Q25c. What changed in version 5 and how much did it help?**
+We added 2,500 real reported scam SMS and about 900 real adverts and personal messages (Scam Shield,
+from the IMC 2025 smishing study, CC BY 4.0), plus MiniLM. On an independent set of 972 real messages
+(near-copies of training data removed), the share of real scams caught rose from 62% (v4) to about
+90%, and false alarms on real adverts fell from 30% to 19%. On our Indian set it catches 48 of 51
+scams instead of 45, but with 23 false alarms instead of 17.
+
+**Q25d. What is a model card and what is in yours?**
+A short standard summary of a trained model (Mitchell et al., 2019). Ours list the version, base
+model and architecture, parameter count, every training setting (epochs, batch size, learning rate,
+optimiser, token limit; or n-gram ranges, vocabulary size, C, tree settings), the data and splits,
+training time and machine, calibration, all results with confusion matrices, speed, size and
+limits. They are generated from the training result files, so they cannot go out of date.
 
 **Q26. What is TF-IDF?**
 A way to turn text into numbers: how often a word appears in this message, down-weighted if it
@@ -200,6 +223,12 @@ Indian adverts cut false alarms, and adding missing scam types raised the Indian
 to 88%; (2) the ensemble was slightly better than either model alone; (3) every model is weaker on
 the separate Indian set than on its own test data, which is why an independent test is needed.
 
+**Q42a. How do you know the real-SMS test is fair?**
+It is the dataset's own test split, never used for training or choosing. Before testing, any test
+message whose character 4-gram similarity to any training message was 0.75 or more was removed, so
+the model is not just recognising a copy. It is still the same dataset family as part of the training
+data, so it is "unseen messages", not "unseen kinds of scam".
+
 **Q42b. The simple model did better on the Indian set. Why did you not switch to it?**
 Because the rule (best validation PR-AUC) was fixed before training. Choosing a model by its test
 result turns the test set into training data and makes the reported result too optimistic.
@@ -209,7 +238,8 @@ No. Feedback goes to a human review queue; retraining is a deliberate manual ste
 
 **Q44. Where was the transformer trained?**
 On a free GitHub Actions runner (16 GB RAM, CPU only) by the `train-fraud-model.yml` workflow, because
-the laptop has no GPU and little free memory. The result is published as a GitHub release with
+the laptop has no GPU and little free memory. In version 5 the three transformers took about 32, 45
+and 34 minutes (DistilBERT, multilingual DistilBERT, MiniLM). The result is published as a GitHub release with
 checksums.
 
 ## 13.5 Scoring

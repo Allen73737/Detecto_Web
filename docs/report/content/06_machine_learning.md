@@ -1,7 +1,8 @@
 # 6. Machine Learning
 
-Detecto has two general text models and four specialised models (links, emails, job adverts and scam
-type, Section 6.11). This chapter explains the data, how the models were trained and
+Detecto has two general text models (the fraud model is itself an ensemble of three trained models)
+and four specialised models (links, emails, job adverts and scam type, Section 6.11). Section 6.13
+has a detailed model card for every trained model. This chapter explains the data, how the models were trained and
 chosen, the measured results, and what those results do and do not mean.
 
 ## 6.1 Why two models?
@@ -37,11 +38,12 @@ Many public datasets were examined by reading their actual rows, not only their 
 | SMS Phishing Dataset (Mishra and Soni, 2022, Mendeley, CC BY 4.0) | **Used** | 5,971 real SMS with three labels: ham, spam and **smishing** (fraud) |
 | Indian Scam SMS, synthetic and audited (Hugging Face, CC BY 4.0) | **Used** | 1,580 Indian scams and genuine look-alikes in English, Hindi, Hinglish and code-mixed styles, written by language models and then audited for label noise |
 | Scam/Spam India dataset (Hugging Face, Apache-2.0) | **Partly used** | Its "spam" label mixes honest adverts with scams. 165 adverts from four brands were added to training as "not fraud"; a separate sample was relabelled by hand for testing only |
+| Scam Shield SMS (rasheq, Hugging Face, CC BY 4.0; from the IMC 2025 smishing study and NCSU) | **Used (v5)** | Only its 10,481 **real** SMS were kept (9,353 scams, 833 adverts, 295 personal); its emails, written, translated and Mendeley-copied rows were left out. At most 2,500 scams go into training; its own test split is kept apart as an independent real test |
 | Detecto scam types and honest look-alikes (made for this project) | **Used** | 160 scams in ten types and 100 honest messages on the same topics, written with an AI assistant; invented, not real traffic |
 | Indian cyber-scam phone-call dataset (10,000 rows) | Rejected | Only 743 distinct messages: templates repeated, which would give falsely perfect scores |
-| ScamShield dataset (86,000 rows) | Rejected | Labels ordinary telemarketing as "scam" |
+| sidzzz07 "scamshield-dataset" (86,000 rows; a different dataset from Scam Shield SMS above) | Rejected | Labels ordinary telemarketing as "scam" |
 
-The two CC BY 4.0 datasets are stored in the repository (`training/datasets/`) with credit, so
+The CC BY 4.0 datasets are stored in the repository (`training/datasets/`) with credit, so
 training can be repeated exactly even if a website changes.
 
 ## 6.4 Preparing the fraud data
@@ -79,7 +81,9 @@ been checked by a second person; that limitation is stated wherever it is used.
 | Baseline | TF-IDF of words and word pairs plus character 3-5 grams, then logistic regression (C = 10) |
 | DistilBERT (English) | `distilbert-base-uncased`, fine-tuned 3 epochs, AdamW, learning rate 3e-5, batch 16, up to 128 tokens; best epoch kept by validation PR-AUC; exported to ONNX and quantised to 8-bit integers |
 | DistilBERT (multilingual) | `distilbert-base-multilingual-cased`, same settings; can read Devanagari script |
+| Multilingual MiniLM (added in v5) | `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`, same settings: 12 thinner layers (384 wide) trained to understand meaning across 50+ languages; added to strengthen, not replace |
 | Ensemble | The average of the baseline's and the best transformer's calibrated log-odds, with equal weights fixed in advance |
+| Ensemble of three (added in v5) | The average of the baseline and the **two** best transformers, again with equal fixed weights |
 
 All transformer numbers are measured on the **quantised ONNX file that ships**, not on the original
 model. Every candidate is calibrated with Platt scaling on the validation split.
@@ -103,6 +107,16 @@ Separate Indian test set (never used for training or tuning):
 
 {{FRAUD_INDIA}}
 
+Independent **real** reported SMS (Scam Shield's own test split; messages that were near-copies of
+any training message were removed first, leaving 972: 867 scams, 77 adverts, 28 personal):
+
+{{FRAUD_REAL}}
+
+**Before and after (v4 to v5) on the same real messages.** The v4 model never saw this kind of data;
+it is scored here only to show what the new data changed:
+
+{{FRAUD_REAL_COMPARE}}
+
 ![Figure 6.3 F1 score of each candidate on each test set](fraud_models)
 
 False alarms and catches on the Indian test set, by kind of message:
@@ -116,6 +130,28 @@ Size and speed:
 ![Figure 6.4 Calibration of the shipped fraud model on the test split](calibration)
 
 ## 6.8 What the results mean
+
+**Version 5 (current).** Three changes were made, without removing anything: (1) 2,500 real reported
+scam SMS and about 900 real adverts and personal messages from Scam Shield were added to training;
+(2) a third transformer, Multilingual MiniLM, was fine-tuned; (3) an ensemble of three (TF-IDF +
+DistilBERT + MiniLM) was added as a candidate. The fixed rule chose the three-member ensemble.
+
+- **Real-world catch rate rose sharply.** On real reported scams the old v4 model caught 62%; v5
+  catches about 90%, while flagging fewer real adverts (19% against 30%).
+- **The three-member ensemble is best on validation and test**, but only a little better than the
+  two-member one. On the Indian set the two-member ensemble would have been better (F1 0.82 against
+  0.79), but the rule was fixed in advance, so it was not switched (see Q42b).
+- **On the Indian set v5 catches more scams but raises more false alarms**: 48 of 51 scams caught with
+  23 false alarms, against 45 and 17 for v4. The development laptop gave exactly the same numbers as
+  the GitHub machine.
+- **MiniLM alone flags many real adverts (31%)**, so it is not good enough on its own; inside the
+  ensemble its different mistakes help.
+- **The validation and test splits now contain real Scam Shield messages**, which are harder, so the
+  v5 scores cannot be compared directly with the v4 scores. The real-SMS table above compares them on
+  the same messages.
+- **The cost:** the shipped bundle is 123 MB, and one message takes about 9 ms on a CPU instead of 4 ms.
+
+**Earlier versions (kept for the record).**
 
 - **Bigger is not automatically better.** With about 5,400 training messages, DistilBERT (English) and
   the simple TF-IDF model are almost equal on their own, and the simple model is better on the
@@ -163,9 +199,13 @@ File: `app/modules/fraud_model.py`.
 - English SMS from about 2011 to 2012 (UK, Singapore and India) plus synthetic Indian data; real
   recent Indian scams, WhatsApp chats and regional languages are under-represented.
 - The Indian test set was labelled by one AI-assisted pass and is small.
-- The 8-bit transformer rounds numbers slightly differently on different processors. On the
-  development laptop the shipped model caught 45 of 51 Indian scams with 17 false alarms, the same as
-  on the GitHub machine; the previous version differed by one or two messages.
+- The real reported SMS (Scam Shield) come mostly from English-speaking countries (USPS, toll, bank
+  and phone-company scams), not India. Their links and numbers were hidden by the dataset (`<URL>`,
+  `<PHONE_NUMBER>`), so the models learn wording, not links. A few reports are genuine bank
+  messages that people reported because a scammer was involved, so a little label noise remains.
+- The 8-bit transformers round numbers slightly differently on different processors. On the
+  development laptop the shipped v5 model caught 48 of 51 Indian scams with 23 false alarms, exactly
+  as on the GitHub machine.
 - The fraud probability describes the wording of the message, not its links or files; those are
   judged by other modules and appear in the risk score.
 - Nothing is learned automatically from users. Feedback is reviewed by a person and exported for a
@@ -203,14 +243,56 @@ shown, not every new kind.
 does not work on short messages. It is used only for job texts of 60 words or more, and when it finds
 nothing the report says that this is not a sign that the job is genuine.
 
-**Scam-type model.** It chooses among 17 types when the fraud model has raised a warning. No public
+**Scam-type model.** It chooses among 18 types (17 until version 1.1 added advance-fee scams from the real data) when the fraud model has raised a warning. No public
 dataset covers UPI, investment, task, impersonation, extortion, tech-support, romance, marketplace,
 money-mule and crypto scams together, so 160 example scams were written for this project, plus 100
 honest messages on the same topics for the fraud model. They are invented examples written with an AI
 assistant, not real messages. Rules and the model vote together; if a rule saw a fee being asked, the
 more exact type "training-fee scam" is kept.
 
-## 6.12 Where machine learning is not used, and why
+**Version 1.1 adds real scams.** Real reported SMS from Scam Shield were mapped onto Detecto's types
+(for example `bank_account` to banking, `toll_fine` and `government_tax` to impersonation, `login_alert`
+and `otp_theft` to credential theft). Families that do not fit one type (`job_task`, `other`, charity,
+business email) were left out. The big families are capped so one type cannot drown the rest. The
+cap was chosen **by cross-validation on the training data only**, with a rule fixed beforehand
+(highest mean of the accuracy on Indian/authored rows and on real rows):
+
+| Real scams per type | Indian and authored rows right (CV) | Real rows right (CV) | Mean |
+|---|---|---|---|
+| 0 (version 1.0) | 0.844 | - | - |
+| 100 | 0.834 | 0.700 | 0.767 |
+| 200 | 0.809 | 0.761 | 0.785 |
+| 400 | 0.796 | 0.798 | 0.797 |
+| **600 (chosen)** | 0.794 | 0.814 | **0.804** |
+
+On 830 **real** scams it had never seen (Scam Shield's test split, near-copies removed), version 1.1
+names the right type 83% of the time, while the rules alone manage 15% (they were written for Indian
+wording). **The honest cost:** on the 42 unseen Indian scams it fell from 90% to 76% (rules 74%; rules
+or model right 90%). Real-world coverage was judged more important, and in a scan the rules still vote
+alongside the model.
+
+## 6.13 Model cards
+
+A **model card** is a one-page summary of a trained model: what it is, how it was built, how well it
+works and where it fails (Mitchell et al., 2019). The cards below are **generated automatically** from
+the result files that training writes (`training/reports/*.json`), and the settings are read out of the
+trained model files themselves (`training/model_info.py`), so they always match the code that ships.
+
+How to read them:
+
+- **Precision**: of the messages the model flagged, the share that really were fraud.
+- **Recall**: of the real fraud messages, the share the model flagged.
+- **F1**: one number combining precision and recall (their harmonic mean).
+- **PR-AUC**: how well the model ranks fraud above non-fraud at every threshold (1.0 is perfect).
+- **Brier score**: the average squared gap between the probability and what really happened (lower is
+  better); it checks calibration.
+- **TN / FP / FN / TP** (the confusion matrix): true negatives, false alarms, missed fraud, caught fraud.
+- **Margin**: the raw score a model gives before calibration; Platt scaling turns it into a
+  probability with p = sigmoid(a x margin + b).
+
+{{MODEL_CARDS}}
+
+## 6.14 Where machine learning is not used, and why
 
 | Part | Why not |
 |---|---|

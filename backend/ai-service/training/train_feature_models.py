@@ -552,7 +552,7 @@ def train_scam_type() -> tuple[Any, dict[str, Any]]:
         "model": "TF-IDF words + characters, multinomial logistic regression",
         "label": f"one of {len(set(labels))} scam types",
         "data": "Indian Scam SMS (synthetic, audited, CC BY 4.0) + 160 messages written for Detecto"
-        f" + {sum(taken.values())} real reported scam SMS (Scam Shield, CC BY 4.0, at most"
+        f" + {sum(taken.values()):,} real reported scam SMS (Scam Shield, CC BY 4.0, at most"
         f" {REAL_PER_TYPE} per type)",
         "n": len(texts),
         "by_type": dict(Counter(labels)),

@@ -23,8 +23,10 @@ number in this report was measured, not estimated.
 
 The fraud model is trained on real SMS with fraud labels (CC BY 4.0) plus Indian examples, using
 splits that keep near-duplicate messages together, and it is calibrated so that its probability
-means something. A fine-tuned DistilBERT transformer was trained and compared with a simpler model
-under a rule fixed in advance; the result of that comparison is reported as it came out.
+means something. Three fine-tuned transformers (DistilBERT, multilingual DistilBERT and multilingual
+MiniLM) were trained and compared with a simpler model under a rule fixed in advance; the shipped
+model is an ensemble of three of them. In version 5, 2,500 real reported scam SMS were added, and on an
+independent set of real reported scams the share caught rose from 62% to about 90%.
 
 The system has three parts that talk only over HTTP: a React website, a Node.js gateway, and a
 Python analysis service. It also offers investigation cases, a complaint draft for

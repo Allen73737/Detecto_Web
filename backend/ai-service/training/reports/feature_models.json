@@ -1,65 +1,169 @@
 {
   "models": {
     "scam_type": {
-      "version": "scam-type-1.0.0",
+      "version": "scam-type-1.1.0",
       "model": "TF-IDF words + characters, multinomial logistic regression",
-      "label": "one of 17 scam types",
-      "data": "Indian Scam SMS (synthetic, audited, CC BY 4.0) + 160 messages written for Detecto",
-      "n": 955,
+      "label": "one of 18 scam types",
+      "data": "Indian Scam SMS (synthetic, audited, CC BY 4.0) + 160 messages written for Detecto + 3674 real reported scam SMS (Scam Shield, CC BY 4.0, at most 600 per type)",
+      "n": 4629,
       "by_type": {
-        "communication.credential_theft": 114,
-        "financial.lottery": 113,
-        "financial.banking": 110,
-        "other.utility": 119,
+        "communication.credential_theft": 441,
+        "financial.lottery": 544,
+        "financial.banking": 710,
+        "other.utility": 719,
         "recruitment.job_offer": 112,
-        "other.delivery": 112,
-        "financial.loan": 115,
+        "other.delivery": 712,
+        "financial.loan": 133,
         "financial.upi": 16,
-        "financial.investment": 16,
+        "financial.investment": 137,
         "recruitment.task_scam": 16,
-        "other.impersonation": 16,
+        "other.impersonation": 616,
         "other.extortion": 16,
-        "other.tech_support": 16,
-        "other.romance": 16,
-        "other.marketplace": 16,
+        "other.tech_support": 50,
+        "other.romance": 179,
+        "other.marketplace": 72,
         "financial.money_mule": 16,
-        "financial.crypto": 16
+        "financial.crypto": 16,
+        "financial.advance_fee": 124
       },
       "cross_validation": {
         "folds": 5,
-        "model_accuracy": 0.844,
-        "model_macro_f1": 0.6517,
-        "rules_accuracy": 0.355,
-        "n": 955
+        "model_accuracy": 0.8095,
+        "model_macro_f1": 0.6021,
+        "rules_accuracy": 0.1663,
+        "n": 4629
       },
       "unseen": {
         "n": 42,
-        "model_accuracy": 0.9048,
+        "model_accuracy": 0.7619,
         "rules_accuracy": 0.7381,
-        "either_right": 0.9286
+        "either_right": 0.9048
+      },
+      "real_unseen": {
+        "n": 830,
+        "model_accuracy": 0.8325,
+        "rules_accuracy": 0.1482,
+        "either_right": 0.8386,
+        "per_type": {
+          "communication.credential_theft": {
+            "n": 36,
+            "model_recall": 0.722
+          },
+          "financial.advance_fee": {
+            "n": 18,
+            "model_recall": 0.722
+          },
+          "financial.banking": {
+            "n": 374,
+            "model_recall": 0.832
+          },
+          "financial.investment": {
+            "n": 13,
+            "model_recall": 0.538
+          },
+          "financial.loan": {
+            "n": 3,
+            "model_recall": 0.333
+          },
+          "financial.lottery": {
+            "n": 62,
+            "model_recall": 0.903
+          },
+          "other.delivery": {
+            "n": 103,
+            "model_recall": 0.951
+          },
+          "other.impersonation": {
+            "n": 98,
+            "model_recall": 0.878
+          },
+          "other.marketplace": {
+            "n": 10,
+            "model_recall": 0.1
+          },
+          "other.romance": {
+            "n": 17,
+            "model_recall": 0.941
+          },
+          "other.tech_support": {
+            "n": 2,
+            "model_recall": 1.0
+          },
+          "other.utility": {
+            "n": 94,
+            "model_recall": 0.787
+          }
+        }
       },
       "per_type_recall_cv": {
-        "communication.credential_theft": 0.746,
-        "financial.banking": 0.918,
-        "financial.crypto": 0.438,
-        "financial.investment": 0.5,
-        "financial.loan": 0.974,
-        "financial.lottery": 0.956,
-        "financial.money_mule": 0.375,
-        "financial.upi": 0.812,
-        "other.delivery": 1.0,
-        "other.extortion": 0.5,
-        "other.impersonation": 0.312,
-        "other.marketplace": 0.062,
-        "other.romance": 0.375,
-        "other.tech_support": 0.562,
-        "other.utility": 0.992,
-        "recruitment.job_offer": 0.92,
-        "recruitment.task_scam": 0.25
+        "communication.credential_theft": 0.721,
+        "financial.advance_fee": 0.677,
+        "financial.banking": 0.796,
+        "financial.crypto": 0.25,
+        "financial.investment": 0.708,
+        "financial.loan": 0.887,
+        "financial.lottery": 0.888,
+        "financial.money_mule": 0.062,
+        "financial.upi": 0.5,
+        "other.delivery": 0.938,
+        "other.extortion": 0.062,
+        "other.impersonation": 0.812,
+        "other.marketplace": 0.208,
+        "other.romance": 0.849,
+        "other.tech_support": 0.26,
+        "other.utility": 0.857,
+        "recruitment.job_offer": 0.929,
+        "recruitment.task_scam": 0.0
       },
-      "sha256": "4b02bec16d7b37e8b1b1d0e0410dbb14f0f1c2c6d43cad7c715f219b6a283a86",
-      "size_mb": 3.2,
-      "trained_at": "2026-12-14T05:35:34+00:00"
+      "components": [
+        {
+          "part": "-",
+          "type": "TfidfVectorizer",
+          "settings": {
+            "ngram_range": [
+              1,
+              2
+            ],
+            "sublinear_tf": true
+          },
+          "learned": {
+            "vocabulary_size": 59069
+          }
+        },
+        {
+          "part": "-",
+          "type": "TfidfVectorizer",
+          "settings": {
+            "analyzer": "char_wb",
+            "min_df": 2,
+            "ngram_range": [
+              3,
+              5
+            ],
+            "sublinear_tf": true
+          },
+          "learned": {
+            "vocabulary_size": 44412
+          }
+        },
+        {
+          "part": "-",
+          "type": "LogisticRegression",
+          "settings": {
+            "C": 10,
+            "class_weight": "balanced",
+            "max_iter": 3000,
+            "random_state": 42
+          },
+          "learned": {
+            "weights": 1862676,
+            "classes": 18
+          }
+        }
+      ],
+      "sha256": "eb67d9fdebac21621615ba2d97f1d74e59512f445c25a21151ad6851a2d351eb",
+      "size_mb": 11.32,
+      "trained_at": "2026-12-18T03:16:00+00:00"
     },
     "url": {
       "version": "url-2.0.0",
@@ -337,9 +441,54 @@
         "https://login.microsoftonline.com/common/oauth2/v2.0/authorize?client_id=4765445b",
         "https://www.paypal.com/signin"
       ],
+      "components": [
+        {
+          "part": "chars",
+          "type": "TfidfVectorizer",
+          "settings": {
+            "analyzer": "char",
+            "max_features": 60000,
+            "min_df": 4,
+            "ngram_range": [
+              2,
+              5
+            ],
+            "sublinear_tf": true
+          },
+          "learned": {
+            "vocabulary_size": 60000
+          }
+        },
+        {
+          "part": "chars",
+          "type": "LogisticRegression",
+          "settings": {
+            "C": 10,
+            "max_iter": 3000,
+            "random_state": 42
+          },
+          "learned": {
+            "weights": 60001
+          }
+        },
+        {
+          "part": "shape",
+          "type": "HistGradientBoostingClassifier",
+          "settings": {
+            "l2_regularization": 1.0,
+            "learning_rate": 0.06,
+            "max_iter": 300,
+            "random_state": 42
+          },
+          "learned": {
+            "trees": 257,
+            "features_in": 23
+          }
+        }
+      ],
       "sha256": "4884a983c79961afa0d31105da97e8519021ab88d43e24962faff3f08ae61fdb",
       "size_mb": 1.31,
-      "trained_at": "2026-12-14T05:35:54+00:00"
+      "trained_at": "2026-12-18T03:16:28+00:00"
     },
     "jobs": {
       "version": "jobs-1.0.0",
@@ -587,9 +736,56 @@
           "rate": 0.0
         }
       },
-      "sha256": "98a84b2665875536bcf1adf40ae716a8cc5c802f2ceafe30f6a79230a4634f9b",
+      "components": [
+        {
+          "part": "-",
+          "type": "TfidfVectorizer",
+          "settings": {
+            "max_features": 40000,
+            "min_df": 3,
+            "ngram_range": [
+              1,
+              2
+            ],
+            "sublinear_tf": true
+          },
+          "learned": {
+            "vocabulary_size": 40000
+          }
+        },
+        {
+          "part": "-",
+          "type": "TfidfVectorizer",
+          "settings": {
+            "analyzer": "char_wb",
+            "max_features": 40000,
+            "min_df": 5,
+            "ngram_range": [
+              3,
+              5
+            ],
+            "sublinear_tf": true
+          },
+          "learned": {
+            "vocabulary_size": 40000
+          }
+        },
+        {
+          "part": "-",
+          "type": "LogisticRegression",
+          "settings": {
+            "C": 10,
+            "max_iter": 3000,
+            "random_state": 42
+          },
+          "learned": {
+            "weights": 80001
+          }
+        }
+      ],
+      "sha256": "a820ae017f19598015ab0ba30cc80756f24c7ecc7c1ffb0e50ab8dc64a41ca76",
       "size_mb": 1.46,
-      "trained_at": "2026-12-14T05:36:34+00:00"
+      "trained_at": "2026-12-18T03:17:19+00:00"
     },
     "email": {
       "version": "email-1.0.0",
@@ -862,9 +1058,37 @@
           "rate": 0.0962
         }
       },
-      "sha256": "26656d20fec4ad2d94d5b9c3951f50d35cad3c0b73303030dad0af36296bc1f5",
+      "components": [
+        {
+          "part": "-",
+          "type": "TfidfVectorizer",
+          "settings": {
+            "ngram_range": [
+              1,
+              2
+            ],
+            "sublinear_tf": true
+          },
+          "learned": {
+            "vocabulary_size": 14997
+          }
+        },
+        {
+          "part": "-",
+          "type": "LogisticRegression",
+          "settings": {
+            "C": 5.0,
+            "max_iter": 3000,
+            "random_state": 42
+          },
+          "learned": {
+            "weights": 14998
+          }
+        }
+      ],
+      "sha256": "2991d13796a09e03a6599b608487b01d6e3314b275c0470cbf1f864efb8d3144",
       "size_mb": 0.27,
-      "trained_at": "2026-12-14T05:39:37+00:00"
+      "trained_at": "2026-12-18T03:22:13+00:00"
     }
   }
 }

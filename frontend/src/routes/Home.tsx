@@ -81,7 +81,7 @@ function SectionHeading({
 
 const STATS = [
   { value: 47, decimals: 0, suffix: '', label: 'detection rules' },
-  { value: 0.904, decimals: 3, suffix: '', label: 'fraud-model F1 (held-out test)' },
+  { value: 0.905, decimals: 3, suffix: '', label: 'fraud-model F1 (held-out test)' },
   { value: 24, decimals: 0, suffix: 'h', label: 'until reports are deleted' },
 ];
 

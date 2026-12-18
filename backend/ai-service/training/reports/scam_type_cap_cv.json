@@ -1,0 +1,22 @@
+{
+  "0": {
+    "india_authored_cv": 0.844,
+    "real_cv": null
+  },
+  "100": {
+    "india_authored_cv": 0.8335,
+    "real_cv": 0.7004
+  },
+  "200": {
+    "india_authored_cv": 0.8094,
+    "real_cv": 0.7611
+  },
+  "400": {
+    "india_authored_cv": 0.7958,
+    "real_cv": 0.7977
+  },
+  "600": {
+    "india_authored_cv": 0.7937,
+    "real_cv": 0.8136
+  }
+}

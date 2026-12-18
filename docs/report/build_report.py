@@ -39,6 +39,7 @@ GREY = RGBColor(0x55, 0x5F, 0x5A)
 
 sys.path.insert(0, str(HERE))
 import figures  # noqa: E402
+import model_cards  # noqa: E402
 
 
 # ------------------------------------------------------------------------------- live data
@@ -66,7 +67,9 @@ MODEL_NAMES = {
     "baseline": "TF-IDF + logistic regression",
     "distilbert": "DistilBERT (English)",
     "distilmbert": "DistilBERT (multilingual)",
-    "ensemble": "Ensemble (TF-IDF + DistilBERT)",
+    "minilm": "Multilingual MiniLM",
+    "ensemble": "Ensemble (TF-IDF + best transformer)",
+    "ensemble3": "Ensemble (TF-IDF + two best transformers)",
 }
 
 
@@ -75,7 +78,7 @@ def live_data() -> dict[str, Any]:
     data = _collect(reports)
     for key, c in ((data["selection"] or {}).get("candidates") or {}).items():
         c["model"] = MODEL_NAMES.get(key, c["model"])
-    if data["shipped"]:
+    if data["shipped"] and "members" not in data["shipped"]:  # v5+ names its members itself
         data["shipped"]["model"] = MODEL_NAMES.get(data["shipped"]["kind"], data["shipped"]["model"])
     return data
 
@@ -101,6 +104,8 @@ def _collect(reports: Path) -> dict[str, Any]:
         "experiments": _json(reports / "experiments.json"),
         "selection": _json(reports / "fraud_selection.json"),
         "baseline": _json(reports / "fraud_baseline.json"),
+        "transformers": _json(reports / "fraud_transformers.json"),
+        "v4_real": _json(reports / "fraud_v4_on_real_test.json"),
         "shipped": _json(reports / "fraud_model_meta.json"),
         "features": (_json(reports / "feature_models.json") or {}).get("models"),
         "counts": _counts(),
@@ -161,12 +166,35 @@ def placeholder(name: str, data: dict[str, Any]) -> list[list[str]] | str:
             ["Calibration error (ECE)", _f(t["ece"], 4)],
             ["Confusion matrix (TN / FP / FN / TP)", f"{cm['tn']} / {cm['fp']} / {cm['fn']} / {cm['tp']}"],
         ]  # fmt: skip
-    if name in ("FRAUD_VALIDATION", "FRAUD_TEST", "FRAUD_INDIA"):
-        part = {"FRAUD_VALIDATION": "validation", "FRAUD_TEST": "test", "FRAUD_INDIA": "india"}[name]
+    if name == "FRAUD_REAL_COMPARE" and sel and data["v4_real"]:
+        old = data["v4_real"]
+        rows = [["Model", "Real scams caught", "Real adverts flagged", "Real personal flagged",
+                 "F1", "PR-AUC"]]  # fmt: skip
+
+        def rate(v: dict[str, Any] | None) -> str:
+            return f"{v['flagged']}/{v['n']} ({v['rate']:.0%})" if v else "-"
+
+        k = old["by_kind"]
+        rows.append(["v4 shipped model (before)", rate(k.get("scam")), rate(k.get("spam")),
+                     rate(k.get("safe")), _f(old["real_test"]["f1"]),
+                     _f(old["real_test"]["pr_auc"])])  # fmt: skip
+        for key, c in sel["candidates"].items():
+            if "real_test" not in c:
+                continue
+            k, m = c["real_test_by_kind"], c["real_test"]
+            mark = " (chosen)" if key == sel["chosen"] else ""
+            rows.append([f"{c['model']}{mark}", rate(k.get("scam")), rate(k.get("spam")),
+                         rate(k.get("safe")), _f(m["f1"]), _f(m["pr_auc"])])  # fmt: skip
+        return rows
+    if name in ("FRAUD_VALIDATION", "FRAUD_TEST", "FRAUD_INDIA", "FRAUD_REAL"):
+        part = {"FRAUD_VALIDATION": "validation", "FRAUD_TEST": "test", "FRAUD_INDIA": "india",
+                "FRAUD_REAL": "real_test"}[name]  # fmt: skip
         if not sel:
             return "(Run the training workflow to fill this table.)"
         rows = [["Model", "Precision", "Recall", "F1", "PR-AUC", "Brier"]]
         for key, c in sel["candidates"].items():
+            if part not in c:
+                continue
             m = c[part]
             mark = " (chosen)" if key == sel["chosen"] else ""
             rows.append(
@@ -211,6 +239,11 @@ def placeholder(name: str, data: dict[str, Any]) -> list[list[str]] | str:
             "india_synthetic:safe": "Indian synthetic, genuine look-alikes (not fraud)",
             "india_synthetic:scam": "Indian synthetic, scams (fraud)",
             "india_adverts:spam": "Indian real adverts, four brands (not fraud)",
+            "scamshield_real:scam": "Real reported SMS scams, Scam Shield (fraud, capped at 2,500)",
+            "scamshield_real:spam": "Real reported SMS adverts, Scam Shield (not fraud)",
+            "scamshield_real:safe": "Real personal SMS, Scam Shield (not fraud)",
+            "detecto_authored:scam": "Scam types written for Detecto (fraud)",
+            "detecto_authored:safe": "Honest look-alikes written for Detecto (not fraud)",
         }
         for k, v in d["by_source_and_label"].items():
             rows.append([names.get(k, k), str(v)])
@@ -286,7 +319,7 @@ def add_table(doc: Any, rows: list[list[str]]) -> None:
     for j in range(cols):
         cells = [re.sub(r"[*`]", "", r[j]) for r in rows]
         longest_word = max(len(w) for c in cells for w in (c.split() or [""]))
-        need.append(max(min(max(len(c) for c in cells), 60), longest_word * 1.25, 7))
+        need.append(max(min(max(len(c) for c in cells), 60), longest_word * 1.25, 9))
     widths = [Cm(16.4 * n / sum(need)) for n in need]
     for j, width in enumerate(widths):
         table.columns[j].width = width
@@ -390,7 +423,9 @@ def title_page(doc: Any, data: dict[str, Any]) -> None:
 
 
 def render(doc: Any, md: str, data: dict[str, Any]) -> None:
-    lines = md.splitlines()
+    lines = []
+    for raw in md.splitlines():  # generated sections expand into ordinary report markdown
+        lines += model_cards.cards_markdown(data) if raw.strip() == "{{MODEL_CARDS}}" else [raw]
     i = 0
     def inline_value(m: re.Match[str]) -> str:
         value = placeholder(m.group(1), data)
@@ -471,7 +506,7 @@ def render(doc: Any, md: str, data: dict[str, Any]) -> None:
             p.paragraph_format.space_after = Pt(3)
             _inline(p, " ".join(text))
         else:
-            if re.fullmatch(r"\*\*Q\d+b?\..*\*\*", line):
+            if re.fullmatch(r"\*\*Q\d+[a-z]?\..*\*\*", line):
                 p = doc.add_paragraph()
                 p.paragraph_format.keep_with_next = True
                 p.paragraph_format.space_after = Pt(1)

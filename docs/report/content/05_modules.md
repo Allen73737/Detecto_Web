@@ -62,7 +62,8 @@ marks or capitals), which is only a weak sign.
 
 Two models read the message wording (full details in Chapter 6):
 
-- **Fraud model** (an ensemble of TF-IDF + logistic regression and a fine-tuned DistilBERT; label:
+- **Fraud model** (an ensemble of TF-IDF + logistic regression, a fine-tuned DistilBERT and a
+  fine-tuned multilingual MiniLM, averaged on calibrated log-odds; label:
   fraud vs. everything else; adverts are *not* fraud). It gives the
   calibrated **fraud probability** for short messages and a warning signal when the probability is
   0.5 or more, and highlights the phrases that influenced it most.

@@ -13,7 +13,8 @@ but could not be run in the development environment; the reason is given.
 | Personal-data masking before storage | Done |
 | Rule layer, {{RULE_COUNT}} rules including Indian scams and Hinglish | Done |
 | Spam model (TF-IDF + logistic regression, calibrated) | Done |
-| Fraud model with calibrated fraud probability; DistilBERT trained and compared | Done |
+| Fraud model with calibrated fraud probability; three transformers trained and compared; v5 adds real reported SMS and ships a three-member ensemble | Done |
+| Model cards for every trained model, generated from the training results | Done |
 | Specialised models for links, emails, job adverts and scam type, with three new datasets | Done |
 | Separate Indian test set with brand-held-out adverts | Done (one labeller) |
 | Link analysis: look-alikes, redirects, page checks, domain age, TLS, favicons | Done |

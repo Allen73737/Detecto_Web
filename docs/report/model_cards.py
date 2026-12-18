@@ -64,7 +64,7 @@ def _table(rows: list[list[str]]) -> list[str]:
 
 
 def _metrics_table(parts: dict[str, dict[str, Any] | None]) -> list[str]:
-    rows = [["Data", "Messages", "Precision", "Recall", "F1", "PR-AUC", "Brier", "TN / FP / FN / TP"]]
+    rows = [["Data", "Count", "Prec.", "Recall", "F1", "PR-AUC", "Brier", "TN / FP / FN / TP"]]
     for name, m in parts.items():
         if not m:
             continue
@@ -101,7 +101,9 @@ def _data_line(d: dict[str, Any] | None) -> str:
     return f"{_f(d['n'])} messages ({_f(d['fraud'])} fraud) after cleaning; splits: {parts}; {d.get('split_method', '')}"
 
 
-def _fraud_card(key: str, m: dict[str, Any], title: str) -> list[str]:
+def _fraud_card(
+    key: str, m: dict[str, Any], title: str, sizes: dict[str, float] | None = None
+) -> list[str]:
     tr = m.get("training") or {}
     base = BASES.get(m.get("base_model", ""))
     rows = [["Item", "Detail"], ["Version", m["version"]], ["What it does",
@@ -132,26 +134,33 @@ def _fraud_card(key: str, m: dict[str, Any], title: str) -> list[str]:
     else:
         rows += [
             ["Components (read from the trained file)", _components(m.get("components"))],
-            ["Training time", f"{_f(m.get('fit_seconds'))} seconds"],
+            ["Training time", f"{_f(m.get('fit_seconds'), 1)} seconds"],
         ]
     cal = m.get("calibration") or {}
     rows += [
         ["Training data", _data_line(m.get("data"))],
-        ["Calibration", f"{cal.get('method', '-')}: p = sigmoid({_f(cal.get('a'), 4)} x margin + "
-         f"{_f(cal.get('b'), 4)})"],
-        ["Size", f"{_f(m.get('size_mb'), 1)} MB" if m.get("size_mb") else "-"],
+        ["Calibration", f"{cal.get('method', '-')}: p = sigmoid({_f(cal.get('a'), 4)} x margin "
+         f"{'-' if cal.get('b', 0) < 0 else '+'} {_f(abs(cal.get('b', 0)), 4)})"],
         ["Speed (CPU)", f"{m['latency_ms']['single_median']} ms for one message; "
          f"{m['latency_ms']['per_message_in_batch']} ms per message in a batch"],
         ["Trained", f"{m.get('trained_at', '-')} on {m.get('hardware', {}).get('platform', '-')}"],
         ["Known limits", LIMITS["fraud"]],
     ]  # fmt: skip
+    if m.get("size_mb"):
+        rows.insert(-3, ["Size", f"{_f(m['size_mb'], 1)} MB (int8 ONNX file)"])
+    elif m.get("members") and sizes:
+        mb = sum(sizes.get(x["name"], 0) for x in m["members"])
+        rows.insert(-3, ["Size", f"{mb:.1f} MB of transformer files plus the small TF-IDF file "
+                         "(download about 123 MB compressed)"])  # fmt: skip
     out = [f"### {title}", "", *_table(rows)]
-    out += [f"Results of {m['version']} (threshold 0.5):", ""]
+    out += [f"Results of {m['version']} at threshold 0.5. Validation was used for calibration and "
+            "choosing; Test is the held-out split; Indian set is the separate Indian test set; Real "
+            "SMS is Scam Shield's real test split with near-copies of training messages removed.", ""]
     out += _metrics_table({
-        "Validation (used for calibration and choosing)": m.get("validation"),
-        "Test (held out)": m.get("test"),
-        "Indian test set (separate)": m.get("india"),
-        "Real reported SMS (Scam Shield test split)": m.get("real_test"),
+        "Validation": m.get("validation"),
+        "Test": m.get("test"),
+        "Indian set": m.get("india"),
+        "Real SMS": m.get("real_test"),
     })  # fmt: skip
     if m.get("real_test_by_kind"):
         k = m["real_test_by_kind"]
@@ -206,7 +215,7 @@ def _feature_card(key: str, m: dict[str, Any]) -> list[str]:
                 [t, _f(v["n"]), f"{v['model_recall']:.0%}"]
                 for t, v in m["real_unseen"]["per_type"].items()])  # fmt: skip
         return out
-    out += _metrics_table({"Validation": m.get("validation"), "Test (held out)": m.get("test")})
+    out += _metrics_table({"Validation": m.get("validation"), "Test": m.get("test")})
     if m.get("unseen"):
         out += _table([["Test on data from a source it never saw", "Flagged"]]
                       + [[k, _rate(v)] for k, v in m["unseen"].items()])  # fmt: skip
@@ -229,7 +238,7 @@ def cards_markdown(data: dict[str, Any]) -> list[str]:
             ["Speed", f"{spam['latency_ms_per_message']} ms per message"],
             ["Trained", f"{spam['trained_at'][:10]} on {spam['hardware']['platform']}"],
             ["Known limits", LIMITS["spam"]]]),  # fmt: skip
-            *_metrics_table({"Test (held out)": t})]
+            *_metrics_table({"Test": t})]
     tfs = data.get("transformers") or {}
     base = data.get("baseline")
     if base:
@@ -240,7 +249,8 @@ def cards_markdown(data: dict[str, Any]) -> list[str]:
         out += _fraud_card(k, m, f"Fraud model candidate: {names.get(k, k)}")
     shipped = data.get("shipped")
     if shipped:
-        out += _fraud_card("shipped", shipped, f"Shipped fraud model: {shipped['version']}")
+        sizes = {k: c.get("size_mb", 0) for k, c in (tfs.get("candidates") or {}).items()}
+        out += _fraud_card("shipped", shipped, f"Shipped fraud model: {shipped['version']}", sizes)
     for k in FEATURE_TITLES:
         if (data.get("features") or {}).get(k):
             out += _feature_card(k, data["features"][k])

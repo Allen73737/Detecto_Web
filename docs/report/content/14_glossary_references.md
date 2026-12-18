@@ -6,8 +6,8 @@
 |---|---|
 | API | A way for programs to talk to each other over HTTP |
 | Calibration | Making a model's number behave like a real probability |
-| ClamAV / clamd | A free antivirus engine / its background service that scans files sent to it |
 | CI (continuous integration) | Automatic checks and tests that run on every code change |
+| ClamAV / clamd | A free antivirus engine / its background service that scans files sent to it |
 | CORS | Browser rule about which websites may call an API |
 | dHash | A small fingerprint of an image that stays the same when the image is resized |
 | DistilBERT | A smaller, faster version of the BERT language model |
@@ -26,12 +26,14 @@
 | Logistic regression | A model that adds up weighted features into a score and turns it into a probability |
 | Magic bytes | The first bytes of a file that identify its real type |
 | Masking / redaction | Hiding parts of personal data (for example most digits of a phone number) |
+| MiniLM | A small transformer made by distillation; the multilingual version used here has 12 thin layers |
+| Model card | A short standard summary of a model: data, settings, results and limits |
 | Noisy-OR | A formula that combines independent warning signs: 1 - product of (1 - e) |
+| Occlusion | Explaining a model by removing parts of the input and watching the score change |
 | OCR | Reading text from images |
 | ONNX / quantisation | A portable model format / storing weights as 8-bit integers to make a model smaller and faster |
-| Occlusion | Explaining a model by removing parts of the input and watching the score change |
-| PR-AUC | Area under the precision-recall curve; a threshold-free measure for rare classes |
 | Platt scaling | Fitting a small formula that turns a model score into a calibrated probability |
+| PR-AUC | Area under the precision-recall curve; a threshold-free measure for rare classes |
 | PWA | Progressive Web App: a website that can be installed like an app |
 | RDAP | The modern WHOIS: registration data for domains and IP addresses |
 | Smishing | Phishing by SMS |
@@ -65,6 +67,15 @@
 13. OpenPhish community feed; Phishing.Database (MIT); URLhaus by abuse.ch.
 14. National Cyber Crime Reporting Portal, cybercrime.gov.in, and helpline 1930 (Indian Cyber Crime
     Coordination Centre, Ministry of Home Affairs).
+15. S. Agarwal, A. Papasavva, G. Suarez-Tangil, M. Vasek. "Fishing for Smishing: Understanding SMS
+    Phishing Infrastructure and Strategies by Mining Public User Reports." ACM IMC '25, 2025,
+    doi:10.1145/3730567.3764431. Used through rasheq, "Scam Shield SMS", Hugging Face Datasets
+    (CC BY 4.0; its NCSU part MIT).
+16. N. Reimers, I. Gurevych. "Making Monolingual Sentence Embeddings Multilingual using Knowledge
+    Distillation." EMNLP, 2020. (paraphrase-multilingual-MiniLM-L12-v2.)
+17. W. Wang, F. Wei, L. Dong, H. Bao, N. Yang, M. Zhou. "MiniLM: Deep Self-Attention Distillation for
+    Task-Agnostic Compression of Pre-Trained Transformers." NeurIPS, 2020.
+18. M. Mitchell et al. "Model Cards for Model Reporting." ACM FAT*, 2019.
 
 ## 14.3 Appendix A: Running the project
 

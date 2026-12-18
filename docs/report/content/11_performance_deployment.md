@@ -14,7 +14,7 @@ All numbers were measured on the development laptop (Intel Core i3-1115G4, 2 cor
 | Link with live checks | python.org 15.1 s at first, now 4.9 s; github.com 3.8 s; wikipedia.org 3.0 s | under 4 s | Nearly met; depends on the website and the network |
 | New screenshot (900 x 520), end to end | first check after start 11 to 12 s; then 5.5, 3.6 and 3.2 s | under 4 s | Met only when warm; reading the text is 2.0 to 3.7 s of it. Early versions took 7 to 36 s |
 | Same screenshot again | 7.0 s before, 1.7 s with the result cache | | Met for repeats |
-| Fraud model (ensemble), one message | about 35 to 45 ms on the laptop, 9 ms on the CI machine | | The first message also loads the model |
+| Fraud model (v5 ensemble of three), one message | about 52 ms on the laptop, 9 ms on the CI machine; word explanation 0.44 s | | Loading the three models takes about 46 s on the laptop, once at start |
 | 50 scans at the same time | all 50 succeeded; p50 about 23 s | | One AI process, 4 threads, 2 cores |
 
 ## 11.2 What was done to make it faster

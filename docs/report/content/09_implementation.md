@@ -37,7 +37,7 @@
 |---|---|
 | Python 3.11, FastAPI, Uvicorn, Pydantic 2 | Fast typed API; Pydantic defines the report contract |
 | scikit-learn, NumPy, joblib | TF-IDF, logistic regression, metrics, model files |
-| PyTorch + Hugging Face Transformers (training only) | Fine-tuning DistilBERT |
+| PyTorch + Hugging Face Transformers (training only) | Fine-tuning DistilBERT, multilingual DistilBERT and multilingual MiniLM |
 | ONNX Runtime + tokenizers (runtime) | Running the 8-bit transformer quickly without PyTorch |
 | OpenCV, Pillow, Tesseract / RapidOCR, wordninja | Image cleaning, OCR, QR decoding, word re-splitting |
 | pypdf, pypdfium2, python-docx | Reading and rendering PDF and Word files |

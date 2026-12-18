@@ -184,7 +184,14 @@ Render/Vercel/Cloudflare configs, demo script and samples. Numbers: `docs/testin
   The Indian set was labelled in one AI-assisted pass, not double-checked.
 - **Specialised models** (release `feature-models-v2`, Dec 2026): link, email, job-advert and scam-type
   models with three new datasets; numbers and limits in Section 6.11 of the project report. ML is
-  deliberately not used for look-up facts, security checks or the final risk score (Section 6.12).
+  deliberately not used for look-up facts, security checks or the final risk score (Section 6.14).
+- **Fraud model v5 and feature models v3** (releases `fraud-model-v5`, `feature-models-v3`,
+  2026-12-18): real reported SMS from Scam Shield (CC BY 4.0) added to fraud and scam-type training;
+  a third transformer (multilingual MiniLM) fine-tuned; the fixed rule shipped a three-member
+  ensemble (TF-IDF + DistilBERT + MiniLM). On an independent real-SMS test, real scams caught went
+  from 62% (v4) to 90%. Trade-offs, stated in Chapter 6: Indian-set false alarms 17 -> 23, and the
+  scam-type model's Indian unseen accuracy 90% -> 76% (real-scam typing 83%, rules 15%).
+  Auto-generated model cards for every model (Section 6.13).
 - **ClamAV antivirus** over clamd INSTREAM; infected files are never opened (risk floor 95); a
   missing or failed scan is a limitation, never clean. CI runs it against a real ClamAV container
   with the EICAR test file.
