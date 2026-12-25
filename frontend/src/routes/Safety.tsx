@@ -19,6 +19,8 @@ import { Reveal, Stagger, StaggerItem, Tilt } from '@/components/motion';
 import { Scanner } from '@/components/scanner/Scanner';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, Input } from '@/components/ui/primitives';
+import { api, type ReputationResult } from '@/lib/api';
+import { CATEGORY_LABEL } from '@/lib/format';
 import { pwnedCount } from '@/lib/pwned';
 import { readHistory } from '@/lib/session';
 import { cn } from '@/lib/utils';
@@ -244,6 +246,89 @@ type Breach =
   | { state: 'found'; count: number }
   | { state: 'not-found' }
   | { state: 'error'; message: string };
+
+function ReputationCheck() {
+  const [value, setValue] = useState('');
+  const [result, setResult] = useState<ReputationResult | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const check = async () => {
+    setBusy(true);
+    setError('');
+    setResult(null);
+    try {
+      setResult(await api.reputation(value));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'The lookup could not be completed.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const label = { upi: 'UPI ID', phone: 'Phone number', email: 'E-mail address' };
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Check a UPI ID, phone number or e-mail</CardTitle>
+        <p className="text-xs text-muted-foreground">
+          Searches only reports that a Detecto reviewer has verified.
+        </p>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <label htmlFor="rep-value" className="sr-only">
+          UPI ID, phone number or e-mail
+        </label>
+        <form
+          className="flex gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void check();
+          }}
+        >
+          <Input
+            id="rep-value"
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            placeholder="name@okaxis or 98765 43210"
+            autoComplete="off"
+          />
+          <Button type="submit" disabled={value.trim().length < 3 || busy}>
+            Check
+          </Button>
+        </form>
+        {error && (
+          <p role="alert" className="text-sm text-red-700">
+            {error}
+          </p>
+        )}
+        {result && (
+          <div role="status" className="space-y-1 text-sm">
+            {result.status === 'reported' ? (
+              <p className="font-medium text-red-700">
+                {label[result.type]} {result.value} has been reported as a scam.
+              </p>
+            ) : (
+              <p className="font-medium">
+                No verified reports for this {label[result.type].toLowerCase()}.
+              </p>
+            )}
+            {result.blacklisted.map((b, i) => (
+              <p key={i}>On Detecto&apos;s reviewed blacklist: {b.reason}</p>
+            ))}
+            {result.scamReports > 0 && (
+              <p>
+                In {result.scamReports} verified scam report(s):{' '}
+                {Object.entries(result.categories)
+                  .map(([k, n]) => `${CATEGORY_LABEL[k] ?? k} × ${n}`)
+                  .join(', ')}
+              </p>
+            )}
+            <p className="text-xs text-muted-foreground">{result.note}</p>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
 
 function PasswordCheck() {
   const [pw, setPw] = useState('');
@@ -498,6 +583,7 @@ export function SafetyCenter() {
         {(c.scanner || c.id === 'account') && (
           <div className="space-y-6">
             {c.scanner && <Scanner placeholder={c.scanner} />}
+            {(c.id === 'qr-payment' || c.id === 'financial') && <ReputationCheck />}
             {c.id === 'account' && <PasswordCheck />}
           </div>
         )}

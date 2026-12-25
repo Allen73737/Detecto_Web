@@ -107,6 +107,8 @@ export const api = {
   similar: (text: string) => post<SimilarResult>('/api/v1/intel/similar', { text }),
   graph: () => request<GraphResult>('/api/v1/intel/graph'),
   campaigns: () => request<CampaignResult>('/api/v1/intel/campaigns'),
+  reputation: (value: string) =>
+    request<ReputationResult>(`/api/v1/reputation?value=${encodeURIComponent(value)}`),
   matchCampaign: (text: string) => post<CampaignResult>('/api/v1/intel/campaigns', { text }),
   communityReport: (text: string, category: string, url?: string) =>
     post<{ status: string; message: string }>('/api/v1/community-reports', { text, category, url }),
@@ -184,6 +186,16 @@ export interface SimilarResult {
   corpusSize: number;
   note?: string;
   matches: { id: string; text: string; source: string; similarity: number }[];
+}
+
+export interface ReputationResult {
+  type: 'upi' | 'phone' | 'email';
+  value: string;
+  status: 'reported' | 'no_reports';
+  blacklisted: { reason: string; reviewedAt: string | null }[];
+  scamReports: number;
+  categories: Record<string, number>;
+  note: string;
 }
 
 export interface Campaign {

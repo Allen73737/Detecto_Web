@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { AppError } from '../middleware/errorHandler.js';
 import { addHours, ah, newId, nowIso, redactText } from '../lib/util.js';
+import { parseIdentifier, sameIdentifier } from '../lib/reputation.js';
 import type { Ctx } from './context.js';
 
 const DOMAIN_RE = /^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i;
@@ -119,6 +120,43 @@ export function intelRouter(ctx: Ctx): Router {
   });
   r.get('/intel/campaigns', campaigns);
   r.post('/intel/campaigns', campaigns);
+
+  // Reputation of a UPI ID / phone / e-mail: only human-reviewed blacklist and scam database.
+  r.get(
+    '/reputation',
+    ah(async (req, res) => {
+      const raw = z.string().trim().min(3).max(300).parse(req.query.value);
+      const id = parseIdentifier(raw);
+      if (!id)
+        throw new AppError(
+          422,
+          'INVALID_IDENTIFIER',
+          'Enter a UPI ID (name@bank), a phone number or an e-mail address.',
+        );
+      const [listed, entries] = await Promise.all([
+        ctx.store.blacklist.find({ status: 'active', type: id.type }, { limit: 5000 }),
+        ctx.store.scamEntries.find({}, { limit: 5000 }),
+      ]);
+      const blacklisted = listed.filter((b) => sameIdentifier(id.type, b.value, id.value));
+      const reports = entries.filter((e) =>
+        e.entities.some((x) => x.type === id.type && sameIdentifier(id.type, x.value, id.value)),
+      );
+      const categories: Record<string, number> = {};
+      for (const e of reports) categories[e.category] = (categories[e.category] ?? 0) + 1;
+      res.json({
+        type: id.type,
+        value: id.value,
+        status: blacklisted.length || reports.length ? 'reported' : 'no_reports',
+        blacklisted: blacklisted.map((b) => ({ reason: b.reason, reviewedAt: b.reviewedAt })),
+        scamReports: reports.length,
+        categories,
+        note:
+          id.type === 'phone'
+            ? 'Phone numbers in scam reports are stored masked for privacy, so only the reviewed blacklist is checked for numbers. No reports does not mean the number is safe.'
+            : 'Only human-reviewed reports are counted. No reports does not mean it is safe.',
+      });
+    }),
+  );
 
   // Community reports wait for human verification before entering the scam database.
   r.post(

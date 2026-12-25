@@ -161,6 +161,32 @@ describe('admin (Detecto Command)', () => {
       expect.objectContaining({ type: 'domain', value: 'bad-shop.example' }),
     ]);
   });
+
+  it('looks up a phone number on the reviewed blacklist, however it is written', async () => {
+    const app = buildTestApp({ env: ADMIN });
+    await app.ctx.auth.bootstrapAdmin();
+    const admin = await token(app, ADMIN.ADMIN_EMAIL, ADMIN.ADMIN_PASSWORD);
+    await request(app)
+      .post('/api/v1/admin/users')
+      .set('Authorization', admin)
+      .send({ email: 'an@detecto.test', password: 'analyst-pass-1', role: 'analyst' });
+    const analyst = await token(app, 'an@detecto.test', 'analyst-pass-1');
+    const prop = await request(app)
+      .post('/api/v1/admin/blacklist')
+      .set('Authorization', analyst)
+      .send({ type: 'phone', value: '+91 98765 43210', reason: 'fake bank KYC calls' });
+    const before = await request(app).get('/api/v1/reputation?value=9876543210');
+    expect(before.body.status).toBe('no_reports'); // a proposal is not yet evidence
+    await request(app)
+      .post(`/api/v1/admin/blacklist/${prop.body.id}/review`)
+      .set('Authorization', admin)
+      .send({ decision: 'accepted' });
+    const after = await request(app).get('/api/v1/reputation?value=098765-43210');
+    expect(after.body).toMatchObject({ type: 'phone', status: 'reported', scamReports: 0 });
+    expect(after.body.blacklisted[0].reason).toBe('fake bank KYC calls');
+    const bad = await request(app).get('/api/v1/reputation?value=hello there');
+    expect(bad.status).toBe(422);
+  });
 });
 
 describe('developer API (Detecto API)', () => {
