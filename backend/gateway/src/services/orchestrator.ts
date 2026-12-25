@@ -2,6 +2,7 @@ import { createHmac } from 'node:crypto';
 import { rm } from 'node:fs/promises';
 import type { Env } from '../config/env.js';
 import type { Logger } from '../config/logger.js';
+import { BINS, binOf } from '../lib/monitoring.js';
 import { addHours, newId, nowIso } from '../lib/util.js';
 import { safePostJson } from '../lib/ssrfGuard.js';
 import type { Store } from '../store/store.js';
@@ -57,6 +58,10 @@ export function createOrchestrator(deps: {
     agg.verdicts[report.verdict] = (agg.verdicts[report.verdict] ?? 0) + 1;
     agg.categories[report.category.primary] = (agg.categories[report.category.primary] ?? 0) + 1;
     for (const i of report.inputs) agg.kinds[i.kind] = (agg.kinds[i.kind] ?? 0) + 1;
+    if (report.fraudProbability !== null) {
+      agg.fraudHistogram ??= Array<number>(BINS).fill(0);
+      agg.fraudHistogram[binOf(report.fraudProbability)]! += 1;
+    }
     if (existing) await store.aggregates.update(date, agg);
     else await store.aggregates.insert(agg);
   }

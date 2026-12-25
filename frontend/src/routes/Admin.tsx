@@ -32,6 +32,7 @@ const MODULES: { id: string; label: string; role: 'analyst' | 'admin' }[] = [
   { id: 'blacklist', label: 'Blacklist', role: 'analyst' },
   { id: 'feedback', label: 'Feedback & retraining', role: 'analyst' },
   { id: 'models', label: 'Model control', role: 'analyst' },
+  { id: 'monitoring', label: 'Model monitoring', role: 'analyst' },
   { id: 'eval', label: 'AI evaluation lab', role: 'analyst' },
   { id: 'datasets', label: 'Dataset lab', role: 'analyst' },
   { id: 'research', label: 'Experiment lab', role: 'analyst' },
@@ -464,6 +465,79 @@ function Simple({
   );
 }
 
+interface MonitoringData {
+  model: string | null;
+  days: number;
+  scored: number;
+  reference: number[];
+  current: number[];
+  psi: number | null;
+  meaning: string | null;
+  uncertainShare: number | null;
+  note: string;
+}
+
+function Monitoring() {
+  const { data, error } = useAdmin<MonitoringData>('/monitoring');
+  const share = (xs: number[], i: number) => {
+    const t = xs.reduce((a, b) => a + b, 0);
+    return t ? (xs[i] ?? 0) / t : 0;
+  };
+  return (
+    <Section
+      title="Model monitoring"
+      note="Compares the fraud probabilities of recent scans (last 30 days, counts only, never content) with the model's test split at release. A large shift means real messages no longer look like the training data."
+    >
+      <ErrorNote error={error} />
+      {data && (
+        <div className="space-y-4 text-sm">
+          <p>
+            Model {data.model ?? 'not loaded'} · {data.scored} scored messages over {data.days}{' '}
+            day(s) · PSI{' '}
+            <strong>{data.psi === null ? 'n/a' : `${data.psi} (${data.meaning})`}</strong> ·
+            uncertain (0.4 to 0.6):{' '}
+            {data.uncertainShare === null ? 'n/a' : `${Math.round(data.uncertainShare * 100)}%`}
+          </p>
+          <p className="text-xs text-muted-foreground">{data.note}</p>
+          <table className="w-full text-xs">
+            <caption className="sr-only">Share of messages in each fraud-probability band</caption>
+            <thead>
+              <tr className="text-left text-muted-foreground">
+                <th scope="col">Probability</th>
+                <th scope="col">At release</th>
+                <th scope="col">Recent</th>
+              </tr>
+            </thead>
+            <tbody>
+              {Array.from({ length: 10 }, (_, i) => (
+                <tr key={i}>
+                  <td className="font-mono">
+                    {(i / 10).toFixed(1)}-{((i + 1) / 10).toFixed(1)}
+                  </td>
+                  {[data.reference, data.current].map((xs, j) => (
+                    <td key={j}>
+                      <span className="flex items-center gap-2">
+                        <span
+                          className={cn(
+                            'h-2 rounded-sm',
+                            j ? 'bg-primary' : 'bg-muted-foreground/50',
+                          )}
+                          style={{ width: `${Math.round(share(xs, i) * 120)}px` }}
+                        />
+                        {Math.round(share(xs, i) * 100)}%
+                      </span>
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Section>
+  );
+}
+
 function Module({ id, role }: { id: string; role: string }) {
   const qc = useQueryClient();
   const refresh = useMutation({
@@ -576,6 +650,8 @@ function Module({ id, role }: { id: string; role: string }) {
           note="Deployed text classifier, rule set and fusion version. Models are swapped by retraining and redeploying the AI service."
         />
       );
+    case 'monitoring':
+      return <Monitoring />;
     case 'eval':
       return (
         <Section

@@ -154,4 +154,6 @@ export interface AggregateDoc extends BaseDoc {
   verdicts: Record<string, number>;
   categories: Record<string, number>;
   kinds: Record<string, number>;
+  /** Count of reports per fraud-probability bin (0-0.1, ..., 0.9-1); no content is stored. */
+  fraudHistogram?: number[];
 }

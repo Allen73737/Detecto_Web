@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { AppError } from '../middleware/errorHandler.js';
+import { BINS, psi, psiMeaning } from '../lib/monitoring.js';
 import { ah, newId, nowIso } from '../lib/util.js';
 import { audit } from '../services/audit.js';
 import { runCleanup } from '../services/cleanup.js';
@@ -407,6 +408,41 @@ export function adminRouter(ctx: Ctx): Router {
         throw new AppError(404, 'NOT_FOUND', 'Entry not found.');
       await audit(store, req, 'blacklist.delete', req.params.id!);
       res.status(204).end();
+    }),
+  );
+
+  // ---------------------------------------------------------------- model monitoring (drift)
+  r.get(
+    '/monitoring',
+    analyst,
+    ah(async (_req, res) => {
+      const [aggs, models] = await Promise.all([
+        store.aggregates.find({}, { limit: 30 }),
+        ai.call<{
+          fraudModel: { version: string; test?: { calibration_curve?: { n: number }[] } } | null;
+        }>('GET', '/v1/models'),
+      ]);
+      const reference = (models.fraudModel?.test?.calibration_curve ?? []).map((b) => b.n);
+      const current = Array<number>(BINS).fill(0);
+      for (const a of aggs) a.fraudHistogram?.forEach((n, i) => (current[i]! += n));
+      const scored = current.reduce((s, v) => s + v, 0);
+      const value = reference.length === BINS && scored > 0 ? psi(reference, current) : null;
+      res.json({
+        model: models.fraudModel?.version ?? null,
+        days: aggs.length,
+        scored,
+        reference,
+        current,
+        psi: value === null ? null : Math.round(value * 1000) / 1000,
+        meaning: value === null ? null : psiMeaning(value),
+        uncertainShare: scored
+          ? Math.round(((current[4]! + current[5]!) / scored) * 1000) / 1000
+          : null,
+        note:
+          scored < 100
+            ? 'Fewer than 100 scored messages: the comparison is not yet meaningful.'
+            : 'PSI below 0.1 is stable, 0.1 to 0.25 a moderate shift, above 0.25 a large shift that calls for checking recent reports and retraining.',
+      });
     }),
   );
 
