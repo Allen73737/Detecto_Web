@@ -20,6 +20,13 @@ but could not be run in the development environment; the reason is given.
 | Logo-based brand impersonation checks (no page rendering) | Done |
 | WhatsApp chat export analysis (scam-script order, risky-message timeline) | Done |
 | UPI ID, phone and e-mail reputation lookup from reviewed data | Done |
+| On-device estimate from a distilled 554 KB model (website and extension) | Done |
+| Explanation faithfulness test (deletion test) | Done |
+| Model monitoring (PSI drift) in the admin console | Done |
+| Usability study page and analysis | Instrument done; no participants yet |
+| Shared rate limits through Redis for several gateway instances | Done (tested in CI with real Redis) |
+| IEEE-style paper (`docs/paper/`, DOCX and PDF) | Done (author details to fill in) |
+| Tamil, Telugu, Malayalam and Bengali | Planned: no openly licensed labelled scam data found |
 | Specialised models for links, emails, job adverts and scam type, with three new datasets | Done |
 | Separate Indian test set with brand-held-out adverts | Done (one labeller) |
 | Link analysis: look-alikes, redirects, page checks, domain age, TLS, favicons | Done |

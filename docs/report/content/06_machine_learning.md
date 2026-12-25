@@ -369,4 +369,45 @@ In the running system the threshold is 0.6: about one report in nine joins a cam
 nine in ten of those campaigns hold a single kind of scam. Lower thresholds group more reports but
 mix kinds of scam; higher ones group almost nothing.
 
+## 6.17 Are the explanations faithful?
+
+Detecto highlights the phrases that made the fraud model say "fraud" (occlusion: each phrase is
+removed in turn, and the phrases whose removal lowers the fraud log-odds most are shown). An
+explanation is **faithful** if those phrases really drive the decision. File:
+`training/eval_explanations.py`. For scams the model flags (real reported and Indian), the top
+highlighted phrases were deleted, and separately the same number of random phrases of the same size.
+The average fall in fraud probability, and the share of messages that fell below 0.5:
+
+{{EXPLANATIONS}}
+
+Deleting the single top highlighted phrase lowers the probability about four times as much as a random
+phrase, and deleting three highlighted phrases pushes 40% of the flagged scams below 0.5, against 11%
+for random phrases. So the highlights point at what the model actually uses. (The other 60% stay
+flagged because scam messages usually contain several warning phrases.)
+
+## 6.18 A small model that runs in the browser (distillation)
+
+The shipped ensemble is about 123 MB, too large for a web page or browser extension. **Knowledge
+distillation** trains a small "student" model to copy a large "teacher". File:
+`training/train_student.py`, run on GitHub by `train-student.yml`.
+
+- **Student:** TF-IDF of words and word pairs (8,000 features) and character 3-5-grams (16,000
+  features), sublinear term frequency, logistic regression (C = 4).
+- **Targets:** half the true label plus half the teacher's fraud probability for labelled training
+  messages, and the teacher's probability alone for 6,000 extra real messages without a label in our
+  data; logistic regression learns from these soft targets by seeing each message twice, as fraud with
+  weight p and as not fraud with weight 1 - p. Calibrated with Platt scaling on the validation split.
+- **Export:** plain JSON (vocabulary, IDF weights, coefficients, calibration), 554 KB. The website
+  (`src/lib/student.ts`) and the extension (`student.js`) compute the same TF-IDF and logistic
+  regression in JavaScript. Reference answers are computed in Python **from the exported JSON**, and
+  tests require the browser to match them within one millionth, on English, Hindi and emoji text.
+
+{{STUDENT}}
+
+The student is about 220 times smaller, slightly weaker than the teacher (real-SMS F1 0.927 against
+0.935) and agrees with it on 93 to 96% of decisions. In the scanner and the extension popup it gives
+a live "on-device estimate" while the user types, for messages of 4 to 120 words, without sending
+anything; it reads only the wording, never says "safe", and the full analysis still happens when
+the user presses Analyze Now. It does not apply the disguise normalisation of Section 6.15.
+
 <<PAGEBREAK>>

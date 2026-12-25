@@ -45,6 +45,10 @@ import model_cards  # noqa: E402
 # ------------------------------------------------------------------------------- live data
 
 
+TABLE_WIDTH_CM = 16.4  # the paper (two columns) sets these smaller
+FIGURE_WIDTH_CM = 15.5
+
+
 def _json(path: Path) -> dict[str, Any] | None:
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
 
@@ -108,6 +112,8 @@ def _collect(reports: Path) -> dict[str, Any]:
         "v4_real": _json(reports / "fraud_v4_on_real_test.json"),
         "robustness": _json(reports / "robustness.json"),
         "campaigns": _json(reports / "campaigns_eval.json"),
+        "student": _json(reports / "student_meta.json"),
+        "explanations": _json(reports / "explanations_eval.json"),
         "shipped": _json(reports / "fraud_model_meta.json"),
         "features": (_json(reports / "feature_models.json") or {}).get("models"),
         "counts": _counts(),
@@ -293,6 +299,27 @@ def placeholder(name: str, data: dict[str, Any]) -> list[list[str]] | str:
         rows.append([f"Test split at {t['threshold']}", str(t["campaigns"]),
                      f"{t['reports_grouped']:.0%}", f"{t['purity']:.1%}", str(t["largest"])])  # fmt: skip
         return rows
+    stu = data.get("student")
+    if name == "STUDENT" and stu:
+        rows = [["Model", "Size", "Test F1", "Real-SMS F1", "Real scams caught", "Indian set F1"]]
+        k = stu["real_test_by_kind"]["scam"]
+        rows.append([f"Teacher ({stu['teacher']})", "123 MB", _f(stu["teacher_test"]["f1"]),
+                     _f(stu["teacher_real_test"]["f1"]), "-", "-"])  # fmt: skip
+        rows.append([f"Student ({stu['version']})", f"{stu['size_kb']} KB", _f(stu["test"]["f1"]),
+                     _f(stu["real_test"]["f1"]), f"{k['rate']:.0%}", _f(stu["india"]["f1"])])  # fmt: skip
+        a = stu["agreement_with_teacher"]
+        rows.append(["Agreement with the teacher", "-", f"{a['test']:.0%}", f"{a['real_test']:.0%}",
+                     "-", "-"])  # fmt: skip
+        return rows
+    exp = data.get("explanations")
+    if name == "EXPLANATIONS" and exp:
+        rows = [["Phrases removed", "Messages", "Drop: highlighted", "Drop: random",
+                 "Fell below 0.5: highlighted", "Fell below 0.5: random"]]  # fmt: skip
+        for k, v in exp["deletion_test"].items():
+            rows.append([k.split("=")[1], str(v["messages"]), _f(v["drop_explained"]),
+                         _f(v["drop_random"]), f"{v['flipped_explained']:.0%}",
+                         f"{v['flipped_random']:.0%}"])  # fmt: skip
+        return rows
     if name == "HISTORY":
         rows = [["Date", "Change"]]
         for line in reversed(data["history"].splitlines()):
@@ -344,7 +371,7 @@ def add_table(doc: Any, rows: list[list[str]]) -> None:
         cells = [re.sub(r"[*`]", "", r[j]) for r in rows]
         longest_word = max(len(w) for c in cells for w in (c.split() or [""]))
         need.append(max(min(max(len(c) for c in cells), 60), longest_word * 1.25, 9))
-    widths = [Cm(16.4 * n / sum(need)) for n in need]
+    widths = [Cm(TABLE_WIDTH_CM * n / sum(need)) for n in need]
     for j, width in enumerate(widths):
         table.columns[j].width = width
     for i, row in enumerate(rows):
@@ -500,7 +527,7 @@ def render(doc: Any, md: str, data: dict[str, Any]) -> None:
         elif m := re.fullmatch(r"!\[(.*)\]\((.+)\)", line.strip()):
             path = FIGURES / f"{m.group(2)}.png"
             if path.exists():
-                doc.add_picture(str(path), width=Cm(15.5))
+                doc.add_picture(str(path), width=Cm(FIGURE_WIDTH_CM))
                 doc.paragraphs[-1].alignment = WD_ALIGN_PARAGRAPH.CENTER
                 doc.paragraphs[-1].paragraph_format.keep_with_next = True
                 cap = doc.add_paragraph()

@@ -1,0 +1,28 @@
+{
+  "model": "fraud-ensemble-distilbert-minilm-1.2.0",
+  "messages": 185,
+  "deletion_test": {
+    "k=1": {
+      "messages": 185,
+      "drop_explained": 0.1243,
+      "drop_random": 0.0295,
+      "flipped_explained": 0.1405,
+      "flipped_random": 0.0486
+    },
+    "k=2": {
+      "messages": 184,
+      "drop_explained": 0.2408,
+      "drop_random": 0.0559,
+      "flipped_explained": 0.2663,
+      "flipped_random": 0.0598
+    },
+    "k=3": {
+      "messages": 181,
+      "drop_explained": 0.3566,
+      "drop_random": 0.1038,
+      "flipped_explained": 0.4033,
+      "flipped_random": 0.1105
+    }
+  },
+  "method": "Occlusion explanation (phrases ranked by drop in fraud log-odds when removed) vs the same number of random phrases of the same chunk size, removed from the same message."
+}

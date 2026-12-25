@@ -197,6 +197,10 @@ Render/Vercel/Cloudflare configs, demo script and samples. Numbers: `docs/testin
   (Section 6.16); logo-based impersonation checks; WhatsApp chat export analysis; UPI/phone/e-mail
   reputation lookup. Evaluations run on GitHub (`evaluate.yml`, tag `eval-v*`) because the laptop
   cannot hold the transformer ensemble in memory while testing.
+- **Distillation, faithfulness, monitoring, study, Redis, paper** (2026-12-26): 554 KB on-device
+  student model in the website and extension (Section 6.18); explanation deletion test (6.17); PSI
+  drift monitor; anonymous usability study page (no participants yet); Redis-shared rate limits;
+  IEEE-style paper in `docs/paper/`.
 - **ClamAV antivirus** over clamd INSTREAM; infected files are never opened (risk floor 95); a
   missing or failed scan is a limitation, never clean. CI runs it against a real ClamAV container
   with the EICAR test file.
@@ -229,6 +233,8 @@ Render/Vercel/Cloudflare configs, demo script and samples. Numbers: `docs/testin
   process, 4 scan threads, 2-core CPU).
 
 ## Planned (not built)
+Tamil, Telugu, Malayalam and Bengali (no openly licensed fraud-labelled data found); usability study
+results (needs participants); multi-instance AI service (sticky routing).
 Per-organisation data partitioning beyond shared cases; email-address
 breach lookup (HIBP's email API needs a paid key); Safari extension; Redis-backed shared rate
 limits for multi-instance deployments.

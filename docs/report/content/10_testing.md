@@ -65,7 +65,23 @@ titles were cut off on phones, and (found while fixing these) the summary for an
 wrongly mentioned a link. A new test now compares the home-page numbers with the code. Not clicked through: PDF download, admin console,
 sign-in and file upload (these are covered by automated or smoke tests).
 
-## 10.6 What could not be tested here
+## 10.6 Usability study (instrument ready, participants pending)
+
+The page `/study` runs a short, anonymous usability study: consent; three tasks (a fake KYC message, an
+honest delivery notice and a paid-task job scam, each checked with Detecto and then judged "scam" or
+"not a scam"); comfort with technology and device; the ten-item **System Usability Scale** (SUS,
+Brooke 1996); and two questions on whether the explanations helped and whether the participant would
+trust Detecto's advice. Only numbered choices are stored: the server rejects any extra field, so no
+names or free text can be saved. Task answers are scored against the answer key in the browser.
+
+The admin console computes the SUS score (odd items score minus 1, even items 5 minus score, sum times
+2.5, giving 0 to 100), its mean with a 95% confidence interval (mean plus or minus 1.96 x standard
+deviation / square root of n), whether it is above the average of 68 (Bangor et al., 2009), task
+success rates and the explanation and trust ratings. **No participants had taken part when this
+report was written**, so there are no results yet; about 15 to 20 participants give a useful first
+estimate.
+
+## 10.7 What could not be tested here
 
 - The automated Playwright suite is written but has not been run: it could not launch a browser on
   the development machine.

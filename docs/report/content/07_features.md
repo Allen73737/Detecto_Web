@@ -119,7 +119,8 @@ webhook signed with HMAC-SHA256. Python and JavaScript SDKs are included.
 A Chrome/Edge (Manifest V3) extension adds "Check with Detecto" to the right-click menu for selected
 text, links and pages, plus a popup and an options page. It asks only for the `contextMenus` and
 `storage` permissions, requests access to the Detecto server at run time, and has no content scripts
-reading web pages.
+reading web pages. The popup shows an **on-device estimate** from the distilled model (Section 6.18)
+while the user types; nothing is sent until Analyze Now is pressed.
 
 ## 7.12 Admin console (Detecto Command)
 
@@ -129,6 +130,17 @@ two-person blacklist review, feedback review and export, model control (includin
 metrics), an evaluation lab that re-runs the model, dataset and experiment labs, the fusion monitor,
 security operations, users and organisations, API and extension keys, and a privacy centre. Every
 staff action is written to the audit log.
+
+**Model monitoring.** Each day the gateway counts how many scanned messages fell into each tenth of the
+fraud-probability scale (counts only, no content). The monitor compares the last 30 days with the
+model's test split at release using the **population stability index** (PSI = the sum over bands of
+(recent share - release share) x ln(recent share / release share)). Below 0.1 is stable, 0.1 to 0.25 a
+moderate shift and above 0.25 a large shift, which means real messages no longer look like the
+training data and the model should be checked and retrained. It also shows the share of uncertain
+predictions (0.4 to 0.6), the first candidates for human labelling. With fewer than 100 scored
+messages it says the comparison is not yet meaningful.
+
+**Usability study.** Shows the results of the anonymous study page (Section 10.6).
 
 ## 7.13 Other pages
 

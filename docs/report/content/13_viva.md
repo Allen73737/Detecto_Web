@@ -282,6 +282,42 @@ It searches only reviewed data. Phone numbers inside scam reports are stored mas
 checked only against the reviewed blacklist, which stores full values only after two reviewers
 agree. "No reports" is never shown as "safe".
 
+**Q44h. What is knowledge distillation and why did you use it?**
+Training a small "student" model to copy a large "teacher". Our 123 MB ensemble cannot run in a
+browser, so a 554 KB TF-IDF student learned from the teacher's probabilities (and from 6,000 extra
+messages that only the teacher labelled). It agrees with the teacher on 93 to 96% of decisions and runs
+in the website and the extension without sending the message anywhere.
+
+**Q44i. How do you know the JavaScript model gives the same answers as the Python one?**
+The Python training script computes reference probabilities from the exported JSON itself, and tests
+in both the website and the extension require every one of 44 reference messages (English, Hindi,
+emoji) to match within one millionth.
+
+**Q44j. How did you test that the highlighted words are the real reasons?**
+With a deletion test: removing the top highlighted phrase lowered the fraud probability by 0.124 on
+average, a random phrase of the same size by 0.029. A faithful explanation must beat random deletion,
+and ours does by about four times.
+
+**Q44k. What is PSI and what does your model monitor do?**
+The population stability index compares two distributions: the sum over bands of (new share - old
+share) x ln(new / old). We count, per day and without content, how many messages fall in each tenth of
+the fraud-probability scale and compare the last 30 days with the release. Above 0.25 means the model
+is seeing different data and should be retrained.
+
+**Q44l. Did you test Detecto with real users?**
+We built the study (tasks, the System Usability Scale, explanation and trust ratings, anonymous
+storage and automatic scoring with a confidence interval), but no participants had taken part when
+the report was written, so we report no usability numbers rather than invent them.
+
+**Q44m. Can Detecto run on several servers?**
+The gateway can: with REDIS_URL set, rate limits are shared through Redis, tested in CI with a real
+Redis server. The AI service keeps jobs in memory, so several AI instances would need sticky routing.
+
+**Q44n. Why no Tamil, Telugu, Malayalam or Bengali support?**
+We found no openly licensed, real, fraud-labelled data in those scripts: one set has no licence and is
+available only on request, another is machine-translated spam. Without such data the probability would
+be uncalibrated, so Detecto says it cannot analyse those scripts instead of guessing.
+
 ## 13.5 Scoring
 
 **Q45. What are the four quantities and why keep them separate?**

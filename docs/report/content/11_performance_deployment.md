@@ -36,6 +36,14 @@ All numbers were measured on the development laptop (Intel Core i3-1115G4, 2 cor
 2. **Live network lookups** depend on outside servers; caching helps only for repeated domains.
 3. **One AI process** handles scans with four threads; more instances can be added behind the gateway.
 
+**Several gateway instances.** Rate limits are counted in each process by default. With `REDIS_URL`
+set, every limiter (fair use, polling, scans, login, developer keys) keeps its counters in Redis
+through one atomic script (increment, and set the expiry on the first hit), so all instances enforce
+one limit per client. If Redis is unreachable the gateway keeps serving (fail-open, logged) rather
+than refusing every user. CI runs the shared-limit test against a real Redis 7 server. Jobs in the
+AI service are still kept in its own memory, so several AI-service instances would need sticky
+routing; that is not built.
+
 ## 11.4 Deployment plan (free tiers)
 
 | Part | Where | How |
