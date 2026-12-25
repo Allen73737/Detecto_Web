@@ -3,6 +3,7 @@ import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { AppError } from '../middleware/errorHandler.js';
 import { uploadMiddleware } from '../middleware/uploadValidation.js';
+import { rateStore } from '../lib/redisRateStore.js';
 import { addHours, ah, newId, nowIso, redactText } from '../lib/util.js';
 import type { ErrorResponse } from '../types/api.js';
 import { casesRouter } from './cases.js';
@@ -25,6 +26,8 @@ export function developerApiRouter(ctx: Ctx): Router {
     keyGenerator: (req) => `key:${req.apiKey?.id ?? req.ip}`,
     standardHeaders: 'draft-7',
     legacyHeaders: false,
+    store: rateStore('apikey'),
+    passOnStoreError: true,
     handler(req, res) {
       const body: ErrorResponse = {
         error: {

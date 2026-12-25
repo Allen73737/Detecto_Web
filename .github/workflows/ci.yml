@@ -32,6 +32,13 @@ jobs:
 
   gateway:
     runs-on: ubuntu-latest
+    services:
+      # A real Redis, so the shared rate-limit test runs against the actual server.
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+    env:
+      DETECTO_TEST_REDIS_URL: redis://localhost:6379
     defaults:
       run:
         working-directory: backend/gateway

@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
+import { rateStore } from '../lib/redisRateStore.js';
 import { z } from 'zod';
 import { AppError } from '../middleware/errorHandler.js';
 import { validateTargetUrl } from '../lib/ssrfGuard.js';
@@ -27,6 +28,8 @@ export function accountRouter(ctx: Ctx): Router {
     limit: 20,
     standardHeaders: 'draft-7',
     legacyHeaders: false,
+    store: rateStore('login'),
+    passOnStoreError: true,
   });
 
   r.post(
