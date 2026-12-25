@@ -4,6 +4,7 @@ import re
 
 from app.core.context import AnalysisContext, Signal, Span
 from app.modules import fraud_model as fm
+from app.modules.chat import analyze_chat, parse_chat
 from app.modules.feature_models import job_text, load_feature_models, looks_like_job
 from app.modules.normalise import normalise
 from app.modules.rules import RULESET_VERSION, run_rules
@@ -35,6 +36,9 @@ def _deobfuscate(text: str) -> tuple[str, bool]:
 
 
 def analyze_text(ctx: AnalysisContext, input_id: str, text: str, modality: str = "text") -> None:
+    if modality == "text" and (chat := parse_chat(text)):  # before the length cap: chats are long
+        with ctx.timed("text.chat"):
+            analyze_chat(ctx, input_id, chat, modality)
     text = text[: ctx.settings.max_text_chars]
     if not text.strip():
         return

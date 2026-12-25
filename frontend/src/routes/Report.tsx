@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { Clock, FolderPlus } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { ConversationTimeline } from '@/components/report/ConversationTimeline';
 import { FeedbackForm } from '@/components/report/FeedbackForm';
 import { FamilyMessage } from '@/components/report/FamilyMessage';
 import {
@@ -239,6 +240,8 @@ export function Report() {
             <ActionsList report={report} />
           </Section>
         </div>
+
+        <ConversationTimeline report={report} />
 
         <Section
           id="warn"
