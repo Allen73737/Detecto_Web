@@ -29,7 +29,12 @@ jobs:
           PYTHONPATH: .
           PYTHONIOENCODING: utf-8
         run: |
-          for s in training/eval_*.py; do echo "::group::$s"; python -u "$s"; echo "::endgroup::"; done
+          for s in training/eval_*.py; do
+            echo "::group::$s"
+            # A failure's last lines become a public annotation, so it can be read without logs
+            python -u "$s" 2> >(tee err.txt >&2) || { echo "::error title=$s::$(tail -c 900 err.txt | tr '\n' ' ')"; exit 1; }
+            echo "::endgroup::"
+          done
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
