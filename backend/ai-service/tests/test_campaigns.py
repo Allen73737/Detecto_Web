@@ -37,3 +37,17 @@ def test_new_message_is_matched_to_its_campaign() -> None:
     by_link = match_campaign("Hello, please check http://sbi-kyc-update.top/login", ENTRIES)
     assert by_link is not None and by_link["matchedBy"] == "shared entity"
     assert match_campaign("Happy birthday, have a lovely day", ENTRIES) is None
+
+
+def test_malformed_links_in_scam_text_do_not_break_grouping() -> None:
+    from app.intelligence.graph import build_graph
+
+    bad = [
+        {"id": "x", "text": "Claim now at http://4821.fsp49140:4821.fsp49140/x or lose it"},
+        {"id": "y", "text": "Claim now at http://4821.fsp49140:4821.fsp49140/x or lose it today"},
+        {"id": "z", "text": "Unrelated: visit http://9:9.9/q please"},
+    ]
+    out = find_campaigns(bad)
+    assert [sorted(c["entries"]) for c in out["campaigns"]] == [["x", "y"]]  # by wording only
+    assert all(not k.startswith("domain:") for c in out["campaigns"] for k in c["sharedEntities"])
+    assert build_graph(bad)["stats"]["clusters"] == 0

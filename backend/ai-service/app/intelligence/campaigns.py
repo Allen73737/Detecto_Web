@@ -13,11 +13,10 @@ from collections import Counter, defaultdict
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-import httpx
 import numpy as np
 from sklearn.feature_extraction.text import TfidfVectorizer
 
-from app.intelligence.graph import LINK_TYPES
+from app.intelligence.graph import LINK_TYPES, url_host
 from app.modules.normalise import normalise
 from app.recognition.entities import extract_entities, registered_domain
 from app.security.redaction import redact_value
@@ -53,7 +52,8 @@ def _entity_keys(entry: dict[str, Any]) -> set[str]:
             continue
         value = ent["value"].lower()
         if ent["type"] == "url":
-            keys.add(f"domain:{registered_domain(httpx.URL(value).host or '')}")
+            if host := url_host(value):
+                keys.add(f"domain:{registered_domain(host)}")
         else:
             keys.add(f"{ent['type']}:{value}")
     return keys

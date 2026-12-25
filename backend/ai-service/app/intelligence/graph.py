@@ -12,6 +12,14 @@ from app.security.redaction import redact_value
 LINK_TYPES = {"url", "email", "phone", "upi", "ip", "crypto_wallet", "domain"}
 
 
+def url_host(value: str) -> str:
+    """Host of an extracted link, or "" when the link is malformed (scam text often is)."""
+    try:
+        return httpx.URL(value).host or ""
+    except (httpx.InvalidURL, ValueError):
+        return ""
+
+
 def build_graph(entries: list[dict[str, Any]]) -> dict[str, Any]:
     g = nx.Graph()
     for e in entries:
@@ -28,7 +36,9 @@ def build_graph(entries: list[dict[str, Any]]) -> dict[str, Any]:
                 continue
             value = ent["value"].lower()
             if ent["type"] == "url":
-                host = httpx.URL(value).host or ""
+                host = url_host(value)
+                if not host:
+                    continue
                 g.add_node(
                     f"domain:{registered_domain(host)}",
                     kind="domain",
