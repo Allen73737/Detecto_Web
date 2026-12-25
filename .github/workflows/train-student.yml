@@ -1,0 +1,37 @@
+# Distils the shipped fraud ensemble into a small JSON model for the browser and the extension.
+# Start it with a tag:  git tag student-v1 && git push origin student-v1
+name: Train browser fraud model (distilled student)
+
+on:
+  push:
+    tags: ['student-v*']
+
+permissions:
+  contents: write # only to create the release with the student model
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: backend/ai-service
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements.txt
+      - run: python scripts/download_fraud_model.py fraud_model
+      - run: python -u training/train_student.py out
+        env:
+          PYTHONPATH: .
+          PYTHONIOENCODING: utf-8
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd out && sha256sum fraud-student.json > SHA256SUMS && cat SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --prerelease --title "Browser fraud model ($GITHUB_REF_NAME)" \
+            --notes "Distilled TF-IDF student of the pinned fraud ensemble. Metrics: student_meta.json." \
+            fraud-student.json student_meta.json student_fixtures.json SHA256SUMS
