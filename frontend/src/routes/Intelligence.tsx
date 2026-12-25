@@ -17,7 +17,7 @@ import {
   Tabs,
   Textarea,
 } from '@/components/ui/primitives';
-import { api } from '@/lib/api';
+import { api, type Campaign } from '@/lib/api';
 import { CATEGORY_LABEL, formatDate } from '@/lib/format';
 
 function Overview() {
@@ -217,6 +217,119 @@ function Similarity() {
   );
 }
 
+function CampaignCard({ c }: { c: Campaign }) {
+  const peak = Math.max(1, ...c.lastEightWeeks);
+  return (
+    <li className="space-y-2 rounded border p-3 text-sm">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-medium">{c.size} reports</span>
+        {c.activeThisWeek && (
+          <span className="rounded bg-red-100 px-1.5 py-0.5 text-xs text-red-800">
+            active this week
+          </span>
+        )}
+        {Object.entries(c.categories).map(([k, n]) => (
+          <span key={k} className="rounded bg-muted px-1.5 py-0.5 text-xs">
+            {CATEGORY_LABEL[k] ?? k} × {n}
+          </span>
+        ))}
+      </div>
+      <p className="text-muted-foreground">“{c.example}”</p>
+      {c.topTerms.length > 0 && <p className="text-xs">Key words: {c.topTerms.join(', ')}</p>}
+      {c.sharedEntities.length > 0 && (
+        <p className="break-all text-xs">Shared evidence: {c.sharedEntities.join(', ')}</p>
+      )}
+      <p className="text-xs text-muted-foreground">
+        Linked by similar wording {c.linkedBy.wording}× and shared evidence{' '}
+        {c.linkedBy.sharedEntity}×{c.firstSeen && ` · first seen ${formatDate(c.firstSeen)}`}
+        {c.lastSeen && ` · last seen ${formatDate(c.lastSeen)}`}
+      </p>
+      <div
+        className="flex h-8 items-end gap-1"
+        aria-label="Reports in each of the last eight weeks"
+      >
+        {c.lastEightWeeks.map((n, i) => (
+          <div
+            key={i}
+            title={`${n} report(s), ${7 - i} week(s) ago`}
+            className="w-3 rounded-sm bg-primary/70"
+            style={{ height: `${Math.max(6, (n / peak) * 100)}%`, opacity: n ? 1 : 0.25 }}
+          />
+        ))}
+      </div>
+    </li>
+  );
+}
+
+function Campaigns() {
+  const { data, error } = useQuery({ queryKey: ['campaigns'], queryFn: api.campaigns });
+  const [text, setText] = useState('');
+  const m = useMutation({ mutationFn: () => api.matchCampaign(text) });
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Scam campaigns</CardTitle>
+        <p className="text-xs text-muted-foreground">
+          {data?.method ??
+            'Human-reviewed scam reports grouped by similar wording or shared evidence.'}
+        </p>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <ErrorNote error={error} />
+        <div className="space-y-2">
+          <label htmlFor="camp-text" className="text-sm font-medium">
+            Is this message part of a known campaign?
+          </label>
+          <Textarea
+            id="camp-text"
+            rows={3}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder="Paste a message…"
+          />
+          <Button onClick={() => m.mutate()} disabled={text.trim().length < 10 || m.isPending}>
+            Check campaigns
+          </Button>
+          <ErrorNote error={m.error} />
+          {m.data &&
+            (m.data.match ? (
+              <div role="status" className="space-y-1">
+                <p className="text-sm font-medium">
+                  Matches a campaign of {m.data.match.size} reviewed reports (by{' '}
+                  {m.data.match.matchedBy}).
+                </p>
+                <ul>
+                  <CampaignCard c={m.data.match} />
+                </ul>
+              </div>
+            ) : (
+              <p role="status" className="text-sm text-muted-foreground">
+                Not part of any known campaign. This is not proof that it is safe.
+              </p>
+            ))}
+        </div>
+        {data && data.stats.entries === 0 && (
+          <p className="text-sm text-muted-foreground">
+            The scam database is empty. Campaigns appear after community reports are verified by a
+            reviewer.
+          </p>
+        )}
+        {data && data.stats.entries > 0 && (
+          <p className="text-sm">
+            {data.stats.campaigns} campaigns · {data.stats.inCampaigns} of {data.stats.entries}{' '}
+            reviewed reports belong to one
+          </p>
+        )}
+        <ul className="space-y-3">
+          {data?.campaigns.map((c) => (
+            <CampaignCard key={c.id} c={c} />
+          ))}
+        </ul>
+      </CardContent>
+    </Card>
+  );
+}
+
 function Graph() {
   const { data, error } = useQuery({ queryKey: ['graph'], queryFn: api.graph });
   return (
@@ -349,6 +462,7 @@ export function Intelligence() {
           { id: 'overview', label: 'Overview & trends' },
           { id: 'explorer', label: 'Threat explorer' },
           { id: 'similar', label: 'Similarity search' },
+          { id: 'campaigns', label: 'Scam campaigns' },
           { id: 'graph', label: 'Fraud graph' },
           { id: 'report', label: 'Report a scam' },
         ]}
@@ -365,6 +479,7 @@ export function Intelligence() {
         {tab === 'overview' && <Overview />}
         {tab === 'explorer' && <Explorer />}
         {tab === 'similar' && <Similarity />}
+        {tab === 'campaigns' && <Campaigns />}
         {tab === 'graph' && <Graph />}
         {tab === 'report' && <Report />}
       </motion.div>

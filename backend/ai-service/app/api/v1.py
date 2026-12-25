@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 
 from app.core.config import Settings, get_settings
 from app.fusion.engine import BANDS, FUSION_VERSION
+from app.intelligence.campaigns import find_campaigns, match_campaign
 from app.intelligence.graph import build_graph
 from app.intelligence.similarity import similar
 from app.investigation.agent import investigate
@@ -149,6 +150,19 @@ class GraphBody(BaseModel):
 @router.post("/graph")
 def fraud_graph(body: GraphBody, _s: Auth) -> dict[str, Any]:
     return build_graph(body.entries)
+
+
+class CampaignBody(BaseModel):
+    entries: list[dict[str, Any]] = Field(default_factory=list, max_length=5000)
+    text: str | None = Field(default=None, max_length=10_000)
+
+
+@router.post("/campaigns")
+def scam_campaigns(body: CampaignBody, _s: Auth) -> dict[str, Any]:
+    out = find_campaigns(body.entries)
+    if body.text:
+        out["match"] = match_campaign(body.text, body.entries, found=out["campaigns"])
+    return out
 
 
 class EntitiesBody(BaseModel):

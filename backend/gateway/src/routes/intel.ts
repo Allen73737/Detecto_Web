@@ -97,6 +97,29 @@ export function intelRouter(ctx: Ctx): Router {
     }),
   );
 
+  // Scam campaigns: human-approved entries grouped by similar wording or shared entities;
+  // with ?text= (POST body) a message is also matched to its campaign.
+  const campaigns = ah(async (req, res) => {
+    const { text } = z
+      .object({ text: z.string().trim().min(10).max(5000).optional() })
+      .parse(req.method === 'POST' ? req.body : {});
+    const entries = await ctx.store.scamEntries.find({}, { limit: 3000 });
+    res.json(
+      await ctx.ai.call('POST', '/v1/campaigns', {
+        text,
+        entries: entries.map((e) => ({
+          id: e.id,
+          text: e.text,
+          category: e.category,
+          entities: e.entities,
+          createdAt: e.createdAt,
+        })),
+      }),
+    );
+  });
+  r.get('/intel/campaigns', campaigns);
+  r.post('/intel/campaigns', campaigns);
+
   // Community reports wait for human verification before entering the scam database.
   r.post(
     '/community-reports',

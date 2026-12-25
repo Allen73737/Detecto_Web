@@ -106,6 +106,8 @@ export const api = {
     ),
   similar: (text: string) => post<SimilarResult>('/api/v1/intel/similar', { text }),
   graph: () => request<GraphResult>('/api/v1/intel/graph'),
+  campaigns: () => request<CampaignResult>('/api/v1/intel/campaigns'),
+  matchCampaign: (text: string) => post<CampaignResult>('/api/v1/intel/campaigns', { text }),
   communityReport: (text: string, category: string, url?: string) =>
     post<{ status: string; message: string }>('/api/v1/community-reports', { text, category, url }),
   domain: (d: string) =>
@@ -182,6 +184,30 @@ export interface SimilarResult {
   corpusSize: number;
   note?: string;
   matches: { id: string; text: string; source: string; similarity: number }[];
+}
+
+export interface Campaign {
+  id: string;
+  size: number;
+  entries: string[];
+  categories: Record<string, number>;
+  sharedEntities: string[];
+  topTerms: string[];
+  example: string;
+  linkedBy: { wording: number; sharedEntity: number };
+  firstSeen: string | null;
+  lastSeen: string | null;
+  lastEightWeeks: number[];
+  activeThisWeek: boolean;
+  matchedBy?: string;
+  similarity?: number;
+}
+
+export interface CampaignResult {
+  campaigns: Campaign[];
+  stats: { entries: number; campaigns: number; inCampaigns: number };
+  method: string;
+  match?: Campaign | null;
 }
 
 export interface GraphResult {

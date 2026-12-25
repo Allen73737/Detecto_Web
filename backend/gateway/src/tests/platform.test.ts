@@ -115,6 +115,17 @@ describe('admin (Detecto Command)', () => {
       .send({ decision: 'accepted' });
     expect(rev.body.scamEntryId).toBeTruthy();
     expect(await app.store.scamEntries.count()).toBe(1);
+    // Only reviewed entries reach campaign clustering; a message can be matched to a campaign
+    expect((await request(app).get('/api/v1/intel/campaigns')).status).toBe(200);
+    const matched = await request(app)
+      .post('/api/v1/intel/campaigns')
+      .send({ text: 'Pay the fee to scam@ybl for the job' });
+    expect(matched.status).toBe(200);
+    const sent = app.ai.calls.filter((x) => x.path === '/v1/campaigns');
+    expect(sent).toHaveLength(2);
+    const body = sent[1]!.body as { text: string; entries: { text: string }[] };
+    expect(body.text).toBe('Pay the fee to scam@ybl for the job');
+    expect(body.entries).toHaveLength(1);
     const auditRes = await request(app).get('/api/v1/admin/audit').set('Authorization', admin);
     expect(auditRes.body.items.map((a: { action: string }) => a.action)).toContain(
       'community_report.review',
