@@ -6,6 +6,8 @@ from typing import Any
 import httpx
 import networkx as nx
 
+from app.modules.threat_intel import SHARED_HOSTS
+from app.modules.url_features import SHORTENERS
 from app.recognition.entities import extract_entities, registered_domain
 from app.security.redaction import redact_value
 
@@ -20,6 +22,31 @@ def url_host(value: str) -> str:
         return ""
 
 
+def linkable_domain(value: str) -> str:
+    """Registered domain of a link if it can tie two reports together, else "".
+
+    Shorteners and shared hosts (bit.ly, blogspot.com...) are used by unrelated people, so two
+    reports using one of them are not evidence of the same operation.
+    """
+    reg = registered_domain(url_host(value))
+    return "" if not reg or reg in SHARED_HOSTS or reg in SHORTENERS else reg
+
+
+def link_key(etype: str, value: str) -> str:
+    """Node key an entity contributes to linking reports, or "" when it is not evidence.
+
+    Masked values (phone numbers keep only their last two digits) are skipped: different numbers
+    would look identical. Shorteners and shared hosts are skipped too (see linkable_domain).
+    """
+    value = value.lower()
+    if etype not in LINK_TYPES or "\u2022" in value:
+        return ""
+    if etype in ("url", "domain"):
+        reg = linkable_domain(value if etype == "url" else f"http://{value}")
+        return f"domain:{reg}" if reg else ""
+    return f"{etype}:{value}"
+
+
 def build_graph(entries: list[dict[str, Any]]) -> dict[str, Any]:
     g = nx.Graph()
     for e in entries:
@@ -32,23 +59,12 @@ def build_graph(entries: list[dict[str, Any]]) -> dict[str, Any]:
                 for x in extract_entities(e.get("text", ""))
             ]
         for ent in ents:
-            if ent["type"] not in LINK_TYPES:
+            key = link_key(ent["type"], ent["value"])
+            if not key:
                 continue
-            value = ent["value"].lower()
-            if ent["type"] == "url":
-                host = url_host(value)
-                if not host:
-                    continue
-                g.add_node(
-                    f"domain:{registered_domain(host)}",
-                    kind="domain",
-                    label=registered_domain(host),
-                )
-                g.add_edge(nid, f"domain:{registered_domain(host)}")
-                continue
-            eid = f"{ent['type']}:{value}"
-            g.add_node(eid, kind=ent["type"], label=value)
-            g.add_edge(nid, eid)
+            kind, label = key.split(":", 1)
+            g.add_node(key, kind=kind, label=label)
+            g.add_edge(nid, key)
     # Drop entity nodes linked to only one entry (they do not connect anything)
     for n in [n for n, d in g.nodes(data=True) if d["kind"] != "entry" and g.degree(n) < 2]:
         g.remove_node(n)

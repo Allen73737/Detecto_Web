@@ -16,9 +16,9 @@ from typing import Any
 import numpy as np
 from sklearn.feature_extraction.text import TfidfVectorizer
 
-from app.intelligence.graph import LINK_TYPES, url_host
+from app.intelligence.graph import link_key
 from app.modules.normalise import normalise
-from app.recognition.entities import extract_entities, registered_domain
+from app.recognition.entities import extract_entities
 from app.security.redaction import redact_value
 
 WORDING_THRESHOLD = 0.6  # chosen on real reported scams: training/eval_campaigns.py
@@ -46,17 +46,7 @@ def _entity_keys(entry: dict[str, Any]) -> set[str]:
             {"type": x.type, "value": redact_value(x.type, x.value)}
             for x in extract_entities(entry.get("text", ""))
         ]
-    keys = set()
-    for ent in ents:
-        if ent["type"] not in LINK_TYPES:
-            continue
-        value = ent["value"].lower()
-        if ent["type"] == "url":
-            if host := url_host(value):
-                keys.add(f"domain:{registered_domain(host)}")
-        else:
-            keys.add(f"{ent['type']}:{value}")
-    return keys
+    return {k for ent in ents if (k := link_key(ent["type"], ent["value"]))}
 
 
 def _wording_pairs(texts: list[str], threshold: float) -> list[tuple[int, int, float]]:

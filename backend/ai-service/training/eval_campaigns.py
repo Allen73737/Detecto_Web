@@ -28,8 +28,18 @@ THRESHOLDS = (0.4, 0.5, 0.6, 0.7, 0.8)
 SAMPLE = 2000
 
 
+def _unplaceholder(text: str) -> str:
+    """Put the dataset's own masks back: fraud_data fills them with ONE fixed fake link, number
+    and address, which would wrongly make hundreds of unrelated scams 'share' an entity."""
+    return (
+        text.replace("http://link.example", "<URL>")
+        .replace("98765432 10", "<PHONE_NUMBER>")
+        .replace("contact@mail.com", "<EMAIL_ADDRESS>")
+    )
+
+
 def measure(rows: list[dict[str, str]], threshold: float) -> dict[str, float]:
-    entries = [{"id": str(i), "text": r["text"]} for i, r in enumerate(rows)]
+    entries = [{"id": str(i), "text": _unplaceholder(r["text"])} for i, r in enumerate(rows)]
     found = find_campaigns(entries, threshold)["campaigns"]
     family = {str(i): r["family"] for i, r in enumerate(rows)}
     grouped = sum(c["size"] for c in found)

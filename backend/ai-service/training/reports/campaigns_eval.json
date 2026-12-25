@@ -1,0 +1,49 @@
+{
+  "rule": "lowest threshold with campaign purity >= 0.95 on the training split",
+  "chosen_threshold": 0.6,
+  "train_sweep": [
+    {
+      "threshold": 0.4,
+      "campaigns": 124,
+      "reports_grouped": 0.34,
+      "purity": 0.8779,
+      "largest": 258
+    },
+    {
+      "threshold": 0.5,
+      "campaigns": 109,
+      "reports_grouped": 0.2085,
+      "purity": 0.9017,
+      "largest": 132
+    },
+    {
+      "threshold": 0.6,
+      "campaigns": 64,
+      "reports_grouped": 0.107,
+      "purity": 0.9626,
+      "largest": 56
+    },
+    {
+      "threshold": 0.7,
+      "campaigns": 35,
+      "reports_grouped": 0.043,
+      "purity": 0.9651,
+      "largest": 12
+    },
+    {
+      "threshold": 0.8,
+      "campaigns": 13,
+      "reports_grouped": 0.014,
+      "purity": 0.9286,
+      "largest": 3
+    }
+  ],
+  "test": {
+    "threshold": 0.6,
+    "campaigns": 36,
+    "reports_grouped": 0.1134,
+    "purity": 0.934,
+    "largest": 9
+  },
+  "data": "Scam Shield real reported scam SMS (CC BY 4.0); purity against its family labels"
+}

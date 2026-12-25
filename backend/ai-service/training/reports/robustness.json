@@ -1,0 +1,60 @@
+{
+  "model": "fraud-ensemble-distilbert-minilm-1.2.0",
+  "scams": 451,
+  "honest": 382,
+  "attack_rule": "each word of 4+ letters disguised with probability 0.5 (seed 42)",
+  "caught": {
+    "no disguise": {
+      "model_without_defence": 0.9024,
+      "model_with_defence": 0.9024,
+      "rules_without_defence": 0.4013,
+      "rules_with_defence": 0.4035
+    },
+    "digits for letters (leetspeak)": {
+      "model_without_defence": 0.7029,
+      "model_with_defence": 0.8004,
+      "rules_without_defence": 0.235,
+      "rules_with_defence": 0.3215
+    },
+    "look-alike Cyrillic letters": {
+      "model_without_defence": 0.7849,
+      "model_with_defence": 0.9024,
+      "rules_without_defence": 0.2018,
+      "rules_with_defence": 0.4035
+    },
+    "spaced or dotted letters": {
+      "model_without_defence": 0.8093,
+      "model_with_defence": 0.8492,
+      "rules_without_defence": 0.2239,
+      "rules_with_defence": 0.2905
+    },
+    "invisible characters inside words": {
+      "model_without_defence": 0.8537,
+      "model_with_defence": 0.9024,
+      "rules_without_defence": 0.1996,
+      "rules_with_defence": 0.4035
+    },
+    "emoji inside words": {
+      "model_without_defence": 0.8692,
+      "model_with_defence": 0.9069,
+      "rules_without_defence": 0.204,
+      "rules_with_defence": 0.4058
+    },
+    "full-width letters": {
+      "model_without_defence": 0.8914,
+      "model_with_defence": 0.9024,
+      "rules_without_defence": 0.1707,
+      "rules_with_defence": 0.4035
+    },
+    "mixed (a random disguise per word)": {
+      "model_without_defence": 0.8293,
+      "model_with_defence": 0.8736,
+      "rules_without_defence": 0.1907,
+      "rules_with_defence": 0.3614
+    }
+  },
+  "honest_flagged": {
+    "without_defence": 0.1099,
+    "with_defence": 0.1099
+  }
+}

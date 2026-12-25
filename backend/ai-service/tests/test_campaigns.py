@@ -51,3 +51,19 @@ def test_malformed_links_in_scam_text_do_not_break_grouping() -> None:
     assert [sorted(c["entries"]) for c in out["campaigns"]] == [["x", "y"]]  # by wording only
     assert all(not k.startswith("domain:") for c in out["campaigns"] for k in c["sharedEntities"])
     assert build_graph(bad)["stats"]["clusters"] == 0
+
+
+def test_masked_numbers_and_shorteners_are_not_evidence() -> None:
+    from app.intelligence.graph import link_key
+
+    entries = [
+        {"id": "p", "text": "Your parcel is held, pay the customs duty quickly at bit.ly/abc1 now",
+         "entities": [{"type": "phone", "value": "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u202210"},
+                      {"type": "url", "value": "https://bit.ly/abc1"}]},
+        {"id": "q", "text": "Congratulations on winning the cricket quiz, collect from bit.ly/zz9",
+         "entities": [{"type": "phone", "value": "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u202210"},
+                      {"type": "url", "value": "https://bit.ly/zz9"}]},
+    ]  # fmt: skip
+    assert find_campaigns(entries)["campaigns"] == []  # same masked tail and shortener: no link
+    assert link_key("domain", "blogspot.com") == ""
+    assert link_key("upi", "Winner@OkAxis") == "upi:winner@okaxis"
