@@ -42,4 +42,4 @@ jobs:
           cd training/reports
           gh release create "$GITHUB_REF_NAME" --prerelease --title "Evaluation ($GITHUB_REF_NAME)" \
             --notes "Results of training/eval_*.py on the pinned models (fraud_model_release.json, feature_models_release.json)." \
-            robustness.json campaigns_eval.json
+            robustness.json campaigns_eval.json explanations_eval.json
