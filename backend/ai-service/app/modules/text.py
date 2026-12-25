@@ -5,6 +5,7 @@ import re
 from app.core.context import AnalysisContext, Signal, Span
 from app.modules import fraud_model as fm
 from app.modules.feature_models import job_text, load_feature_models, looks_like_job
+from app.modules.normalise import normalise
 from app.modules.rules import RULESET_VERSION, run_rules
 from app.modules.text_model import load_text_model
 from app.modules.url_features import BRANDS
@@ -13,7 +14,6 @@ from app.xai.linear import linear_contributions, locate_feature
 
 MIN_WORDS_FOR_MODEL = 3
 _ZERO_WIDTH_RE = re.compile(r"[\u200b-\u200f\u202a-\u202e\u2060\ufeff]")
-_SPACED_WORD_RE = re.compile(r"\b(?:[a-zA-Z][.\-_\s]){2,}[a-zA-Z]\b")
 _WEBMAIL = {
     "gmail.com",
     "yahoo.com",
@@ -29,29 +29,9 @@ _WEBMAIL = {
 
 
 def _deobfuscate(text: str) -> tuple[str, bool]:
-    """Strip zero-width characters and collapse obfuscated spacing like 'O.T.P' or 'O T P'."""
-    stripped = _ZERO_WIDTH_RE.sub("", text)
-    had_zw = stripped != text
-
-    def collapse(m: re.Match[str]) -> str:
-        letters = re.sub(r"[.\-_\s]", "", m.group(0))
-        if letters.lower() in {
-            "otp",
-            "pin",
-            "cvv",
-            "upi",
-            "kyc",
-            "pan",
-            "apk",
-            "atm",
-            "sms",
-            "url",
-        }:
-            return letters
-        return m.group(0)
-
-    collapsed = _SPACED_WORD_RE.sub(collapse, stripped)
-    return collapsed, (had_zw or collapsed != text)
+    """Undo disguises such as 'O.T.P', '0TP', look-alike letters and hidden characters."""
+    clean = normalise(text)
+    return clean, clean != text
 
 
 def analyze_text(ctx: AnalysisContext, input_id: str, text: str, modality: str = "text") -> None:

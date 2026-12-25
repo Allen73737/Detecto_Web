@@ -24,6 +24,8 @@ from typing import Any
 
 import numpy as np
 
+from app.modules.normalise import normalise
+
 logger = logging.getLogger("detecto.fraud_model")
 
 MAX_TOKENS = 128
@@ -44,7 +46,8 @@ class FraudModel:
     meta: dict[str, Any]
 
     def probabilities(self, texts: list[str]) -> np.ndarray:
-        z = np.clip(self.a * self.margins(texts) + self.b, -60, 60)
+        """Calibrated fraud probability of each text, read after undoing disguises (normalise)."""
+        z = np.clip(self.a * self.margins([normalise(t) for t in texts]) + self.b, -60, 60)
         return np.asarray(1 / (1 + np.exp(-z)))
 
     def probability(self, text: str) -> float:
@@ -65,7 +68,7 @@ class FraudModel:
             for i in range(0, len(words), step)
         ]
         variants = [_squash(text[:s] + " " + text[e:]) for s, e in spans]
-        z = self.a * self.margins([_squash(text), *variants])
+        z = self.a * self.margins([normalise(v) for v in (_squash(text), *variants)])
         drops = [(text[s:e], float(z[0] - v), s, e) for (s, e), v in zip(spans, z[1:], strict=True)]
         return sorted((d for d in drops if d[1] > 0.1), key=lambda d: -d[1])[:top]
 

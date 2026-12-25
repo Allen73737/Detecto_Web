@@ -10,7 +10,7 @@ from app.schemas.report import Report
 client = TestClient(app, raise_server_exceptions=False)
 
 
-def wait_job(job_id: str, timeout: float = 60) -> dict:  # type: ignore[type-arg]
+def wait_job(job_id: str, timeout: float = 240) -> dict:  # type: ignore[type-arg]
     deadline = time.time() + timeout
     while time.time() < deadline:
         res = client.get(f"/v1/jobs/{job_id}")

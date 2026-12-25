@@ -1,0 +1,40 @@
+# Runs every evaluation script (training/eval_*.py) against the pinned, released models on a free
+# GitHub runner (the development laptop has too little memory for the transformer ensemble) and
+# publishes the result files. Start it with a tag:  git tag eval-v1 && git push origin eval-v1
+name: Evaluate models
+
+on:
+  push:
+    tags: ['eval-v*']
+
+permissions:
+  contents: write # only to create the release with the result files
+
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: backend/ai-service
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements.txt
+      - run: python scripts/download_fraud_model.py
+      - name: Run every evaluation
+        env:
+          PYTHONPATH: .
+          PYTHONIOENCODING: utf-8
+        run: |
+          for s in training/eval_*.py; do echo "::group::$s"; python -u "$s"; echo "::endgroup::"; done
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd training/reports
+          gh release create "$GITHUB_REF_NAME" --prerelease --title "Evaluation ($GITHUB_REF_NAME)" \
+            --notes "Results of training/eval_*.py on the pinned models (fraud_model_release.json, feature_models_release.json)." \
+            robustness.json campaigns_eval.json
