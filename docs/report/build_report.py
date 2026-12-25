@@ -106,6 +106,8 @@ def _collect(reports: Path) -> dict[str, Any]:
         "baseline": _json(reports / "fraud_baseline.json"),
         "transformers": _json(reports / "fraud_transformers.json"),
         "v4_real": _json(reports / "fraud_v4_on_real_test.json"),
+        "robustness": _json(reports / "robustness.json"),
+        "campaigns": _json(reports / "campaigns_eval.json"),
         "shipped": _json(reports / "fraud_model_meta.json"),
         "features": (_json(reports / "feature_models.json") or {}).get("models"),
         "counts": _counts(),
@@ -268,6 +270,28 @@ def placeholder(name: str, data: dict[str, Any]) -> list[list[str]] | str:
         u = feats["scam_type"]["unseen"]
         rows.append(["Scam-type model", f"right type on {u['n']} unseen Indian scams",
                      f"{u['model_accuracy']:.0%} (rules alone {u['rules_accuracy']:.0%})"])  # fmt: skip
+        return rows
+    rob = data.get("robustness")
+    if name == "ROBUSTNESS" and rob:
+        rows = [["Disguise", "Model, no defence", "Model + defence", "Rules, no defence",
+                 "Rules + defence"]]  # fmt: skip
+        for k, v in rob["caught"].items():
+            rows.append([k, f"{v['model_without_defence']:.0%}", f"{v['model_with_defence']:.0%}",
+                         f"{v['rules_without_defence']:.0%}", f"{v['rules_with_defence']:.0%}"])  # fmt: skip
+        h = rob["honest_flagged"]
+        rows.append([f"Honest messages wrongly flagged ({rob['honest']})",
+                     f"{h['without_defence']:.1%}", f"{h['with_defence']:.1%}", "-", "-"])  # fmt: skip
+        return rows
+    camp = data.get("campaigns")
+    if name == "CAMPAIGN_EVAL" and camp:
+        rows = [["Wording threshold", "Campaigns", "Reports grouped", "Purity", "Largest"]]
+        for v in camp["train_sweep"]:
+            mark = " (chosen)" if v["threshold"] == camp["chosen_threshold"] else ""
+            rows.append([f"{v['threshold']}{mark}", str(v["campaigns"]),
+                         f"{v['reports_grouped']:.0%}", f"{v['purity']:.1%}", str(v["largest"])])  # fmt: skip
+        t = camp["test"]
+        rows.append([f"Test split at {t['threshold']}", str(t["campaigns"]),
+                     f"{t['reports_grouped']:.0%}", f"{t['purity']:.1%}", str(t["largest"])])  # fmt: skip
         return rows
     if name == "HISTORY":
         rows = [["Date", "Change"]]

@@ -15,6 +15,11 @@ but could not be run in the development environment; the reason is given.
 | Spam model (TF-IDF + logistic regression, calibrated) | Done |
 | Fraud model with calibrated fraud probability; three transformers trained and compared; v5 adds real reported SMS and ships a three-member ensemble | Done |
 | Model cards for every trained model, generated from the training results | Done |
+| Defence against disguised text and a robustness benchmark (7 disguises) | Done |
+| Scam campaigns from reviewed reports, with an evaluation on real scams | Done |
+| Logo-based brand impersonation checks (no page rendering) | Done |
+| WhatsApp chat export analysis (scam-script order, risky-message timeline) | Done |
+| UPI ID, phone and e-mail reputation lookup from reviewed data | Done |
 | Specialised models for links, emails, job adverts and scam type, with three new datasets | Done |
 | Separate Indian test set with brand-held-out adverts | Done (one labeller) |
 | Link analysis: look-alikes, redirects, page checks, domain age, TLS, favicons | Done |

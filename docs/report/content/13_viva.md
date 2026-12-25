@@ -242,6 +242,46 @@ the laptop has no GPU and little free memory. In version 5 the three transformer
 and 34 minutes (DistilBERT, multilingual DistilBERT, MiniLM). The result is published as a GitHub release with
 checksums.
 
+**Q44a. Can a scammer beat Detecto by writing "0TP" or using look-alike letters?**
+Partly, and we measured it. We disguised 451 real scams in seven ways; without protection the model's
+catch rate fell from 90% to as low as 70%. Detecto now normalises text first (undoes look-alike
+letters, invisible characters, full-width letters, emoji inside words, and digits or spaced letters
+when the result is a known scam word). That brought most disguises back to 90% and did not change
+false alarms on honest messages. Digits for letters remain the hardest (80%), because only words in
+our list are undone. (Section 6.15.)
+
+**Q44b. Why not undo every digit-for-letter swap?**
+Because "2GB", "4G", "COVID19" or "Rs500" would be damaged. Undoing a swap only when the result is a
+known scam word keeps honest text unchanged; a unit test checks such honest texts.
+
+**Q44c. How are scam campaigns found? Is it machine learning?**
+No model is trained. Two reviewed reports are linked when their wording is at least 60% similar (TF-IDF
+character n-grams, after normalising) or they share a phone number, UPI ID, e-mail or website; linked
+reports form a campaign (connected components with union-find). Every campaign shows why its members
+were linked. The threshold was chosen on real scams by a rule fixed beforehand. (Section 6.16.)
+
+**Q44d. What went wrong in the campaign evaluation and what did you do?**
+The first run made one giant campaign. Placeholder links in the dataset looked like one shared
+website, link shorteners such as bit.ly linked unrelated scams, and masked phone numbers (only two
+digits kept) looked identical. We fixed the evaluation and stopped treating shorteners, shared hosts
+and masked values as evidence, in both the campaigns and the fraud graph, and said so in the report.
+
+**Q44e. How does the WhatsApp chat analysis work?**
+A WhatsApp "Export chat" file is recognised, each message is scored by the rules and the fraud model,
+and each is tagged with scam steps: trust, opportunity, payment request, pressure. Slow scams (romance,
+task, investment) follow the order trust, opportunity, payment, which no single message shows. Names
+become "Person A/B". (Section 5.6.)
+
+**Q44f. How do you detect a fake login page that copies a bank's logo, without a browser?**
+From the page's HTML: a logo image loaded from the bank's own servers, a logo file named after the bank
+on a password page, or a small same-site logo whose picture hash matches the bank's icon. We never
+render the page, because rendering would run the page's own scripts.
+
+**Q44g. How does the UPI ID or phone lookup protect privacy?**
+It searches only reviewed data. Phone numbers inside scam reports are stored masked, so numbers are
+checked only against the reviewed blacklist, which stores full values only after two reviewers
+agree. "No reports" is never shown as "safe".
+
 ## 13.5 Scoring
 
 **Q45. What are the four quantities and why keep them separate?**

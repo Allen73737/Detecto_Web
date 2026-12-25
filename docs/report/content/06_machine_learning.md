@@ -302,4 +302,71 @@ How to read them:
 | Final risk score | No public data links complete multi-part cases to outcomes, so a learned score could not be tested honestly |
 | Images | The OCR engine is itself a pre-trained neural network; the text it reads goes to the models |
 
+## 6.15 Robustness: disguised scams
+
+Scammers change spelling to slip past filters: digits for letters ("0TP", "acc0unt"), look-alike
+Cyrillic letters ("аccоunt" looks Latin but is not), spaced or dotted letters ("K.Y.C"), invisible
+characters, emoji inside words and full-width letters. A model that never saw these tricks can miss
+the message completely.
+
+**Defence.** File: `app/modules/normalise.py`. Before the rules and the fraud model read a message,
+Detecto rewrites it the way a person would read it: Unicode NFKC normalisation (outside Devanagari,
+which NFKC would change), invisible characters removed, look-alike letters swapped inside Latin words,
+emoji and symbols removed from inside words, and digits or spaced letters undone **only when the
+result is a known scam word** (so "2GB", "4G" or "COVID19" stay as written). Russian and Hindi text is
+left alone; 15 unit tests check both the tricks and the text that must not change.
+
+**Test.** File: `training/eval_robustness.py`. 400 real reported scams (Scam Shield test split) plus all
+51 scams of the Indian set were disguised in each of seven ways. The attack picks **random words**
+(each word of four or more letters with probability one half), not the defence's word list, so the
+defence is not tested on its own answers. The share caught (fraud probability 0.5 or more; any rule
+hit) without and with the defence:
+
+{{ROBUSTNESS}}
+
+What it shows: every disguise lowered the catch rate of the unprotected model (from 90% to as low as
+70% for digits in place of letters), and the defence won back most or all of the loss: look-alike
+letters, invisible characters and full-width letters are fully undone (back to 90%), and a random mix
+of disguises is caught 87% of the time instead of 83%. False alarms on 382 honest messages stayed
+exactly the same (11.0%), so the defence costs nothing on normal text. The rules alone catch fewer
+of these messages, because they were written for Indian wording and the real scams are mostly
+American and British; they too gain from the defence. Digits for letters are only undone for words
+in the defence's list, so that attack is still the hardest. The test uses Detecto's own attack
+generator; a determined attacker could find other tricks.
+
+## 6.16 Scam campaigns
+
+File: `app/intelligence/campaigns.py`. Reports in the reviewed scam database are linked when there is
+evidence that they belong together: their wording is similar (character 3-5-gram TF-IDF cosine
+similarity at or above a threshold, computed after undoing disguises), or they share a phone number,
+UPI ID, e-mail, wallet or website domain. Linked reports form a campaign (connected components,
+found with a union-find structure). Each campaign records how many links came from wording and how
+many from shared evidence, so a reviewer can check every grouping. No model guesses here: two
+reports are grouped only on these two kinds of evidence.
+
+**Choosing the threshold.** File: `training/eval_campaigns.py`. A campaign should contain one kind of
+scam, so purity was measured against the scam family labels of 2,000 real reported scams. The rule,
+fixed beforehand, was: the lowest threshold whose campaigns are at least 95% pure on the training
+split (lower means more reports are grouped). Then the test split was measured:
+
+{{CAMPAIGN_EVAL}}
+
+Families are broad (one family such as "bank account" holds many campaigns), so a family is not
+expected to form one campaign; only mixing families inside one campaign counts as an error.
+
+**What the first evaluation found.** The first run put about 800 unrelated scams into one "campaign".
+Two flaws were to blame, and both were fixed before the numbers above were produced. (1) The
+evaluation itself: Scam Shield hides links and numbers with placeholders, and Detecto's loader fills
+every placeholder with the same fake link, so hundreds of scams seemed to share one website; the
+evaluation now keeps the placeholders. (2) The method: link shorteners and shared hosts (bit.ly,
+blogspot.com...) are used by unrelated people, and phone numbers are stored masked (only the last two
+digits kept), so different numbers looked identical. Neither is evidence of the same operation, so
+both the campaigns and the fraud graph now ignore them (`link_key` in `app/intelligence/graph.py`).
+The test split was looked at in that first run as well, so it is not perfectly untouched; the fixes
+were made for the reasons above, not to raise a score.
+
+In the running system the threshold is 0.6: about one report in nine joins a campaign, and about
+nine in ten of those campaigns hold a single kind of scam. Lower thresholds group more reports but
+mix kinds of scam; higher ones group almost nothing.
+
 <<PAGEBREAK>>

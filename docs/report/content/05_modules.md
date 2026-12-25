@@ -91,11 +91,30 @@ File: `app/modules/url.py` and `url_features.py`. For each link (up to 10 per in
 4. **Site icon (favicon) checks**: whether the page loads its icon straight from an official brand
    domain (hotlinking), and whether its own icon is a perceptual-hash match for a brand's icon
    (reference hashes for {{ICON_BRANDS}} of the {{BRAND_COUNT}} brands, built from their official sites).
-5. **Domain intelligence**, run at the same time as the page fetch: DNS (address, mail servers,
+5. **Logo checks** (visual brand impersonation without opening the page in a browser): images on the
+   page that look like logos (by file name, alt text or tag) are examined. A logo loaded straight from
+   an official brand domain, or a logo named after a brand on a page that asks for a password, is
+   flagged; up to two small same-site logo images are fetched through the SSRF guard (300 KB cap) and
+   compared with the brand icon hashes. Images on third-party hosts are never fetched. The page is
+   never rendered: rendering would run the page's own scripts, which Detecto never does with untrusted
+   content.
+6. **Domain intelligence**, run at the same time as the page fetch: DNS (address, mail servers,
    SPF, DMARC), RDAP registration date and registrar, hosting network, and the TLS certificate. A
    domain younger than 30 days is a *weak* signal only. Results are cached for six hours.
 
 ## 5.6 Documents, email, images and QR codes
+
+Before any text reaches the rules or the fraud model it is **normalised** (`normalise.py`): disguises
+such as "0TP", "K.Y.C", look-alike Cyrillic letters, invisible characters, emoji inside words and
+full-width letters are undone (Section 6.15).
+
+**WhatsApp chat exports** (`chat.py`). A text file in WhatsApp's "Export chat" format (Android or
+iPhone) is recognised automatically. Every message (up to 500) is scored on its own by the rules and,
+for messages of 4 to 120 words, by the calibrated fraud model, and tagged with the steps of a slow
+scam: building trust, an "opportunity", a request for money or codes, and pressure. If the steps
+appear in the order trust, opportunity, payment request, a "known scam script" finding is raised; the
+first risky message and who asked for money are reported. Sender names are replaced by "Person A",
+"Person B"... and the text is already masked.
 
 | Input | What is checked (file) |
 |---|---|

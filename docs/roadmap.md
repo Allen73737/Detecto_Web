@@ -192,6 +192,11 @@ Render/Vercel/Cloudflare configs, demo script and samples. Numbers: `docs/testin
   from 62% (v4) to 90%. Trade-offs, stated in Chapter 6: Indian-set false alarms 17 -> 23, and the
   scam-type model's Indian unseen accuracy 90% -> 76% (real-scam typing 83%, rules 15%).
   Auto-generated model cards for every model (Section 6.13).
+- **Robustness, campaigns, logos, chats, reputation** (2026-12-25): text normalisation against
+  disguised scams with a 7-disguise benchmark (Section 6.15); scam campaigns from reviewed reports
+  (Section 6.16); logo-based impersonation checks; WhatsApp chat export analysis; UPI/phone/e-mail
+  reputation lookup. Evaluations run on GitHub (`evaluate.yml`, tag `eval-v*`) because the laptop
+  cannot hold the transformer ensemble in memory while testing.
 - **ClamAV antivirus** over clamd INSTREAM; infected files are never opened (risk floor 95); a
   missing or failed scan is a limitation, never clean. CI runs it against a real ClamAV container
   with the EICAR test file.

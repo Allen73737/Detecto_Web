@@ -29,6 +29,7 @@ readers announce them politely.
 | What to do next | Actions for this scam type, including 1930 and cybercrime.gov.in where money is involved |
 | Warn family | A short message to send on WhatsApp, share or copy |
 | Highlighted text | The original (masked) text with the words that raised concern highlighted |
+| Conversation analysis | For WhatsApp chat exports: whether the chat follows the trust, opportunity, payment script, the steps in order, and a timeline of the risky messages (names replaced) |
 | Evidence | Every signal with its source, time, confidence and kind (verified, model, rule) |
 | Inputs and entities | What was submitted, how it was recognised, and the phone numbers, UPI IDs and domains found |
 | Limitations | Everything that could not be checked and why |
@@ -78,6 +79,11 @@ financial), each with advice and the shared scanner. It also has:
 - a password strength estimator that runs only in the browser;
 - a **breached-password check** using k-anonymity: the browser hashes the password with SHA-1 and
   sends only the first five characters of the hash; the full password never leaves the device.
+- a **UPI ID, phone number and e-mail lookup** (in the QR and payment and the financial centres).
+  It searches only the human-reviewed blacklist and the reviewed scam database. Phone numbers are
+  compared by their last ten digits, so "+91 98765 43210" and "09876543210" match. Phone numbers inside
+  scam reports are stored masked for privacy, so for numbers only the blacklist is searched. "No
+  reports" is never shown as "safe".
 
 ## 7.8 Intelligence
 
@@ -85,6 +91,12 @@ Feed status and trends, a search over the downloaded threat feeds, a similarity 
 known scams look like this message?"), an evidence-only **fraud graph** (phone numbers, domains and
 UPI IDs linked by the reports they appear in), and community reports that enter the scam database
 only after review.
+
+**Scam campaigns** (Section 6.16) group reviewed reports that come from the same operation: similar
+wording after undoing disguises, or a shared phone number, UPI ID, e-mail, wallet or website. Each
+campaign shows its size, kinds of scam, shared evidence, key words, first and last sighting and a
+bar for each of the last eight weeks, and says why its members were linked. A pasted message can be
+checked against the known campaigns.
 
 ## 7.9 Installable app and "Share to Detecto"
 
