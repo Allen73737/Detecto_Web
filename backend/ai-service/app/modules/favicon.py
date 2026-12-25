@@ -103,3 +103,37 @@ def closest_brand(h: int) -> tuple[str, int] | None:
             if best is None or d < best[1]:
                 best = (brand, d)
     return best if best and best[1] <= MATCH_DISTANCE else None
+
+
+_IMG = re.compile(r"<img\b[^>]*>", re.IGNORECASE)
+_SRC = re.compile(r"""\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))""", re.IGNORECASE)
+_ALT = re.compile(r"""\balt\s*=\s*(?:"([^"]*)"|'([^']*)')""", re.IGNORECASE)
+_LOGOISH = re.compile(r"logo|brand|header-?img", re.IGNORECASE)
+BITMAP_EXT = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico")
+
+
+def logo_images(html: str, page_url: str, limit: int = 6) -> list[tuple[str, str]]:
+    """Images that look like a logo (by file name, alt text or tag attributes): (url, alt)."""
+    found: list[tuple[str, str]] = []
+    for tag in _IMG.findall(html[:500_000]):
+        m = _SRC.search(tag)
+        src = next((g for g in (m.groups() if m else ()) if g), "").strip()
+        if not src or src.lower().startswith(("data:", "javascript:")):
+            continue
+        a = _ALT.search(tag)
+        alt = next((g for g in (a.groups() if a else ()) if g), "").strip()[:120]
+        if not (_LOGOISH.search(tag) or any(b in (src + " " + alt).lower() for b in BRANDS)):
+            continue
+        try:
+            found.append((str(httpx.URL(page_url).join(src)), alt))
+        except (httpx.InvalidURL, ValueError):
+            continue
+        if len(found) >= limit:
+            break
+    return found
+
+
+def brands_named(text: str) -> list[str]:
+    """Brands whose name appears as a word in a file name or alt text ("sbi-logo.png")."""
+    low = re.sub(r"[^a-z0-9]+", " ", text.lower())
+    return [b for b in BRANDS if re.search(rf"\b{b}\b", low)]

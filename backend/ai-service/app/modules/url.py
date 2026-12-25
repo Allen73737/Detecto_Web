@@ -507,6 +507,97 @@ def _favicon_checks(
     return out
 
 
+def _logo_checks(
+    ctx: AnalysisContext,
+    body: bytes,
+    page_url: str,
+    input_id: str,
+    modality: str,
+    has_password: bool,
+) -> dict[str, Any]:
+    """Visual brand impersonation from the page's logo images, without rendering the page.
+
+    1. Hotlinked logo: an image loaded straight from a brand's official domain.
+    2. Named brand: a logo whose file name or alt text names a brand, on a password page.
+    3. Look-alike logo: a small same-site logo whose picture hash matches a brand's icon.
+    Third-party hosts other than the brand's own are never contacted.
+    """
+    page_host = httpx.URL(page_url).host or ""
+    page_reg = registered_domain(page_host)
+    if fav.official_brand(page_host):
+        return {"skipped": "page is on an official brand domain"}
+    logos = fav.logo_images(body.decode("utf-8", "replace"), page_url)
+    out: dict[str, Any] = {"found": [u[:200] for u, _ in logos]}
+    for url, _alt in logos:
+        host = httpx.URL(url).host or ""
+        borrowed = fav.official_brand(host)
+        if borrowed:
+            _sig(
+                ctx,
+                input_id,
+                modality,
+                f"url.logo_hotlink:{page_reg}",
+                f"Page shows {borrowed}'s logo from {borrowed}'s own servers",
+                f"'{page_reg}' displays an image loaded directly from {registered_domain(host)}, "
+                f"an official {borrowed} domain. Copied login pages often keep the original logo.",
+                0.4,
+                "high",
+                categories={"other.fake_website": 1.0, "other.impersonation": 0.8},
+            )
+            out["hotlinkedBrand"] = borrowed
+            return out
+    named = sorted({b for u, alt in logos for b in fav.brands_named(httpx.URL(u).path + " " + alt)})
+    if named and has_password:
+        _sig(
+            ctx,
+            input_id,
+            modality,
+            f"url.logo_named:{page_reg}",
+            f"Login page shows a {named[0]} logo on another domain",
+            f"The page on '{page_reg}' asks for a password and shows a logo named after "
+            f"{', '.join(named)}, but it is not an official domain of that brand.",
+            0.4,
+            "high",
+            categories={"other.fake_website": 1.0, "communication.credential_theft": 0.8},
+        )
+        out["namedBrands"] = named
+    if not fav.references():
+        return out
+    checked = 0
+    for url, _alt in logos:
+        if registered_domain(httpx.URL(url).host or "") != page_reg:
+            continue  # never contact third-party hosts
+        if not httpx.URL(url).path.lower().endswith(fav.BITMAP_EXT) or checked >= 2:
+            continue
+        checked += 1
+        ctx.transmit(f"Target website ({page_host})", "HTTP GET of a logo image")
+        res = safe_fetch(
+            url,
+            timeout_s=min(3.0, ctx.settings.fetch_timeout_s),
+            max_bytes=300_000,
+            max_redirects=2,
+        )
+        h = fav.dhash(res.body) if res.body and not res.error and not res.truncated else None
+        match = fav.closest_brand(h) if h is not None else None
+        if match:
+            brand, distance = match
+            _sig(
+                ctx,
+                input_id,
+                modality,
+                f"url.logo_match:{page_reg}",
+                f"Logo copies {brand}'s",
+                f"A logo on '{page_reg}' is visually identical to {brand}'s official icon "
+                f"({distance}/64 bits differ), but this is not an official {brand} domain.",
+                0.45,
+                "high",
+                categories={"other.fake_website": 1.0, "other.impersonation": 0.8},
+            )
+            out["matchedBrand"], out["distance"] = brand, distance
+            break
+    return out
+
+
 # Only organisations verified by a registry can get these, so the model is not asked about them.
 RESTRICTED_SUFFIXES = (".gov.in", ".nic.in", ".bank.in", ".gov", ".ac.in")
 
@@ -637,6 +728,9 @@ def analyze_url(
         out["page"] = _page_checks(ctx, res.body, final_host, input_id, modality)
         with ctx.timed("url.favicon"):
             out["favicon"] = _favicon_checks(ctx, res.body, res.final_url, input_id, modality)
+            out["logos"] = _logo_checks(
+                ctx, res.body, res.final_url, input_id, modality, out["page"]["hasPasswordField"]
+            )
 
     if intel_future is not None:
         with ctx.timed("url.domain_intel_wait"):

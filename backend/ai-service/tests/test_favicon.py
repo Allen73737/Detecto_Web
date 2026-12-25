@@ -125,3 +125,48 @@ def test_third_party_icon_hosts_are_never_fetched(
     out = url_mod._favicon_checks(ctx, body, "https://shop.test/", "in-1", "url")
     assert out == {"iconUrl": "https://cdn.other.test/i.png"}
     assert not ctx.signals
+
+
+def test_logo_hotlinked_from_brand_is_flagged(settings: Settings) -> None:
+    ctx = _ctx(settings)
+    body = (
+        b'<img class="logo" src="https://www.onlinesbi.sbi/images/logo.png"><input type=password>'
+    )
+    out = url_mod._logo_checks(ctx, body, "https://sbi-kyc-verify.test/", "in-1", "url", True)
+    assert out["hotlinkedBrand"] == "sbi"
+    assert any(s.group.startswith("url.logo_hotlink") for s in ctx.signals)
+
+
+def test_logo_named_after_brand_counts_only_on_password_pages(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(fav, "references", lambda: {})
+    body = b'<img src="/assets/hdfc-logo.png" alt="Bank">'
+    login = _ctx(settings)
+    out = url_mod._logo_checks(login, body, "https://secure-login.test/", "in-1", "url", True)
+    assert out["namedBrands"] == ["hdfc"]
+    plain = _ctx(settings)
+    url_mod._logo_checks(plain, body, "https://blog.test/", "in-1", "url", False)
+    assert not plain.signals  # a blog post about HDFC is not impersonation
+
+
+def test_same_site_logo_copying_brand_icon_is_matched(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ref = fav.dhash(_icon(64))
+    assert ref is not None
+    monkeypatch.setattr(fav, "references", lambda: {"paypal": [ref]})
+    fetched: list[str] = []
+
+    def fake_fetch(url: str, **_kw: Any) -> FetchResult:
+        fetched.append(url)
+        return FetchResult(url, url, 200, "image/png", _icon(48), False)
+
+    monkeypatch.setattr(url_mod, "safe_fetch", fake_fetch)
+    ctx = _ctx(settings)
+    body = (
+        b'<img id="logo" src="/img/top.png"><img class="logo" src="https://cdn.other.test/l.png">'
+    )
+    out = url_mod._logo_checks(ctx, body, "https://pay-secure.test/a", "in-1", "url", False)
+    assert out["matchedBrand"] == "paypal"
+    assert fetched == ["https://pay-secure.test/img/top.png"]  # third-party host never contacted
