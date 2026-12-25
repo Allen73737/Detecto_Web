@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils';
 import { MAX_FILE_MB, MAX_FILES } from './DropZone';
 import { clipboardFiles } from './clipboard';
 import { FileList } from './FileList';
+import { OnDeviceEstimate } from './OnDeviceEstimate';
 
 export const MAX_TEXT = 10_000;
 
@@ -296,6 +297,7 @@ export function Scanner({
           )}
         </Button>
       </div>
+      <OnDeviceEstimate text={text} />
 
       <AnimatePresence>
         {isDragActive && (

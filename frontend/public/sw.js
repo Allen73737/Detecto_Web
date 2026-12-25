@@ -80,6 +80,19 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // The on-device model: network first so updates arrive, cached copy so it works offline.
+  if (url.pathname.startsWith('/models/')) {
+    event.respondWith(
+      fetch(request)
+        .then(async (res) => {
+          if (res.ok) await (await caches.open(ASSETS)).put(request, res.clone());
+          return res;
+        })
+        .catch(async () => (await caches.match(request)) || Response.error()),
+    );
+    return;
+  }
+
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request)
