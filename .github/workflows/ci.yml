@@ -120,4 +120,7 @@ jobs:
         working-directory: frontend
       - run: npm audit --omit=dev --audit-level=high
         working-directory: backend/gateway
-      - run: pip install pip-audit && pip-audit -r backend/ai-service/requirements.txt
+      # CVE-2026-137940 (Pillow 13.0.0, no fixed release yet) only crashes ImageMath divide/modulo,
+      # which Detecto never calls (grep -r ImageMath finds nothing). Remove this ignore once a fixed
+      # Pillow is out and requirements.txt is updated.
+      - run: pip install pip-audit && pip-audit -r backend/ai-service/requirements.txt --ignore-vuln CVE-2026-137940

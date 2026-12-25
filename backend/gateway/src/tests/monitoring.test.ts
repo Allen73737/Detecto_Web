@@ -34,7 +34,7 @@ describe('admin monitoring', () => {
       return { ...job, report: job.report && { ...job.report, fraudProbability: 0.92 } };
     };
     const call = ai.call.bind(ai);
-    ai.call = (async (method: string, path: string, body?: unknown) =>
+    ai.call = (async (method: 'GET' | 'POST', path: string, body?: unknown) =>
       path === '/v1/models'
         ? {
             fraudModel: {
