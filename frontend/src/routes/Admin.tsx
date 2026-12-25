@@ -33,6 +33,7 @@ const MODULES: { id: string; label: string; role: 'analyst' | 'admin' }[] = [
   { id: 'feedback', label: 'Feedback & retraining', role: 'analyst' },
   { id: 'models', label: 'Model control', role: 'analyst' },
   { id: 'monitoring', label: 'Model monitoring', role: 'analyst' },
+  { id: 'study', label: 'Usability study', role: 'analyst' },
   { id: 'eval', label: 'AI evaluation lab', role: 'analyst' },
   { id: 'datasets', label: 'Dataset lab', role: 'analyst' },
   { id: 'research', label: 'Experiment lab', role: 'analyst' },
@@ -652,6 +653,14 @@ function Module({ id, role }: { id: string; role: string }) {
       );
     case 'monitoring':
       return <Monitoring />;
+    case 'study':
+      return (
+        <Simple
+          path="/study"
+          title="Usability study"
+          note="Anonymous answers from /study: System Usability Scale (0-100, 68 is average) with a 95% confidence interval, task success and explanation ratings."
+        />
+      );
     case 'eval':
       return (
         <Section

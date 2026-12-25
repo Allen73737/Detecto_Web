@@ -11,6 +11,7 @@ import type {
   ReportDoc,
   ScamEntryDoc,
   ScanDoc,
+  StudyResponseDoc,
   UserDoc,
 } from '../types/domain.js';
 
@@ -45,6 +46,7 @@ export interface Store {
   auditLogs: Collection<AuditDoc>;
   aggregates: Collection<AggregateDoc>;
   orgs: Collection<OrgDoc>;
+  studyResponses: Collection<StudyResponseDoc>;
   health(): { status: 'up' | 'down' | 'disabled'; detail?: string };
   close(): Promise<void>;
 }
@@ -62,6 +64,7 @@ export const COLLECTIONS = [
   'auditLogs',
   'aggregates',
   'orgs',
+  'studyResponses',
 ] as const;
 
 export type CollectionName = (typeof COLLECTIONS)[number];

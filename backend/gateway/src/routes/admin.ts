@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { AppError } from '../middleware/errorHandler.js';
 import { BINS, psi, psiMeaning } from '../lib/monitoring.js';
+import { summarise } from '../lib/study.js';
 import { ah, newId, nowIso } from '../lib/util.js';
 import { audit } from '../services/audit.js';
 import { runCleanup } from '../services/cleanup.js';
@@ -408,6 +409,32 @@ export function adminRouter(ctx: Ctx): Router {
         throw new AppError(404, 'NOT_FOUND', 'Entry not found.');
       await audit(store, req, 'blacklist.delete', req.params.id!);
       res.status(204).end();
+    }),
+  );
+
+  // ---------------------------------------------------------------- usability study results
+  r.get(
+    '/study',
+    analyst,
+    ah(async (_req, res) => {
+      const items = await store.studyResponses.find({}, { limit: 5000 });
+      res.json({
+        ...summarise(
+          items.map((i) => ({ ...i, tasks: i.tasks as Record<string, 'correct' | 'incorrect'> })),
+        ),
+        devices: items.reduce<Record<string, number>>(
+          (a, i) => ((a[i.device] = (a[i.device] ?? 0) + 1), a),
+          {},
+        ),
+        responses: items.map(({ sus, helpful, trust, tasks, experience, device }) => ({
+          sus,
+          helpful,
+          trust,
+          tasks,
+          experience,
+          device,
+        })),
+      });
     }),
   );
 

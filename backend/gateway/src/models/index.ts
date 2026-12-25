@@ -52,6 +52,7 @@ const SCHEMAS: Record<CollectionName, Schema> = {
   auditLogs: schema({ actor: String, action: String }, true),
   aggregates: schema({ date: String, total: Number }, false),
   orgs: schema({ name: { type: String, unique: true }, createdBy: String }, false),
+  studyResponses: schema({ helpful: Number, trust: Number }, false),
 };
 
 export function buildModels(

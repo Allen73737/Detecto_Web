@@ -148,6 +148,15 @@ export interface AuditDoc extends BaseDoc {
   detail: Record<string, unknown>;
 }
 
+export interface StudyResponseDoc extends BaseDoc {
+  sus: number[];
+  helpful: number;
+  trust: number;
+  tasks: Partial<Record<'t1' | 't2' | 't3', 'correct' | 'incorrect'>>;
+  experience: 'low' | 'medium' | 'high';
+  device: 'phone' | 'computer';
+}
+
 export interface AggregateDoc extends BaseDoc {
   date: string;
   total: number;

@@ -107,6 +107,14 @@ export const api = {
   similar: (text: string) => post<SimilarResult>('/api/v1/intel/similar', { text }),
   graph: () => request<GraphResult>('/api/v1/intel/graph'),
   campaigns: () => request<CampaignResult>('/api/v1/intel/campaigns'),
+  studySubmit: (body: {
+    sus: number[];
+    helpful: number;
+    trust: number;
+    tasks: Record<string, 'correct' | 'incorrect'>;
+    experience: 'low' | 'medium' | 'high';
+    device: 'phone' | 'computer';
+  }) => post<{ status: string }>('/api/v1/study/responses', body),
   reputation: (value: string) =>
     request<ReputationResult>(`/api/v1/reputation?value=${encodeURIComponent(value)}`),
   matchCampaign: (text: string) => post<CampaignResult>('/api/v1/intel/campaigns', { text }),

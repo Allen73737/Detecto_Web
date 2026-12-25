@@ -37,6 +37,7 @@ const Report = lazy(() =>
 const Scan = lazy(() =>
   load('/scan').then((m) => ({ default: (m as typeof import('@/routes/Scan')).Scan })),
 );
+const Study = lazy(() => import('@/routes/Study').then((m) => ({ default: m.Study })));
 const SafetyHub = lazy(() =>
   load('/safety').then((m) => ({ default: (m as typeof import('@/routes/Safety')).SafetyHub })),
 );
@@ -77,6 +78,7 @@ export function App() {
         <Route path="privacy" element={<Privacy />} />
         <Route path="terms" element={<Terms />} />
         <Route path="faq" element={<Faq />} />
+        <Route path="study" element={page(<Study />)} />
         <Route path="share" element={<Share />} />
         <Route path="*" element={<NotFound />} />
       </Route>

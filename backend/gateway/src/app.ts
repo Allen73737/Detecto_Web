@@ -16,6 +16,7 @@ import { healthRouter } from './routes/health.js';
 import { intelRouter } from './routes/intel.js';
 import { buildOpenApi } from './routes/openapi.js';
 import { safetyRouter } from './routes/safety.js';
+import { studyRouter } from './routes/study.js';
 import { scanRouter } from './routes/scan.js';
 import type { AiClient } from './services/aiClient.js';
 import { createAuth, sessionMiddleware, type Auth } from './services/auth.js';
@@ -82,6 +83,7 @@ export function createApp(deps: AppDeps): Express & { ctx: Ctx } {
   app.use('/api/v1/admin', adminRouter(ctx));
   app.use('/api/v1', developerApiRouter(ctx));
   app.use('/api/v1', safetyRouter(ctx));
+  app.use('/api/v1', studyRouter(ctx));
 
   app.use(notFound);
   app.use(errorHandler);
