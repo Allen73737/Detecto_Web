@@ -12,6 +12,14 @@ everything itself. Up to 10 files of 15 MB each can be checked together, and thr
 be loaded with one click. The scanner can expand to full screen (Esc closes it), and Ctrl+Enter
 submits.
 
+While the user types, a **local preview** strip appears under the box. It lists the links (with
+warnings such as "shortener", "no HTTPS" or "risky ending"), UPI IDs, phone numbers, e-mails, wallets
+and warning words it finds, and shows the **on-device estimate** of the distilled model (Section
+6.18). All of it runs in the browser; nothing is sent until Analyze Now is pressed. It also reads
+defanged links (`hxxps://site[.]com`) and bare domains with a path (`sbi-verify.top/login`). A
+**Defang** button rewrites links as `hxxps://...[.]...` so a message can be shared without anyone
+clicking them by accident, and **Clear** empties the box.
+
 ## 7.2 Scan progress
 
 After submitting, the user sees the five real stages, a progress bar and live notes such as "Opening
@@ -37,8 +45,12 @@ readers announce them politely.
 | Technical | Module outputs, model versions, fusion details and timings |
 | Feedback | "Was this right?", which goes to a human review queue |
 
-The report can be downloaded as a PDF or added to an investigation case. Reports are deleted
-automatically after 24 hours.
+The report can be downloaded as a PDF or as JSON, its summary copied to the clipboard, printed (a
+print stylesheet removes the site's header, footer and buttons), or added to an investigation case.
+In "What we found", clicking an evidence ID jumps to that row of the Evidence table and highlights
+it; the Evidence table can be filtered by kind (verified, AI model, rules), searched and sorted by
+confidence, and a row jumped to is never hidden by a filter. Reports are deleted automatically after
+24 hours.
 
 ## 7.4 Warn family
 
@@ -49,9 +61,13 @@ contains no link to the report, none of the checked text and no score, and it ne
 
 ## 7.5 History
 
-The last checks are listed on the History page. They are stored only in the user's own browser
-(localStorage) and can be deleted at any time; the server does not keep a history for anonymous
-users beyond the 24-hour reports.
+The last checks are listed on the History page. They are kept in the user's own browser
+(localStorage) and matched with the reports this browser's session still has on the server (24-hour
+reports), so the list survives clearing the browser storage. The page shows totals (checks, high or
+critical, average risk score, most common scam type), and can be searched, filtered by verdict, sorted
+by date or risk, and exported as CSV (protected against spreadsheet-formula injection) or JSON.
+**Delete all history** asks for confirmation, then removes both the browser list and this session's
+reports on the server, and says whether the server part worked.
 
 ## 7.6 Investigations and the complaint pack
 
@@ -90,7 +106,13 @@ financial), each with advice and the shared scanner. It also has:
 Feed status and trends, a search over the downloaded threat feeds, a similarity search ("which
 known scams look like this message?"), an evidence-only **fraud graph** (phone numbers, domains and
 UPI IDs linked by the reports they appear in), and community reports that enter the scam database
-only after review.
+only after review. The **threat explorer** gives a domain profile (look-alike brand check, threat-feed and
+blacklist matches, and the registration and DNS facts that could be looked up), a chart of the domain endings most common in phishing feeds, and a tool
+that extracts the masked links, phone numbers and UPI IDs from a pasted message. The fraud graph can
+be zoomed, fitted to the screen, laid out in different ways and filtered by node type; clicking a
+node highlights its neighbours.
+
+A **command palette** (Ctrl+K) jumps to any page, action or recent scan by typing.
 
 **Scam campaigns** (Section 6.16) group reviewed reports that come from the same operation: similar
 wording after undoing disguises, or a shared phone number, UPI ID, e-mail, wallet or website. Each
