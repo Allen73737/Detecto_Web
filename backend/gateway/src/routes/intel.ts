@@ -158,6 +158,14 @@ export function intelRouter(ctx: Ctx): Router {
     }),
   );
 
+  r.post(
+    '/intel/entities',
+    ah(async (req, res) => {
+      const { text } = z.object({ text: z.string().trim().min(1).max(10_000) }).parse(req.body);
+      res.json(await ctx.ai.call('POST', '/v1/entities', { text }));
+    }),
+  );
+
   // Community reports wait for human verification before entering the scam database.
   r.post(
     '/community-reports',

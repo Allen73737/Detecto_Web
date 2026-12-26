@@ -165,3 +165,66 @@ describe('uploads', () => {
     expect(res.body.error.code).toBe('ARCHIVE_REJECTED');
   });
 });
+
+describe('wired workbench endpoints', () => {
+  it('exports reports as downloadable JSON and plain-text summary', async () => {
+    const app = buildTestApp();
+    const res = await request(app)
+      .post('/api/v1/analyze')
+      .set('X-Detecto-Session', SESSION)
+      .send({ text: 'Pay Rs 1999 to scam@ybl' });
+    const scan = await waitForScan(app, res.body.scanId);
+
+    const jsonRes = await request(app).get(`/api/v1/reports/${scan.reportId}/export?format=json`);
+    expect(jsonRes.status).toBe(200);
+    expect(jsonRes.headers['content-type']).toContain('application/json');
+    expect(jsonRes.headers['content-disposition']).toContain('.json"');
+    expect(jsonRes.headers['cache-control']).toBe('private, no-store');
+    expect(JSON.parse(jsonRes.text).verdict).toBe('critical');
+
+    const txtRes = await request(app).get(`/api/v1/reports/${scan.reportId}/export?format=txt`);
+    expect(txtRes.status).toBe(200);
+    expect(txtRes.headers['content-type']).toContain('text/plain');
+    expect(txtRes.headers['content-disposition']).toContain('.txt"');
+    expect(txtRes.text).toContain('Detecto Analysis Report');
+    expect(txtRes.text).toContain('heuristic, not a probability');
+
+    const bad = await request(app).get(`/api/v1/reports/${scan.reportId}/export?format=xml`);
+    expect(bad.status).toBe(422);
+  });
+
+  it('clears only the caller session history on DELETE /api/v1/history', async () => {
+    const app = buildTestApp();
+    const other = 'other-session-token-bbbbbbbbbb';
+    const r1 = await request(app)
+      .post('/api/v1/analyze')
+      .set('X-Detecto-Session', SESSION)
+      .send({ text: 'first message' });
+    const r2 = await request(app)
+      .post('/api/v1/analyze')
+      .set('X-Detecto-Session', other)
+      .send({ text: 'second message' });
+    const s1 = await waitForScan(app, r1.body.scanId);
+    const s2 = await waitForScan(app, r2.body.scanId);
+
+    expect((await request(app).delete('/api/v1/history')).status).toBe(400);
+    const cleared = await request(app).delete('/api/v1/history').set('X-Detecto-Session', SESSION);
+    expect(cleared.status).toBe(200);
+    expect(cleared.body.deleted).toBe(1);
+    expect((await request(app).get(`/api/v1/reports/${s1.reportId}`)).status).toBe(404);
+    expect((await request(app).get(`/api/v1/reports/${s2.reportId}`)).status).toBe(200);
+  });
+
+  it('proxies redacted entity extraction via POST /api/v1/intel/entities', async () => {
+    const app = buildTestApp();
+    const empty = await request(app).post('/api/v1/intel/entities').send({ text: '   ' });
+    expect(empty.status).toBe(422);
+
+    const ok = await request(app)
+      .post('/api/v1/intel/entities')
+      .send({ text: 'Pay Rs 500 to scam@ybl' });
+    expect(ok.status).toBe(200);
+    expect(ok.body.entities).toEqual([{ type: 'upi', value: 'scam@ybl' }]);
+    expect(app.ai.calls.find((c) => c.path === '/v1/entities')).toBeTruthy();
+  });
+});

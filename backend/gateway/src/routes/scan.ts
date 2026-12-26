@@ -51,6 +51,29 @@ const FeedbackBody = z.object({
   comment: z.string().max(1000).optional().default(''),
 });
 
+function formatReportText(doc: ReportDoc): string {
+  const r = doc.report;
+  const lines = [
+    `Detecto Analysis Report ${doc.id.slice(0, 8)}`,
+    `Created: ${r.createdAt}`,
+    `Expires: ${r.expiresAt}`,
+    `Verdict: ${r.verdict}`,
+    `Risk score: ${r.riskScore === null ? 'n/a' : `${Math.round(r.riskScore)} / 100`} (heuristic, not a probability)`,
+    `Fraud probability: ${r.fraudProbability === null ? 'not available' : `${Math.round(r.fraudProbability * 100)}%`}`,
+    `Category: ${r.category.primary}`,
+    '',
+    'Summary:',
+    r.executiveSummary,
+    '',
+    `Findings (${r.findings.length}):`,
+    ...r.findings.map((f) => `- [${f.severity}] ${f.title}: ${f.description}`),
+    '',
+    `Recommended actions (${r.recommendedActions.length}):`,
+    ...r.recommendedActions.map((a, i) => `${i + 1}. [${a.priority}] ${a.action}`),
+  ];
+  return lines.join('\n');
+}
+
 export function scanRouter(ctx: Ctx, analyzeLimiter: import('express').RequestHandler): Router {
   const r = Router();
 
@@ -106,6 +129,28 @@ export function scanRouter(ctx: Ctx, analyzeLimiter: import('express').RequestHa
     }),
   );
 
+  r.get(
+    '/reports/:id/export',
+    ah(async (req, res) => {
+      const format = z.enum(['json', 'txt']).default('json').parse(req.query.format);
+      const doc = await getReportFor(ctx, req.params.id!);
+      const shortId = doc.id.slice(0, 8);
+      res.setHeader('Cache-Control', 'private, no-store');
+      if (format === 'txt') {
+        res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+        res.setHeader(
+          'Content-Disposition',
+          `attachment; filename="detecto-report-${shortId}.txt"`,
+        );
+        res.send(formatReportText(doc));
+        return;
+      }
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename="detecto-report-${shortId}.json"`);
+      res.send(JSON.stringify(doc.report, null, 2));
+    }),
+  );
+
   r.delete(
     '/reports/:id',
     ah(async (req, res) => {
@@ -147,7 +192,7 @@ export function scanRouter(ctx: Ctx, analyzeLimiter: import('express').RequestHa
     }),
   );
 
-  // Server-side history for the anonymous session (the UI primarily uses localStorage).
+  // Server-side history for the anonymous session (the UI merges this with localStorage).
   r.get(
     '/history',
     ah(async (req, res) => {
@@ -160,6 +205,7 @@ export function scanRouter(ctx: Ctx, analyzeLimiter: import('express').RequestHa
       res.json({
         items: reports.map((d) => ({
           reportId: d.id,
+          scanId: d.scanId,
           createdAt: d.createdAt,
           expiresAt: d.expiresAt,
           verdict: d.report.verdict,
@@ -167,6 +213,19 @@ export function scanRouter(ctx: Ctx, analyzeLimiter: import('express').RequestHa
           category: d.report.category.primary,
         })),
       });
+    }),
+  );
+
+  // Lets the user wipe all server-side reports/scans owned by this anonymous session.
+  r.delete(
+    '/history',
+    ah(async (req, res) => {
+      if (!req.sessionHash)
+        throw new AppError(400, 'SESSION_REQUIRED', 'Missing X-Detecto-Session header.');
+      // Every report and scan of this session (scans include ones that never produced a report)
+      const deleted = await ctx.store.reports.deleteWhere({ sessionHash: req.sessionHash });
+      await ctx.store.scans.deleteWhere({ sessionHash: req.sessionHash });
+      res.json({ deleted });
     }),
   );
 

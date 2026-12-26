@@ -193,6 +193,31 @@ export function buildOpenApi(serverUrl: string) {
           responses: { '201': { description: 'Queued' }, ...errors },
         },
       },
+      '/api/v1/reports/{id}/export': {
+        get: {
+          tags: ['Results'],
+          summary: 'Download report as JSON or plain-text summary',
+          parameters: [
+            { name: 'id', in: 'path', required: true, schema: { type: 'string' } },
+            { name: 'format', in: 'query', schema: { enum: ['json', 'txt'], default: 'json' } },
+          ],
+          responses: { '200': { description: 'Exported report attachment' } },
+        },
+      },
+      '/api/v1/intel/entities': {
+        post: {
+          tags: ['Intelligence'],
+          summary: 'Extract and redact entities (URLs, domains, phones, UPI IDs, wallets)',
+          requestBody: {
+            content: json({
+              type: 'object',
+              required: ['text'],
+              properties: { text: { type: 'string', minLength: 1, maxLength: 10000 } },
+            }),
+          },
+          responses: { '200': { description: 'Redacted entities list' } },
+        },
+      },
       '/api/v1/api/domains/{domain}': {
         get: {
           tags: ['Intelligence'],
