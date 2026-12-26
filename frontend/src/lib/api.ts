@@ -63,6 +63,8 @@ const patch = <T>(path: string, body: unknown) =>
 const del = <T>(path: string) => request<T>(path, { method: 'DELETE' });
 
 export const reportPdfUrl = (id: string) => `${API_BASE_URL}/api/v1/reports/${id}/pdf`;
+export const reportExportUrl = (id: string, format: 'json' | 'txt' = 'json') =>
+  `${API_BASE_URL}/api/v1/reports/${id}/export?format=${format}`;
 
 export const api = {
   health: (signal?: AbortSignal) => request<GatewayHealthResponse>('/health', { signal }),
@@ -77,6 +79,8 @@ export const api = {
   scan: (id: string) => request<ScanView>(`/api/v1/scans/${id}`),
   report: (id: string) => request<Report>(`/api/v1/reports/${id}`),
   deleteReport: (id: string) => del<void>(`/api/v1/reports/${id}`),
+  serverHistory: () => request<{ items: ServerHistoryItem[] }>('/api/v1/history'),
+  clearServerHistory: () => del<{ deleted: number }>('/api/v1/history'),
   feedback: (reportId: string, rating: 'correct' | 'incorrect' | 'unsure', comment: string) =>
     post<{ status: string }>('/api/v1/feedback', { reportId, rating, comment }),
 
@@ -118,10 +122,11 @@ export const api = {
   reputation: (value: string) =>
     request<ReputationResult>(`/api/v1/reputation?value=${encodeURIComponent(value)}`),
   matchCampaign: (text: string) => post<CampaignResult>('/api/v1/intel/campaigns', { text }),
+  extractEntities: (text: string) =>
+    post<{ entities: { type: string; value: string }[] }>('/api/v1/intel/entities', { text }),
   communityReport: (text: string, category: string, url?: string) =>
     post<{ status: string; message: string }>('/api/v1/community-reports', { text, category, url }),
-  domain: (d: string) =>
-    request<Record<string, unknown>>(`/api/v1/domains/${encodeURIComponent(d)}`),
+  domain: (d: string) => request<DomainLookupResult>(`/api/v1/domains/${encodeURIComponent(d)}`),
 
   // Accounts & developer keys
   login: (email: string, password: string) =>
@@ -166,6 +171,28 @@ export const api = {
     del: <T = unknown>(path: string) => del<T>(`/api/v1/admin${path}`),
   },
 };
+
+export interface ServerHistoryItem {
+  reportId: string;
+  scanId: string;
+  createdAt: string;
+  expiresAt: string;
+  verdict: string;
+  riskScore: number | null;
+  category: string;
+}
+
+export interface DomainLookupResult {
+  domain: string;
+  registeredDomain: string;
+  lookalike: { brand: string | null; reason: string | null };
+  threatIntel: { source: string; matched: string; listedAt: string | null }[];
+  feedsAvailable: boolean;
+  detectoBlacklist?: { reason: string; reviewedAt: string | null }[];
+  intel: Record<string, unknown> | null;
+  externalTransmissions: { service: string; what: string }[];
+  note: string;
+}
 
 export interface IntelOverview {
   feeds: {

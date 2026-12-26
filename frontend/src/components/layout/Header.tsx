@@ -85,7 +85,7 @@ export function Header() {
   return (
     <header
       className={cn(
-        'sticky top-0 z-50 border-b border-border bg-background transition-shadow duration-500',
+        'sticky top-0 z-50 border-b border-border bg-background transition-shadow duration-500 print:hidden',
         scrolled ? 'shadow-[0_10px_30px_-20px_rgb(0_0_0/0.6)]' : 'shadow-none',
       )}
     >

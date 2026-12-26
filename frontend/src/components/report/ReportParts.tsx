@@ -1,20 +1,26 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Activity,
+  ArrowUpDown,
+  Check,
   CheckCircle2,
   ChevronDown,
+  Copy,
   Download,
+  ExternalLink,
   Gauge,
   Globe2,
   Percent,
+  Search,
   Send,
   Sigma,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Bar, BarChart, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Stagger, StaggerItem } from '@/components/motion';
-import { Badge, Card, CardContent, CardHeader, CardTitle } from '@/components/ui/primitives';
-import { buttonVariants } from '@/components/ui/button';
+import { Badge, Card, CardContent, CardHeader, CardTitle, Input } from '@/components/ui/primitives';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { reportPdfUrl } from '@/lib/api';
 import { categoryLabel, EVIDENCE_KIND_LABEL, formatDate } from '@/lib/format';
 import type { Report } from '@/lib/types';
@@ -107,7 +113,13 @@ export function QuantitiesPanel({ report }: { report: Report }) {
   );
 }
 
-export function FindingsList({ report }: { report: Report }) {
+export function FindingsList({
+  report,
+  onSelectEvidence,
+}: {
+  report: Report;
+  onSelectEvidence?: (evidenceId: string) => void;
+}) {
   if (!report.findings.length)
     return <p className="text-sm text-muted-foreground">No warning signs were recorded.</p>;
   return (
@@ -134,9 +146,23 @@ export function FindingsList({ report }: { report: Report }) {
               <h3 className="font-medium">{f.title}</h3>
             </div>
             <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{f.description}</p>
-            <p className="mt-2 font-mono text-[11px] text-muted-foreground/80">
-              Evidence: {f.supportingEvidenceIds.join(', ')}
-            </p>
+            <div className="mt-2 flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-muted-foreground/80">
+              <span>Evidence:</span>
+              {onSelectEvidence ? (
+                f.supportingEvidenceIds.map((eid) => (
+                  <button
+                    key={eid}
+                    type="button"
+                    onClick={() => onSelectEvidence(eid)}
+                    className="rounded border border-border bg-secondary px-1.5 py-0.5 text-foreground/90 transition-colors hover:border-primary/60 hover:text-primary"
+                  >
+                    {eid}
+                  </button>
+                ))
+              ) : (
+                <span>{f.supportingEvidenceIds.join(', ')}</span>
+              )}
+            </div>
           </StaggerItem>
         );
       })}
@@ -150,60 +176,192 @@ const KIND_CLASS: Record<string, string> = {
   rule_match: 'border-border text-muted-foreground',
 };
 
-export function EvidenceTable({ report }: { report: Report }) {
+const KIND_FILTERS: {
+  id: 'all' | 'verified_external' | 'model_inference' | 'rule_match';
+  label: string;
+}[] = [
+  { id: 'all', label: 'All' },
+  { id: 'verified_external', label: 'Verified' },
+  { id: 'model_inference', label: 'AI model' },
+  { id: 'rule_match', label: 'Rules' },
+];
+
+export function EvidenceTable({ report, activeId }: { report: Report; activeId?: string | null }) {
+  const [kind, setKind] = useState<'all' | 'verified_external' | 'model_inference' | 'rule_match'>(
+    'all',
+  );
+  const [q, setQ] = useState('');
+  const [sort, setSort] = useState<{ field: 'id' | 'confidence'; dir: 'asc' | 'desc' }>({
+    field: 'id',
+    dir: 'asc',
+  });
+
+  const rows = useMemo(() => {
+    const query = q.trim().toLowerCase();
+    const filtered = report.evidence.filter((e) => {
+      if (e.id === activeId) return true; // a row jumped to from a finding is never filtered out
+      if (kind !== 'all' && e.kind !== kind) return false;
+      if (!query) return true;
+      return `${e.id} ${e.module} ${e.reason} ${e.source}`.toLowerCase().includes(query);
+    });
+    return [...filtered].sort((a, b) => {
+      const cmp =
+        sort.field === 'confidence'
+          ? a.confidence - b.confidence
+          : a.id.localeCompare(b.id, undefined, { numeric: true });
+      return sort.dir === 'asc' ? cmp : -cmp;
+    });
+  }, [report.evidence, kind, q, sort, activeId]);
+
+  const counts = useMemo(() => {
+    const map: Record<string, number> = { all: report.evidence.length };
+    for (const e of report.evidence) map[e.kind] = (map[e.kind] ?? 0) + 1;
+    return map;
+  }, [report.evidence]);
+
   if (!report.evidence.length)
     return <p className="text-sm text-muted-foreground">No evidence items.</p>;
+
+  const toggleSort = (field: 'id' | 'confidence') =>
+    setSort((prev) =>
+      prev.field === field
+        ? { field, dir: prev.dir === 'asc' ? 'desc' : 'asc' }
+        : { field, dir: field === 'confidence' ? 'desc' : 'asc' },
+    );
+
   return (
-    <div className="-mx-2 overflow-x-auto">
-      <table className="w-full min-w-[720px] text-left text-sm">
-        <caption className="sr-only">Evidence supporting the findings</caption>
-        <thead className="text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
-          <tr className="border-b">
-            {['ID', 'Kind', 'Module', 'Reason', 'Source', 'Confidence', 'Time'].map((h) => (
-              <th key={h} scope="col" className="px-2 py-3 font-medium">
-                {h}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-border/60">
-          {report.evidence.map((e, i) => (
-            <motion.tr
-              key={e.id}
-              initial={{ opacity: 0 }}
-              whileInView={{ opacity: 1 }}
-              viewport={{ once: true }}
-              transition={{ delay: Math.min(i, 12) * 0.03 }}
-              className="align-top transition-colors hover:bg-secondary"
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <div role="group" aria-label="Filter evidence by kind" className="flex flex-wrap gap-1.5">
+          {KIND_FILTERS.map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              onClick={() => setKind(f.id)}
+              aria-pressed={kind === f.id}
+              className={cn(
+                'rounded-full border px-3 py-1 text-xs font-medium transition-colors',
+                kind === f.id
+                  ? 'border-primary bg-primary text-primary-foreground'
+                  : 'border-border bg-background text-muted-foreground hover:border-primary/40 hover:text-foreground',
+              )}
             >
-              <td className="px-2 py-3 font-mono text-xs">{e.id}</td>
-              <td className="px-2 py-3">
-                <Badge className={KIND_CLASS[e.kind]}>
-                  {e.kind === 'verified_external' && (
-                    <CheckCircle2 aria-hidden="true" className="h-3 w-3" />
-                  )}
-                  {EVIDENCE_KIND_LABEL[e.kind]}
-                </Badge>
-              </td>
-              <td className="px-2 py-3 font-mono text-xs">{e.module}</td>
-              <td className="px-2 py-3">{e.reason}</td>
-              <td className="px-2 py-3 text-muted-foreground">{e.source}</td>
-              <td className="px-2 py-3">
-                <span className="flex items-center gap-2">
-                  <span className="h-1.5 w-12 overflow-hidden rounded-full bg-secondary">
-                    <span
-                      className="block h-full rounded-full bg-primary"
-                      style={{ width: `${Math.round(e.confidence * 100)}%` }}
-                    />
-                  </span>
-                  <span className="font-mono text-xs">{Math.round(e.confidence * 100)}%</span>
-                </span>
-              </td>
-              <td className="px-2 py-3 text-xs text-muted-foreground">{formatDate(e.timestamp)}</td>
-            </motion.tr>
+              {f.label} <span className="ml-0.5 font-mono opacity-80">{counts[f.id] ?? 0}</span>
+            </button>
           ))}
-        </tbody>
-      </table>
+        </div>
+        <div className="relative ml-auto w-full sm:w-64">
+          <Search
+            aria-hidden="true"
+            className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
+          />
+          <Input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Filter module, reason, source…"
+            aria-label="Filter evidence"
+            className="h-9 pl-8 text-xs"
+          />
+        </div>
+      </div>
+
+      <div className="-mx-2 overflow-x-auto">
+        <table className="w-full min-w-[720px] text-left text-sm">
+          <caption className="sr-only">Evidence supporting the findings</caption>
+          <thead className="text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
+            <tr className="border-b">
+              <th scope="col" className="px-2 py-3 font-medium">
+                <button
+                  type="button"
+                  onClick={() => toggleSort('id')}
+                  className="inline-flex items-center gap-1 uppercase hover:text-foreground"
+                >
+                  ID
+                  <ArrowUpDown aria-hidden="true" className="h-3 w-3" />
+                </button>
+              </th>
+              <th scope="col" className="px-2 py-3 font-medium">
+                Kind
+              </th>
+              <th scope="col" className="px-2 py-3 font-medium">
+                Module
+              </th>
+              <th scope="col" className="px-2 py-3 font-medium">
+                Reason
+              </th>
+              <th scope="col" className="px-2 py-3 font-medium">
+                Source
+              </th>
+              <th scope="col" className="px-2 py-3 font-medium">
+                <button
+                  type="button"
+                  onClick={() => toggleSort('confidence')}
+                  className="inline-flex items-center gap-1 uppercase hover:text-foreground"
+                >
+                  Confidence
+                  <ArrowUpDown aria-hidden="true" className="h-3 w-3" />
+                </button>
+              </th>
+              <th scope="col" className="px-2 py-3 font-medium">
+                Time
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border/60">
+            {rows.map((e, i) => {
+              const highlighted = activeId === e.id;
+              return (
+                <motion.tr
+                  key={e.id}
+                  id={`ev-row-${e.id}`}
+                  initial={{ opacity: 0 }}
+                  whileInView={{ opacity: 1 }}
+                  viewport={{ once: true }}
+                  transition={{ delay: Math.min(i, 12) * 0.03 }}
+                  className={cn(
+                    'align-top transition-colors hover:bg-secondary',
+                    highlighted && 'bg-primary/15 ring-1 ring-inset ring-primary/60',
+                  )}
+                >
+                  <td className="px-2 py-3 font-mono text-xs">{e.id}</td>
+                  <td className="px-2 py-3">
+                    <Badge className={KIND_CLASS[e.kind]}>
+                      {e.kind === 'verified_external' && (
+                        <CheckCircle2 aria-hidden="true" className="h-3 w-3" />
+                      )}
+                      {EVIDENCE_KIND_LABEL[e.kind]}
+                    </Badge>
+                  </td>
+                  <td className="px-2 py-3 font-mono text-xs">{e.module}</td>
+                  <td className="px-2 py-3">{e.reason}</td>
+                  <td className="px-2 py-3 text-muted-foreground">{e.source}</td>
+                  <td className="px-2 py-3">
+                    <span className="flex items-center gap-2">
+                      <span className="h-1.5 w-12 overflow-hidden rounded-full bg-secondary">
+                        <span
+                          className="block h-full rounded-full bg-primary"
+                          style={{ width: `${Math.round(e.confidence * 100)}%` }}
+                        />
+                      </span>
+                      <span className="font-mono text-xs">{Math.round(e.confidence * 100)}%</span>
+                    </span>
+                  </td>
+                  <td className="px-2 py-3 text-xs text-muted-foreground">
+                    {formatDate(e.timestamp)}
+                  </td>
+                </motion.tr>
+              );
+            })}
+            {rows.length === 0 && (
+              <tr>
+                <td colSpan={7} className="px-2 py-6 text-center text-sm text-muted-foreground">
+                  No evidence items match the current filter.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
@@ -454,6 +612,22 @@ export function TransmissionsPanel({ report }: { report: Report }) {
 
 export function TechnicalAccordion({ report }: { report: Report }) {
   const [open, setOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const totalMs = Math.round(
+    Object.values(report.technical.timings).reduce(
+      (sum, v) => sum + (typeof v === 'number' ? v : 0),
+      0,
+    ),
+  );
+  const copyTech = async () => {
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(report.technical, null, 2));
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      /* clipboard unavailable */
+    }
+  };
   return (
     <div id="technical" className="surface">
       <button
@@ -463,9 +637,14 @@ export function TechnicalAccordion({ report }: { report: Report }) {
         onClick={() => setOpen(!open)}
         className="group flex w-full items-center justify-between p-6 text-left"
       >
-        <span className="flex items-center gap-3 font-semibold tracking-tight">
+        <span className="flex flex-wrap items-center gap-3 font-semibold tracking-tight">
           <Sigma aria-hidden="true" className="h-4 w-4 text-primary" />
           Technical details
+          {totalMs > 0 && (
+            <span className="rounded-full border border-border bg-background px-2.5 py-0.5 font-mono text-[11px] font-normal text-muted-foreground">
+              {totalMs.toLocaleString()} ms total
+            </span>
+          )}
         </span>
         <span className="grid h-8 w-8 place-items-center rounded-sm border transition-all duration-500 group-hover:border-primary/50">
           <ChevronDown
@@ -487,7 +666,13 @@ export function TechnicalAccordion({ report }: { report: Report }) {
             transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
             className="overflow-hidden"
           >
-            <div className="grid gap-6 border-t p-6 text-sm lg:grid-cols-2">
+            <div className="flex justify-end border-t px-6 pt-4">
+              <Button type="button" variant="outline" size="sm" onClick={copyTech}>
+                {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+                {copied ? 'Copied JSON' : 'Copy technical JSON'}
+              </Button>
+            </div>
+            <div className="grid gap-6 p-6 pt-4 text-sm lg:grid-cols-2">
               <div>
                 <h3 className="eyebrow mb-2">Model and rule versions</h3>
                 <ul className="space-y-0.5 font-mono text-xs text-muted-foreground">
@@ -538,23 +723,60 @@ export function PdfButton({ reportId }: { reportId: string }) {
 }
 
 export function EntitiesList({ report }: { report: Report }) {
+  const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
   if (!report.entities.length)
     return <p className="text-sm text-muted-foreground">No entities extracted.</p>;
+
+  const copy = async (val: string, idx: number) => {
+    try {
+      await navigator.clipboard.writeText(val);
+      setCopiedIdx(idx);
+      window.setTimeout(() => setCopiedIdx(null), 1500);
+    } catch {
+      /* ignore */
+    }
+  };
+
   return (
     <ul className="flex flex-wrap gap-2">
-      {report.entities.map((e, i) => (
-        <motion.li
-          key={i}
-          initial={{ opacity: 0, scale: 0.9 }}
-          whileInView={{ opacity: 1, scale: 1 }}
-          viewport={{ once: true }}
-          transition={{ delay: Math.min(i, 15) * 0.03 }}
-        >
-          <Badge className="py-1 font-mono transition-colors hover:border-primary/50">
-            <span className="text-muted-foreground">{e.type}</span> {e.value}
-          </Badge>
-        </motion.li>
-      ))}
+      {report.entities.map((e, i) => {
+        const pivotable = (e.type === 'domain' || e.type === 'url') && !e.value.includes('•');
+        return (
+          <motion.li
+            key={i}
+            initial={{ opacity: 0, scale: 0.9 }}
+            whileInView={{ opacity: 1, scale: 1 }}
+            viewport={{ once: true }}
+            transition={{ delay: Math.min(i, 15) * 0.03 }}
+            className="flex items-center gap-1"
+          >
+            <button
+              type="button"
+              onClick={() => copy(e.value, i)}
+              title="Click to copy entity"
+              className="inline-flex items-center gap-1.5 rounded-full border border-border bg-secondary px-2.5 py-1 font-mono text-xs transition-colors hover:border-primary/50"
+            >
+              <span className="text-muted-foreground">{e.type}</span>
+              <span>{e.value}</span>
+              {copiedIdx === i ? (
+                <Check aria-hidden="true" className="h-3 w-3 text-primary" />
+              ) : (
+                <Copy aria-hidden="true" className="h-3 w-3 opacity-50" />
+              )}
+            </button>
+            {pivotable && (
+              <Link
+                to={`/intelligence?tab=explorer&q=${encodeURIComponent(e.value)}`}
+                title={`Search ${e.value} in Threat Intelligence`}
+                aria-label={`Search ${e.value} in Threat Intelligence`}
+                className="grid h-6 w-6 place-items-center rounded-full border border-border text-muted-foreground transition-colors hover:border-primary/50 hover:text-primary"
+              >
+                <ExternalLink aria-hidden="true" className="h-3 w-3" />
+              </Link>
+            )}
+          </motion.li>
+        );
+      })}
     </ul>
   );
 }

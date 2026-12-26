@@ -1,8 +1,21 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { CornerDownLeft, Moon, Search } from 'lucide-react';
+import {
+  CornerDownLeft,
+  Download,
+  FileSearch,
+  Globe2,
+  Moon,
+  Network,
+  ScanSearch,
+  Search,
+  Users,
+  Wallet,
+} from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toggleTheme } from '@/hooks/useTheme';
+import { downloadFile } from '@/lib/download';
+import { readHistory, type HistoryEntry } from '@/lib/session';
 import { cn } from '@/lib/utils';
 import { EXTRA_NAV, NAV } from './nav';
 
@@ -13,13 +26,21 @@ export function openPalette() {
   window.dispatchEvent(new Event(EVENT));
 }
 
-type Cmd = { id: string; label: string; hint: string; Icon: typeof Search; run: () => void };
+type Cmd = {
+  id: string;
+  group: 'Pages' | 'Quick actions' | 'Recent scans';
+  label: string;
+  hint: string;
+  Icon: typeof Search;
+  run: () => void;
+};
 
-/** Ctrl/Cmd+K quick navigation. */
+/** Ctrl/Cmd+K quick navigation, actions, and recent local scans. */
 export function CommandPalette() {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const [active, setActive] = useState(0);
+  const [recent, setRecent] = useState<HistoryEntry[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
 
@@ -43,31 +64,102 @@ export function CommandPalette() {
     if (open) {
       setQ('');
       setActive(0);
+      setRecent(readHistory().slice(0, 5));
       requestAnimationFrame(() => inputRef.current?.focus());
     }
   }, [open]);
 
   const commands: Cmd[] = useMemo(
     () => [
-      ...[...NAV, ...EXTRA_NAV].map((n) => ({
-        id: n.to,
-        label: n.label,
-        hint: n.hint,
-        Icon: n.Icon,
-        run: () => navigate(n.to),
-      })),
+      {
+        id: 'action-scan',
+        group: 'Quick actions',
+        label: 'Start a new scan',
+        hint: 'Jump straight to scanner input',
+        Icon: ScanSearch,
+        run: () => {
+          navigate('/');
+          window.setTimeout(
+            () => document.getElementById('scan-text')?.focus({ preventScroll: false }),
+            250,
+          );
+        },
+      },
+      {
+        id: 'action-explorer',
+        group: 'Quick actions',
+        label: 'Open threat explorer',
+        hint: 'Search feeds & inspect domains',
+        Icon: Globe2,
+        run: () => navigate('/intelligence?tab=explorer'),
+      },
+      {
+        id: 'action-graph',
+        group: 'Quick actions',
+        label: 'Open fraud graph',
+        hint: 'Interactive entity-link graph',
+        Icon: Network,
+        run: () => navigate('/intelligence?tab=graph'),
+      },
+      {
+        id: 'action-campaigns',
+        group: 'Quick actions',
+        label: 'Check scam campaigns',
+        hint: 'Is a message part of a known campaign?',
+        Icon: Users,
+        run: () => navigate('/intelligence?tab=campaigns'),
+      },
+      {
+        id: 'action-reputation',
+        group: 'Quick actions',
+        label: 'Check a UPI ID or phone number',
+        hint: 'Search verified scam reports',
+        Icon: Wallet,
+        run: () => navigate('/safety/qr-payment'),
+      },
+      {
+        id: 'action-export-history',
+        group: 'Quick actions',
+        label: 'Export local history (JSON)',
+        hint: 'Download checks saved in this browser',
+        Icon: Download,
+        run: () =>
+          downloadFile(
+            JSON.stringify(readHistory(), null, 2),
+            'detecto-history.json',
+            'application/json',
+          ),
+      },
       {
         id: 'theme',
+        group: 'Quick actions',
         label: 'Toggle theme',
         hint: 'Switch between dark and light',
         Icon: Moon,
         run: () => toggleTheme(),
       },
+      ...recent.map((h) => ({
+        id: `recent-${h.reportId}`,
+        group: 'Recent scans' as const,
+        label: h.label,
+        hint: `${h.riskScore === null ? '—' : `${Math.round(h.riskScore)}/100`} · ${h.verdict}`,
+        Icon: FileSearch,
+        run: () => navigate(`/report/${h.reportId}`),
+      })),
+      ...[...NAV, ...EXTRA_NAV].map((n) => ({
+        id: n.to,
+        group: 'Pages' as const,
+        label: n.label,
+        hint: n.hint,
+        Icon: n.Icon,
+        run: () => navigate(n.to),
+      })),
     ],
-    [navigate],
+    [navigate, recent],
   );
+
   const results = commands.filter((c) =>
-    `${c.label} ${c.hint}`.toLowerCase().includes(q.trim().toLowerCase()),
+    `${c.label} ${c.hint} ${c.group}`.toLowerCase().includes(q.trim().toLowerCase()),
   );
 
   function run(c: Cmd | undefined) {
@@ -80,21 +172,21 @@ export function CommandPalette() {
     <AnimatePresence>
       {open && (
         <motion.div
-          className="fixed inset-0 z-[70] flex items-start justify-center px-4 pt-[14vh]"
+          className="fixed inset-0 z-[70] flex items-start justify-center px-4 pt-[12vh]"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.2 }}
         >
           <div
-            className="absolute inset-0 bg-background"
+            className="absolute inset-0 bg-background/75 backdrop-blur-sm"
             onClick={() => setOpen(false)}
             aria-hidden="true"
           />
           <motion.div
             role="dialog"
             aria-modal="true"
-            aria-label="Jump to a page"
+            aria-label="Jump to a page or action"
             initial={{ opacity: 0, y: -16, scale: 0.96, filter: 'blur(6px)' }}
             animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
             exit={{ opacity: 0, y: -10, scale: 0.97, filter: 'blur(4px)' }}
@@ -120,48 +212,66 @@ export function CommandPalette() {
                   setQ(e.target.value);
                   setActive(0);
                 }}
-                placeholder="Where do you want to go?"
-                aria-label="Search pages"
+                placeholder="Jump to a page, action, or recent scan…"
+                aria-label="Search commands"
                 className="h-14 flex-1 bg-transparent text-[15px] outline-none placeholder:text-muted-foreground"
               />
               <span className="kbd">Esc</span>
             </div>
-            <ul role="listbox" aria-label="Pages" className="max-h-[50vh] overflow-y-auto p-2">
-              {results.map((c, i) => (
-                <li
-                  key={c.id}
-                  role="option"
-                  aria-selected={i === active}
-                  onPointerEnter={() => setActive(i)}
-                  onClick={() => run(c)}
-                  className={cn(
-                    'relative flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-sm',
-                    i === active ? 'text-foreground' : 'text-muted-foreground',
-                  )}
-                >
-                  {i === active && (
-                    <motion.span
-                      layoutId="palette-active"
-                      className="absolute inset-0 rounded-lg bg-secondary"
-                      transition={{ type: 'spring', stiffness: 520, damping: 40 }}
-                    />
-                  )}
-                  <span className="relative grid h-8 w-8 place-items-center rounded-lg border bg-background">
-                    <c.Icon aria-hidden="true" className="h-4 w-4 text-primary" />
-                  </span>
-                  <span className="relative font-medium">{c.label}</span>
-                  <span className="relative ml-auto truncate text-xs">{c.hint}</span>
-                  {i === active && (
-                    <CornerDownLeft aria-hidden="true" className="relative h-3.5 w-3.5" />
-                  )}
-                </li>
-              ))}
+            <ul role="listbox" aria-label="Commands" className="max-h-[52vh] overflow-y-auto p-2">
+              {results.map((c, i) => {
+                const showHeader = i === 0 || results[i - 1]?.group !== c.group;
+                return (
+                  <li key={c.id} className="contents">
+                    {showHeader && (
+                      <div className="px-3 pb-1 pt-2.5 font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
+                        {c.group}
+                      </div>
+                    )}
+                    <div
+                      role="option"
+                      aria-selected={i === active}
+                      onPointerEnter={() => setActive(i)}
+                      onClick={() => run(c)}
+                      className={cn(
+                        'relative flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm',
+                        i === active ? 'text-foreground' : 'text-muted-foreground',
+                      )}
+                    >
+                      {i === active && (
+                        <motion.span
+                          layoutId="palette-active"
+                          className="absolute inset-0 rounded-lg bg-secondary"
+                          transition={{ type: 'spring', stiffness: 520, damping: 40 }}
+                        />
+                      )}
+                      <span className="relative grid h-8 w-8 shrink-0 place-items-center rounded-lg border bg-background">
+                        <c.Icon aria-hidden="true" className="h-4 w-4 text-primary" />
+                      </span>
+                      <span className="relative truncate font-medium">{c.label}</span>
+                      <span className="relative ml-auto max-w-[42%] truncate text-xs">
+                        {c.hint}
+                      </span>
+                      {i === active && (
+                        <CornerDownLeft
+                          aria-hidden="true"
+                          className="relative h-3.5 w-3.5 shrink-0"
+                        />
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
               {!results.length && (
                 <li className="px-3 py-6 text-center text-sm text-muted-foreground">
-                  Nothing matches “{q}”.
+                  No matches for “{q}”.
                 </li>
               )}
             </ul>
+            <div className="flex items-center justify-between border-t bg-secondary/40 px-5 py-2 font-mono text-[10.5px] text-muted-foreground">
+              <span>↑↓ navigate · ↵ open · Esc close</span>
+              <span>{results.length} commands</span>
+            </div>
           </motion.div>
         </motion.div>
       )}

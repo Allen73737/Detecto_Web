@@ -1,13 +1,26 @@
 import { useMutation } from '@tanstack/react-query';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { ArrowRight, Loader2, Maximize2, Minimize2, Paperclip, Upload } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import {
+  AlertTriangle,
+  ArrowRight,
+  Link2,
+  Loader2,
+  Maximize2,
+  Minimize2,
+  Paperclip,
+  ShieldAlert,
+  Sparkles,
+  Upload,
+  X,
+} from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useDropzone } from 'react-dropzone';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { ErrorNote } from '@/components/ui/primitives';
 import { api } from '@/lib/api';
+import { defangText, extractPreview } from '@/lib/precheck';
 import { preloadPath } from '@/lib/preload';
 import { cn } from '@/lib/utils';
 import { MAX_FILE_MB, MAX_FILES } from './DropZone';
@@ -38,7 +51,24 @@ const EXAMPLES = [
     label: 'Prize win',
     text: 'You have WON Rs 25,00,000 in the KBC lucky draw! To claim, pay the processing charge of Rs 4,500 by UPI within 2 hours or the prize will be cancelled.',
   },
+  {
+    label: 'Courier / KYC link',
+    text: 'India Post: Your parcel could not be delivered due to incomplete address. Update immediately at hxxp://indiapost-verify.xyz/pay?id=9918 or package will be returned.',
+  },
+  {
+    label: 'Digital arrest',
+    text: 'URGENT: Cyber Cell & CBI notice. A parcel linked to your Aadhaar contains illegal items. Join video verification now and transfer security deposit to avoid arrest.',
+  },
 ];
+
+const FLAG_LABEL: Record<string, string> = {
+  shortener: 'shortener',
+  'ip-host': 'IP link',
+  punycode: 'punycode',
+  'at-trick': '@ redirect',
+  'risky-tld': 'risky TLD',
+  http: 'no HTTPS',
+};
 
 function RotatingPrompt({ large }: { large: boolean }) {
   const [i, setI] = useState(0);
@@ -104,11 +134,14 @@ export function Scanner({
   const large = expanded || size === 'hero';
   // The hero scanner stretches to the height of the hero section.
   const fill = expanded || size === 'hero';
+  const preview = useMemo(() => extractPreview(text), [text]);
 
   const mutation = useMutation({
     mutationFn: () => api.analyze(text, files),
     onSuccess: ({ scanId }) => navigate(`/scan/${scanId}${caseId ? `?case=${caseId}` : ''}`),
   });
+  // The estimate needs a few words; the strip also shows when links, IDs or cues are found
+  const showStrip = preview.totalIndicators > 0 || text.trim().split(/\s+/).length >= 4;
   const canSubmit = !empty && !tooLong && !tooBig && !mutation.isPending;
 
   // The whole card is a drop target; "Attach files" opens the picker.
@@ -180,12 +213,43 @@ export function Scanner({
         <span className="hidden truncate text-[13px] text-muted-foreground md:inline">
           Text, links, screenshots, QR codes, PDF, Word, email
         </span>
+        {text.length > 0 && (
+          <div className="ml-auto flex items-center gap-1">
+            {preview.urls.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setText((t) => defangText(t))}
+                title="Neutralize links (https:// → hxxps://, . → [.]) before copying or sharing"
+                className="flex h-8 items-center gap-1 rounded-full px-2.5 text-[12px] text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+              >
+                <Link2 aria-hidden="true" className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Defang</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setText('');
+                textRef.current?.focus({ preventScroll: true });
+              }}
+              aria-label="Clear text"
+              title="Clear text"
+              className="flex h-8 items-center gap-1 rounded-full px-2.5 text-[12px] text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+            >
+              <X aria-hidden="true" className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Clear</span>
+            </button>
+          </div>
+        )}
         <button
           type="button"
           onClick={toggleExpanded}
           aria-label={expanded ? 'Exit full screen' : 'Expand scanner to full screen'}
           title={expanded ? 'Exit full screen (Esc)' : 'Full screen'}
-          className="group/fs ml-auto flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] text-muted-foreground transition-all hover:bg-secondary hover:text-foreground active:scale-95"
+          className={cn(
+            'group/fs flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] text-muted-foreground transition-all hover:bg-secondary hover:text-foreground active:scale-95',
+            text.length === 0 && 'ml-auto',
+          )}
         >
           {expanded ? (
             <Minimize2
@@ -253,6 +317,92 @@ export function Scanner({
         )}
       </div>
 
+      <AnimatePresence initial={false}>
+        {showStrip && (
+          <motion.div
+            initial={reduce ? false : { opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={reduce ? undefined : { opacity: 0, height: 0 }}
+            transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+            aria-live="polite"
+            className="overflow-hidden border-t border-border/70 bg-background/80"
+          >
+            <div className="flex flex-wrap items-center gap-1.5 px-5 py-2.5 sm:px-6">
+              <span className="mr-1 inline-flex items-center gap-1.5 font-mono text-[10.5px] uppercase tracking-[0.12em] text-muted-foreground">
+                <Sparkles aria-hidden="true" className="h-3 w-3 text-primary" />
+                Local preview
+              </span>
+              {preview.urls.length > 0 && (
+                <span
+                  className={cn(
+                    'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[11px]',
+                    preview.flaggedUrlCount > 0
+                      ? 'border-destructive/50 bg-destructive/10 text-destructive'
+                      : 'border-border bg-secondary text-foreground',
+                  )}
+                >
+                  <Link2 aria-hidden="true" className="h-3 w-3" />
+                  {preview.urls.length} link{preview.urls.length === 1 ? '' : 's'}
+                  {preview.flaggedUrlCount > 0 && (
+                    <>
+                      {' · '}
+                      {Array.from(new Set(preview.urls.flatMap((u) => u.flags)))
+                        .slice(0, 2)
+                        .map((f) => FLAG_LABEL[f] ?? f)
+                        .join(', ')}
+                    </>
+                  )}
+                </span>
+              )}
+              {preview.upiIds.length > 0 && (
+                <span className="rounded-full border border-warning/50 bg-warning/10 px-2 py-0.5 font-mono text-[11px] text-warning">
+                  {preview.upiIds.length} UPI ID{preview.upiIds.length === 1 ? '' : 's'}
+                </span>
+              )}
+              {preview.phones.length > 0 && (
+                <span className="rounded-full border border-border bg-secondary px-2 py-0.5 font-mono text-[11px] text-foreground">
+                  {preview.phones.length} phone{preview.phones.length === 1 ? '' : 's'}
+                </span>
+              )}
+              {preview.emails.length > 0 && (
+                <span className="rounded-full border border-border bg-secondary px-2 py-0.5 font-mono text-[11px] text-foreground">
+                  {preview.emails.length} email{preview.emails.length === 1 ? '' : 's'}
+                </span>
+              )}
+              {preview.wallets.length > 0 && (
+                <span className="rounded-full border border-warning/50 bg-warning/10 px-2 py-0.5 font-mono text-[11px] text-warning">
+                  {preview.wallets.length} wallet{preview.wallets.length === 1 ? '' : 's'}
+                </span>
+              )}
+              {preview.cues.slice(0, 4).map((cue) => (
+                <span
+                  key={cue.label}
+                  className={cn(
+                    'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px]',
+                    cue.group === 'auth' || cue.group === 'access'
+                      ? 'border-destructive/40 bg-destructive/10 text-destructive'
+                      : 'border-warning/40 bg-warning/10 text-warning',
+                  )}
+                >
+                  {cue.group === 'auth' || cue.group === 'access' ? (
+                    <ShieldAlert aria-hidden="true" className="h-3 w-3" />
+                  ) : (
+                    <AlertTriangle aria-hidden="true" className="h-3 w-3" />
+                  )}
+                  {cue.label}
+                </span>
+              ))}
+              {preview.cues.length > 4 && (
+                <span className="font-mono text-[11px] text-muted-foreground">
+                  +{preview.cues.length - 4} more cues
+                </span>
+              )}
+              <OnDeviceEstimate text={text} />
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {(files.length > 0 || mutation.error) && (
         <div className="space-y-3 px-5 pb-3 sm:px-6">
           <FileList
@@ -297,7 +447,6 @@ export function Scanner({
           )}
         </Button>
       </div>
-      <OnDeviceEstimate text={text} />
 
       <AnimatePresence>
         {isDragActive && (

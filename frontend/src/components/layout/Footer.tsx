@@ -5,7 +5,7 @@ import { EXTRA_NAV, NAV } from './nav';
 
 export function Footer() {
   return (
-    <footer className="relative mt-24 overflow-hidden border-t border-primary/15 bg-deep text-white">
+    <footer className="relative mt-24 print:hidden overflow-hidden border-t border-primary/15 bg-deep text-white">
       <div className="container relative grid gap-10 py-14 lg:grid-cols-[1.3fr_1fr_1fr_1.3fr]">
         <div className="space-y-4">
           <Link to="/" className="group inline-flex items-center gap-2.5">

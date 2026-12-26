@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
-import { Clock, FolderPlus } from 'lucide-react';
+import { Check, Clock, Copy, FileJson, FolderPlus, Printer } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ConversationTimeline } from '@/components/report/ConversationTimeline';
@@ -25,10 +25,10 @@ import {
 import { RiskGauge } from '@/components/report/RiskGauge';
 import { VERDICT_TONE } from '@/components/report/severity';
 import { EASE, Reveal } from '@/components/motion';
-import { buttonVariants } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, ErrorNote } from '@/components/ui/primitives';
-import { api } from '@/lib/api';
-import { formatDate } from '@/lib/format';
+import { api, reportExportUrl } from '@/lib/api';
+import { categoryLabel, formatDate, VERDICT_LABEL } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 function Section({
@@ -93,11 +93,24 @@ function SkeletonReport() {
 
 export function Report() {
   const { id = '' } = useParams();
+  const [activeEvidence, setActiveEvidence] = useState<string | null>(null);
+  const [copiedSummary, setCopiedSummary] = useState<'idle' | 'copied' | 'failed'>('idle');
   const {
     data: report,
     error,
     isPending,
   } = useQuery({ queryKey: ['report', id], queryFn: () => api.report(id) });
+
+  const jumpToEvidence = (eid: string) => {
+    setActiveEvidence(eid);
+    window.setTimeout(() => {
+      document.getElementById(`ev-row-${eid}`)?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center',
+      });
+    }, 50);
+    window.setTimeout(() => setActiveEvidence((cur) => (cur === eid ? null : cur)), 2800);
+  };
 
   const textInputs = report?.inputs.filter((i) => i.redactedText) ?? [];
   const toc = [
@@ -184,8 +197,54 @@ export function Report() {
               {formatDate(report.expiresAt)}
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 print:hidden">
             <PdfButton reportId={report.id} />
+            <a
+              href={reportExportUrl(report.id, 'json')}
+              download
+              className={buttonVariants({ variant: 'outline' })}
+            >
+              <FileJson aria-hidden="true" />
+              Export JSON
+            </a>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={async () => {
+                const lines = [
+                  `Detecto Report ${report.id.slice(0, 8)}`,
+                  `Verdict: ${VERDICT_LABEL[report.verdict] ?? report.verdict}`,
+                  `Risk score: ${report.riskScore === null ? 'n/a' : `${Math.round(report.riskScore)}/100`}`,
+                  `Category: ${categoryLabel(report.category.primary)}`,
+                  `Summary: ${report.executiveSummary}`,
+                  `Findings (${report.findings.length}): ${report.findings.map((f) => f.title).join('; ')}`,
+                ];
+                try {
+                  await navigator.clipboard.writeText(lines.join('\n'));
+                  setCopiedSummary('copied');
+                } catch {
+                  setCopiedSummary('failed'); // clipboard blocked (permissions or not HTTPS)
+                }
+                window.setTimeout(() => setCopiedSummary('idle'), 2200);
+              }}
+            >
+              {copiedSummary === 'copied' ? (
+                <Check aria-hidden="true" />
+              ) : (
+                <Copy aria-hidden="true" />
+              )}
+              <span aria-live="polite">
+                {copiedSummary === 'copied'
+                  ? 'Copied'
+                  : copiedSummary === 'failed'
+                    ? 'Copy blocked'
+                    : 'Copy summary'}
+              </span>
+            </Button>
+            <Button type="button" variant="outline" onClick={() => window.print()}>
+              <Printer aria-hidden="true" />
+              Print
+            </Button>
             <Link
               to={`/cases?attach=${report.id}`}
               className={cn(buttonVariants({ variant: 'outline' }), 'group')}
@@ -233,8 +292,12 @@ export function Report() {
         </Section>
 
         <div className="grid gap-6 2xl:grid-cols-2">
-          <Section id="findings" title="What we found">
-            <FindingsList report={report} />
+          <Section
+            id="findings"
+            title="What we found"
+            subtitle="Click any evidence ID to highlight its row in the Evidence table."
+          >
+            <FindingsList report={report} onSelectEvidence={jumpToEvidence} />
           </Section>
           <Section id="actions" title="What to do next">
             <ActionsList report={report} />
@@ -281,8 +344,12 @@ export function Report() {
           </Section>
         )}
 
-        <Section id="evidence" title="Evidence">
-          <EvidenceTable report={report} />
+        <Section
+          id="evidence"
+          title="Evidence"
+          subtitle="Filter by source type, search across reasons, or sort by confidence."
+        >
+          <EvidenceTable report={report} activeId={activeEvidence} />
         </Section>
 
         <div className="grid gap-6 lg:grid-cols-2">

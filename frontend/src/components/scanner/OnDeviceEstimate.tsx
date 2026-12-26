@@ -1,6 +1,7 @@
 import { Cpu } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { loadStudent, localEstimate } from '@/lib/student';
+import { cn } from '@/lib/utils';
 
 /** Live estimate from the distilled model running in this browser; nothing is sent anywhere. */
 export function OnDeviceEstimate({ text }: { text: string }) {
@@ -23,16 +24,19 @@ export function OnDeviceEstimate({ text }: { text: string }) {
   }, [text]);
   if (p === null) return null;
   const pct = Math.round(p * 100);
+  const high = pct >= 50;
   return (
-    <p
-      role="status"
-      className="flex items-center gap-2 px-1 pt-2 text-[12.5px] text-muted-foreground"
-      title="A small copy of Detecto's fraud model running in your browser. Wording only: links, files and sender checks happen when you press Analyze Now."
+    <span
+      title="A small copy of Detecto's fraud model running in your browser; nothing is sent. Wording only: links, files and senders are checked when you press Analyze Now. A low number is not proof that a message is safe."
+      className={cn(
+        'ml-auto inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[11px]',
+        high
+          ? 'border-destructive/50 bg-destructive/10 text-destructive'
+          : 'border-border bg-secondary text-foreground',
+      )}
     >
-      <Cpu aria-hidden="true" className="h-3.5 w-3.5" />
-      {pct >= 50
-        ? `On-device estimate: ${pct}% likely fraud from the wording alone (nothing sent).`
-        : `On-device estimate: ${pct}% from the wording alone (nothing sent). Not proof it is safe.`}
-    </p>
+      <Cpu aria-hidden="true" className="h-3 w-3" />
+      On-device: {pct}% {high ? 'likely fraud' : '(wording only)'}
+    </span>
   );
 }
